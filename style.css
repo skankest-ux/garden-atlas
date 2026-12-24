@@ -821,6 +821,9 @@ body.map-only .site-draw-hud { display: none; }
 #gardenPlantIntro {display:none}
 #gardenBody #gardenPlantIntro {display:grid;margin:0 0 13px;gap:10px}
 #gardenPlantIntro p {font-size:13px;line-height:1.4;margin:0;color:#405b4c}
+#gardenUI #myMapFilter {margin-top:8px}
+#gardenUI #myMapFilter button {min-height:36px;border-radius:12px}
+#gardenUI #myMapFilter button[aria-pressed=true] {background:#20513d;color:#fffef3}
 #gardenUI #myPlantSchedule {background:#e9efdf;padding:0 12px}
 #gardenUI #myPlantSchedule:hover {background:#dce9d3}
 #gardenUI #gardenNewPlant {background:#20513d;color:#fffef3;flex-shrink:0;padding:0 12px}

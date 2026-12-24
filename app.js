@@ -1751,6 +1751,7 @@ function highlightEntry(entry){
   }
   draw();
 }
+let myPlantMapFilter='all';
 function renderMyPlants(){
   highlightedPlants=new Set(plantHighlight?matchingPlants(plantHighlight).map(p=>p.id):[]);
   $('clearHighlight').hidden=!plantHighlight;
@@ -1759,9 +1760,11 @@ function renderMyPlants(){
   $('assignPlant').hidden=!selectedPlant||!plantHighlight?.stock?.length||highlightedPlants.has(selected);
   if($('myPlants').hidden)return;
   const query=plantKey($('mySearch').value);
-  const entries=myPlantEntries().filter(entry=>!query||plantKey(`${entry.plant.name} ${entry.plant.botanical??''}`).includes(query));
-  $('myResults').replaceChildren(...entries.map(entry=>{
-    const onPlan=matchingPlants(entry).length;
+  const entries=myPlantEntries()
+    .filter(entry=>!query||plantKey(`${entry.plant.name} ${entry.plant.botanical??''}`).includes(query))
+    .map(entry=>({entry,onPlan:matchingPlants(entry).length}))
+    .filter(({onPlan})=>myPlantMapFilter==='all'||(onPlan>0)===(myPlantMapFilter==='on'));
+  $('myResults').replaceChildren(...entries.map(({entry,onPlan})=>{
     const listed=entry.stock.reduce((sum,item)=>sum+(Number(item.qty)||0),0);
     const caption=gardenView
       ?onPlan?`${onPlan} on the map`:'In your inventory · no map location yet'
@@ -1817,6 +1820,14 @@ $('placeLibrary').onclick=()=>{
   if(libraryPicked)startPlant(libraryPicked);
 };
 $('mySearch').oninput=renderMyPlants;
+$('myMapFilter').querySelectorAll('[data-plant-map]').forEach(button=>{
+  button.onclick=()=>{
+    myPlantMapFilter=button.dataset.plantMap;
+    setPressed('#myMapFilter button','plantMap',myPlantMapFilter);
+    renderMyPlants();
+    $('myResults').scrollTop=0;
+  };
+});
 $('placeInventory').onclick=()=>{
   const stock=plantHighlight?.stock?.[0];
   if(stock)startPlant(inventoryPlant(plantHighlight,stock));
