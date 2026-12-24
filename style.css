@@ -896,6 +896,9 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #gardenBody #gardenVarietyResults {align-content:start;min-height:0}
 #gardenUI #gardenBody #gardenVarietyResults button[aria-pressed=true] {background:#e4eedb;box-shadow:inset 0 0 0 1px #829c76}
 #gardenVarietyPanel .actions {justify-content:space-between}
+.plant-id-note {background:#f5edda;color:#5c4e33;border-radius:10px;padding:9px 11px;margin:5px 0 12px}
+#gardenNearNeighborsField {display:none}
+#gardenUI #gardenNearNeighborsField {display:flex}
 .garden-variety-control {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px;padding:6px 8px 6px 10px;border-radius:12px;background:#edf2e8;font-size:13px}
 #gardenUI #editPlantVariety {min-width:max-content;background:#fffef9;padding-inline:10px}
 #gardenCard:has(#gardenPlantCare:not([hidden])) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}

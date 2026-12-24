@@ -197,6 +197,31 @@ const plantCareProfiles = [
     url:'https://www.rhs.org.uk/plants/228164/iris-cast-a-spell-tb/details',publisher:'Royal Horticultural Society'
   },
   {
+    botanical:"Ilex 'Nellie R. Stevens'",aliases:['Nellie R. Stevens holly','Carport holly','Holly'],
+    slug:'ilex-nellie-r-stevens',light:['Full sun','Part shade'],soil:['Acidic','Well-drained'],
+    tip:'In a hot spot, some afternoon protection can help reduce leaf scorch.'
+  },
+  {
+    botanical:'Ilex vomitoria',aliases:['Yaupon holly'],slug:'ilex-vomitoria',
+    light:['Full sun','Part shade','Deep shade'],tip:'A brighter site produces denser foliage and tends to improve fruiting.'
+  },
+  {
+    botanical:'Quercus nigra',aliases:['Water oak'],slug:'quercus-nigra',
+    light:['Full sun','Part shade'],soil:['Moist','Adapts to a range of soils']
+  },
+  {
+    botanical:'Juniperus virginiana',aliases:['Eastern redcedar'],slug:'juniperus-virginiana',
+    light:['Full sun','Part shade'],soil:['Well-drained']
+  },
+  {
+    botanical:'Myrica cerifera',aliases:['Southern wax myrtle','Morella cerifera'],slug:'myrica-cerifera',
+    light:['Full sun','Part shade'],soil:['Moist','Tolerates wet or dry soil after establishment']
+  },
+  {
+    botanical:'Acer rubrum',aliases:['Red maple'],slug:'acer-rubrum',
+    light:['Full sun','Part shade'],soil:['Moist']
+  },
+  {
     botanical:'Quercus rubra',aliases:['Northern red oak'],slug:'quercus-rubra',
     light:['Full sun','Part shade'],soil:['Moist','Well-drained']
   },
@@ -272,7 +297,8 @@ export function plantCareChoices(){
 export const referenceTreeSpreads = {
   'quercus-texana':60,'quercus-rubra':75,'quercus-falcata':60,
   'cercis-canadensis':35,'cornus-florida':30,'acer-palmatum':25,
-  'prunus-caroliniana':20,'magnolia-grandiflora':50,'lagerstroemia-indica':30
+  'prunus-caroliniana':20,'magnolia-grandiflora':50,'lagerstroemia-indica':30,
+  'ilex-nellie-r-stevens':25,'ilex-vomitoria':12,'quercus-nigra':70
 };
 export function plantCareSource(profile){
   return {

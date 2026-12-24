@@ -7,6 +7,7 @@ import {scheduleWorkbook} from './schedule-xlsx.js';
 import {siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js';
 import {groundPaint,groundTexture} from './ground-render.js';
 import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,referenceTreeSpreads} from './plant-care.js';
+import {identifyMappedPlants} from './plant-identification.js';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
@@ -31,7 +32,7 @@ function today(){
 }
 const timeLabel=m=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'}).format(new Date(Date.UTC(2025,0,1,0,Math.round(m))));
 const clamp=(m,a,b)=>Math.max(a,Math.min(b,m));
-const cloneSeed=()=>structuredClone(initial);
+const cloneSeed=()=>identifyMappedPlants(structuredClone(initial),initial);
 const validPlants=list=>Array.isArray(list)&&list.length<=3000&&
   new Set(list.map(p=>p?.id)).size===list.length&&list.every(p=>
     p&&typeof p.id==='string'&&typeof p.name==='string'&&['tree','shrub','mass','grass','fern','perennial'].includes(p.kind)&&
@@ -475,6 +476,9 @@ function readObservations(data){
   return Array.isArray(data.observations)?data.observations.filter(o=>Array.isArray(o.point)&&o.point.length===2&&o.point.every(Number.isFinite)&&typeof o.note==='string'&&typeof o.date==='string'):[];
 }
 function upgradePlants(project){
+  return identifyMappedPlants(upgradeSitePlants(project),initial);
+}
+function upgradeSitePlants(project){
   const retained=project.plants.filter(p=>!native.removedTrees.includes(p.id));
   if(project.siteRevision>=9)return retained;
   const front=retained.find(p=>p.id==='SK3');
@@ -784,7 +788,7 @@ function plantSymbol(p){
   const selectedPlant=p.id===selected;
   const highlighted=mode==='edit'&&highlightedPlants.has(p.id);
   const emphasized=!gardenView&&(selectedPlant||highlighted);
-  if(p.neighbor&&(gardenView||!$('neighbors').checked)&&!emphasized)return;
+  if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
   if(p.kind==='tree'&&(!$('treeCanopies').checked||(gardenView&&mode==='study'))){
     ctx.fillStyle=emphasized?'#ae581e':'#4c6a51';
@@ -825,6 +829,10 @@ function plantSymbol(p){
   if(p.kind==='tree'&&mode==='study'){circle(p.x,p.y,2.7/frame.k);ctx.fillStyle='#2d5644';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=.85/frame.k;ctx.stroke();}else if(p.kind==='tree'||emphasized){circle(p.x,p.y,(emphasized?2.6:1.35)/frame.k);ctx.fill();}
   ctx.restore();
   if(emphasized&&!gardenView)labelPlant(p,Math.min(radius,15/frame.k)+4/frame.k);
+}
+function showMappedNeighbor(plant){
+  if(!gardenView)return $('neighbors').checked;
+  return $('gardenNearNeighbors').checked&&!/^L\d+$/.test(plant.id);
 }
 function draftSymbol(plant){
   const p=shown(plant);
@@ -1872,7 +1880,7 @@ $('exportSchedule').onclick=()=>{
 function plantAt([x,y],hitRadius=7){
   const candidates=editablePlants().map(shown)
     .filter(p=>!gardenView||$('canopies').checked||highlightedPlants.has(p.id))
-    .filter(p=>mode==='plan'||!p.neighbor||!gardenView&&$('neighbors').checked)
+    .filter(p=>mode==='plan'||!p.neighbor||showMappedNeighbor(p))
     .map(p=>({p,distance:Math.hypot(x-p.x,y-p.y)}));
   const nearest=candidates.reduce((best,item)=>!best||item.distance<best.distance?item:best,null);
   const marker=nearest&&nearest.distance<=Math.max(gardenView?7:hitRadius,mode==='plan'?9:0)/frame.k?nearest:null;
@@ -2478,12 +2486,15 @@ function showVarietyPicker(plant,fromEditor=false){
   const search=$('gardenVarietySearch');
   const results=$('gardenVarietyResults');
   const confirm=$('gardenVarietyConfirm');
+  const custom=$('gardenCustomVariety');
+  const customName=$('gardenCustomVarietyName'),customBotanical=$('gardenCustomVarietyBotanical');
   const choices=availableVarieties();
   let choice=null;
   $('gardenVarietyTarget').textContent=plant.varietyName
     ?'Currently linked to '+plant.varietyName+'.'
     :'Choose the variety for '+plant.name+'.';
   search.value='';
+  custom.open=false;customName.value='';customBotanical.value='';
   function render(){
     const terms=plantKey(search.value).split(' ').filter(Boolean);
     const matches=choices.filter(entry=>{
@@ -2505,12 +2516,13 @@ function showVarietyPicker(plant,fromEditor=false){
       button.onclick=()=>{
         results.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
         choice=entry;
+        customName.value='';customBotanical.value='';custom.open=false;
         button.setAttribute('aria-pressed','true');
         confirm.disabled=false;
       };
       return button;
     }));
-    if(!matches.length)results.textContent='No match. Try another common name or the botanical name.';
+    if(!matches.length)results.textContent='No match. Try another name or enter the variety below.';
     confirm.disabled=!choice;
   }
   const back=()=>fromEditor?showGardenPanel('editor','Edit plant'):showPlantCare(plant);
@@ -2518,6 +2530,12 @@ function showVarietyPicker(plant,fromEditor=false){
   search.oninput=()=>{
     choice=null;
     render();
+  };
+  customName.oninput=customBotanical.oninput=()=>{
+    const name=customName.value.trim(),botanical=customBotanical.value.trim();
+    choice=name?{name,botanical,care:plantCareFor({name,botanical})}:null;
+    results.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+    confirm.disabled=!choice;
   };
   confirm.onclick=()=>{
     if(!choice||selected!==plant.id||!plants.includes(plant))return;
@@ -2537,6 +2555,8 @@ function showVarietyPicker(plant,fromEditor=false){
 function linkPlantVariety(plant,choice){
   plant.name=plant.varietyName=choice.name;
   plant.botanical=choice.botanical??'';
+  plant.identificationStatus='user';
+  delete plant.identificationEvidence;
   if(choice.inventoryKey)plant.inventoryKey=choice.inventoryKey;
   else delete plant.inventoryKey;
   if(choice.care){
@@ -2553,6 +2573,12 @@ function showPlantCare(plant,returnPanel,place){
   const care=careForGardenPlant(plant);
   const panel=$('gardenCarePanel');
   panel.replaceChildren();
+  if(plant.identificationEvidence){
+    const evidence=document.createElement('p');
+    evidence.className='plant-id-note';
+    evidence.textContent=(plant.identificationStatus==='estimated'?'Estimated ID. ':'Owner identification. ')+plant.identificationEvidence;
+    panel.append(evidence);
+  }
   const botanical=plant.botanical||care?.profile.botanical;
   if(botanical){
     const name=document.createElement('p');
@@ -2593,7 +2619,7 @@ function showPlantCare(plant,returnPanel,place){
     if(!specific){
       const note=document.createElement('p');
       note.className='muted';
-      note.textContent=profile.general?'General guidance. Check the specific species or variety.':'Guidance for the parent species. Varieties can differ.';
+      note.textContent=profile.general?'General guidance. Check the specific species or variety.':'Guidance for the reference species. The plant’s conditions may differ.';
       panel.append(note);
     }
     const source=plantCareSource(profile);
@@ -2741,11 +2767,13 @@ function updateGardenCard(){
     offerPlantCare(plant);
     $('gardenSunHere').hidden=!canInspectPlantLight(plant);
     const unnamed=!plant.varietyName&&!plantCareSearch(plant);
-    $('gardenAddAnother').hidden=!plantHighlight||unnamed;
+    const review=plant.identificationStatus==='estimated'||plant.identificationStatus==='owner';
+    $('gardenAddAnother').hidden=!plantHighlight||unnamed||review;
     const dimensions=plant.height+' ft tall · '+plant.width+' ft wide';
     const matches=highlightedPlants.size;
-    const detail=matches>1?`${dimensions} · ${matches} on the map`:dimensions+(plant.estimated?' · estimated':'');
-    showGardenCard(plant.name,detail,unnamed?'Link variety':'',unnamed?()=>showVarietyPicker(plant):null);
+    const detail=dimensions+(plant.identificationStatus==='estimated'?' · Estimated ID':matches>1?' · '+matches+' on the map':'');
+    showGardenCard(plant.name,detail,unnamed?'Link variety':review?'Change ID':'',
+      unnamed||review?()=>showVarietyPicker(plant):null);
   }else if(plantHighlight){
     offerPlantCare(plantHighlight.plant);
     const matches=highlightedPlants.size;
@@ -2904,6 +2932,7 @@ $('gardenLayers').onclick=()=>{
   toggleGardenMenu(false);
   showGardenPanel('layersPanel','Map layers');
 };
+$('gardenNearNeighbors').onchange=draw;
 $('gardenMeasure').onclick=()=>{dismissGardenCard();setTool('measure');updateGardenCard();};
 $('gardenSite').onclick=()=>allTools('site');
 $('gardenPlans').onclick=()=>allTools('plan');
