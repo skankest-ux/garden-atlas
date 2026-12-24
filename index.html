@@ -60,7 +60,8 @@
     <div class="garden-flex" id="gardenDateRow"><input type="date" id="gardenDate" aria-label="Study date"><button id="gardenToday">Today</button></div>
     <div id="gardenShadowTimeline" hidden>
       <label class="garden-flex garden-scrubber"><span>Day of year</span><input id="gardenDateScrub" type="range" min="0"></label>
-      <label class="garden-flex garden-scrubber" id="gardenTimeRow"><span>Time</span><input id="gardenTime" type="range"><output id="gardenClock" for="gardenTime"></output></label>
+      <label class="garden-flex garden-scrubber" id="gardenTimeRow"><span>Atlanta time</span><input id="gardenTime" type="range"><output id="gardenClock" for="gardenTime"></output></label>
+      <details id="gardenSunPosition"><summary id="gardenSunAngle"></summary><p id="gardenFenceLength"></p></details>
     </div>
     <div id="gardenKey"><div class="garden-flex"><span>Deep shade</span><span>Full sun</span></div><div id="gardenSpectrum"></div></div>
   </section>
@@ -251,6 +252,13 @@
     <div class="schedule-scroll" tabindex="0" aria-label="Plant schedule rows"><table id="scheduleTable"></table></div>
   </section>
 </main>
+<dialog id="scheduleEditor" aria-labelledby="scheduleEditorTitle">
+  <form id="scheduleEditForm">
+    <header><h2 id="scheduleEditorTitle"></h2><button type="button" id="scheduleEditClose" aria-label="Close">×</button></header>
+    <div id="scheduleEditFields"></div>
+    <footer id="scheduleEditActions"><button type="submit" class="primary">Save changes</button></footer>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="pages-entry.js"></script>
 </body>

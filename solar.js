@@ -1,6 +1,9 @@
 import {pagesGarden} from './pages-bridge.js';
 const radians = Math.PI/180;
-const siteClock = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',hourCycle:'h23'});
+function solarClock(){
+  return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'});
+}
+const siteClock=solarClock();
 const offsetCache = new Map();
 export const latitude = pagesGarden.data.latitude;
 export const longitude = pagesGarden.data.longitude;
@@ -11,9 +14,9 @@ export function sun(date,minute){
   const utc=Date.parse(date+'T12:00:00Z');
   if(!offsetCache.has(date)){
     const p=Object.fromEntries(siteClock.formatToParts(utc).map(p=>[p.type,p.value]));
-    offsetCache.set(date,(+p.hour-12)*60 + +p.minute);
+    offsetCache.set(date,{offset:(+p.hour-12)*60 + +p.minute,zone:p.timeZoneName});
   }
-  const offset=offsetCache.get(date);
+  const {offset,zone}=offsetCache.get(date);
   const T=(utc/86400000-10957.5+(minute-720-offset)/1440)/36525;
   const L=(280.46646+T*(36000.76983+.0003032*T))*radians;
   const M=(357.52911+T*(35999.05029-.0001537*T))*radians;
@@ -29,8 +32,24 @@ export function sun(date,minute){
   const up=Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos(a);
   const east=-Math.cos(decl)*Math.sin(a);
   const north=Math.cos(lat)*Math.sin(decl)-Math.sin(lat)*Math.cos(decl)*Math.cos(a);
-  const half=4*Math.acos(-Math.tan(lat)*Math.tan(decl))/radians;
-  return {east,north,up,noon,rise:noon-half,set:noon+half,altitude:Math.asin(up)/radians};
+  const azimuth=Math.atan2(east,north);
+  const elevation=Math.asin(up)/radians;
+  const altitude=elevation+refraction(elevation);
+  const apparent=altitude*radians,horizontal=Math.cos(apparent);
+  // These bounds follow the apparent solar center for a center-ray study.
+  const horizon=-.575*radians;
+  const half=4*Math.acos((Math.sin(horizon)-Math.sin(lat)*Math.sin(decl))/(Math.cos(lat)*Math.cos(decl)))/radians;
+  return {east:horizontal*Math.sin(azimuth),north:horizontal*Math.cos(azimuth),up:Math.sin(apparent),
+    noon,rise:noon-half,set:noon+half,altitude,azimuth:(azimuth/radians+360)%360,zone};
+}
+function refraction(elevation){
+  if(elevation>85)return 0;
+  if(elevation>5){
+    const tan=Math.tan(elevation*radians);
+    return (58.1/tan-.07/tan**3+.000086/tan**5)/3600;
+  }
+  if(elevation>-.575)return (1735+elevation*(-518.2+elevation*(103.4+elevation*(-12.79+elevation*.711))))/3600;
+  return -20.774/Math.tan(elevation*radians)/3600;
 }
 export function daylightWindow(date,part){
   const mid=sun(date,720),rise=sun(date,mid.rise).rise,set=sun(date,mid.set).set;
@@ -70,12 +89,19 @@ function structureShadow(b,dx,dy){
     return [a,c,[c[0]+tx,c[1]+ty],[a[0]+tx,a[1]+ty]];
   })];
 }
+// Horizontal ground displacement per foot of height, east and south positive.
+export function shadowProjection(position,terrain=[0,0]){
+  const vertical=position.up-terrain[0]*position.east+terrain[1]*position.north;
+  if(position.up<=0||vertical<=0)return null;
+  const dx=-position.east/vertical,dy=position.north/vertical,run=Math.hypot(dx,dy);
+  return {dx,dy,run,vertical};
+}
 // All spatial coordinates are feet, east and south positive. Height is
 // relative to the local ground plane. Project the entire 3-D crown onto it.
 export function compileShadowScene(position,date,objects,buildings,terrain=[0,0],bounds,receiver=0){
-  const vertical=position.up-terrain[0]*position.east+terrain[1]*position.north;
-  if(position.up<=0||vertical<=0)return {night:true,trees:[],structures:[]};
-  const dx=-position.east/vertical,dy=position.north/vertical,run=Math.hypot(dx,dy);
+  const projection=shadowProjection(position,terrain);
+  if(!projection)return {night:true,trees:[],structures:[]};
+  const {dx,dy,run,vertical}=projection;
   const ux=run?dx/run:1,uy=run?dy/run:0;
   const season=leafFactor(date),trees=[];
   for(const plant of objects){
@@ -242,8 +268,8 @@ export function integrateDay(grid,day,objects,structures,terrain,data,weight=1,i
 export function studyWorker(){
   const code=[
     "const radians=Math.PI/180,latitude="+latitude+",longitude="+longitude+",offsetCache=new Map();",
-    "const siteClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',hourCycle:'h23'});",
-    sun,daylightWindow,leafFactor,structureShadow,compileShadowScene,opticalDepth,
+    solarClock,'const siteClock=solarClock();',
+    sun,refraction,daylightWindow,leafFactor,structureShadow,shadowProjection,compileShadowScene,opticalDepth,
     rasterDepth,skyAccess,skyCoefficients,integrateDay,newStudy,sampleWeight,
     "onmessage="+function({data:{grid,samples,objects,structures,terrain}}){
       const result=newStudy(grid.w*grid.h),skyCache=new Map();

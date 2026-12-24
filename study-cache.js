@@ -1,6 +1,6 @@
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
 // Version the key whenever the solar solver or grid sampling changes.
-export const studyCacheVersion='garden-study-1';
+export const studyCacheVersion='garden-study-2';
 const persistedStudyLimit=16;
 let studyDatabase;
 let sharedStudies=false;

@@ -212,6 +212,21 @@ h1 { margin-top: 2px; font-size: clamp(16px,1.45vw,22px); }
 #scheduleTable .numeric{text-align:right;font-variant-numeric:tabular-nums}
 .schedule-link{justify-content:flex-start;padding:0;border:0;background:transparent;color:#305c41;font-weight:650}
 .schedule-link:hover:not(:disabled){background:transparent;text-decoration:underline;text-underline-offset:2px}
+.schedule-row-edit {position:sticky;left:0;background:#f8faf4}
+#scheduleTable th.schedule-row-edit {z-index:2}
+.schedule-row-edit button {min-height:36px}
+#scheduleEditor {width:min(550px,calc(100vw - 22px));max-height:calc(100dvh - 22px);padding:0;border:1px solid #d9e2d3;border-radius:19px;background:#fbfcf6;color:#234134;box-shadow:0 14px 60px #20362947}
+#scheduleEditor::backdrop {background:#1a35234d}
+#scheduleEditForm {display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 24px)}
+#scheduleEditForm header,#scheduleEditActions {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
+#scheduleEditForm header {justify-content:space-between;border-bottom:1px solid #e1e8db}
+#scheduleEditForm h2 {margin:0;font:normal 22px Georgia,serif}
+#scheduleEditFields {overflow:auto;overscroll-behavior:contain;padding:14px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#scheduleEditFields :is(input,select,textarea) {width:100%;min-width:0;min-height:40px;font-size:16px}
+#scheduleEditFields .span-all {grid-column:1/-1}
+#scheduleEditFields p {margin:0}
+#scheduleEditActions {justify-content:flex-end;border-top:1px solid #e1e8db}
+#scheduleEditActions button {min-height:40px}
 @media(max-width:680px){.modes button{font-size:.76rem;padding-inline:.52rem}.schedule-heading{padding:9px 10px}.schedule-heading h2{font-size:22px}.schedule-controls{padding:4px 8px}.schedule-controls .segmented button{font-size:.74rem;padding:.28rem .36rem}}
 /* Drawing-studio palette and control hierarchy. */
 :root{
@@ -782,6 +797,9 @@ body.map-only .site-draw-hud { display: none; }
 .garden-scrubber {min-height:32px;color:#405848;font-size:13px}
 #gardenUI #gardenSunControls input[type=range] {margin:0;accent-color:#275640;min-height:26px}
 #gardenClock {min-width:60px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#gardenSunPosition {color:#405848;font-size:12px;line-height:1.4}
+#gardenSunPosition summary {cursor:pointer;font-variant-numeric:tabular-nums}
+#gardenSunPosition p {margin:5px 0 0 13px}
 #gardenKey {font-size:12px;color:#405848;padding:0 3px}
 #gardenSpectrum {height:9px;border-radius:8px;margin-top:5px}
 #gardenDialog {border:none;box-shadow:0 15px 70px #233e3245;border-radius:24px;color:#234134;background:#fffef9;width:min(405px,calc(100vw - 24px));margin:auto 20px auto auto;padding:0;max-height:calc(100dvh - 40px);overscroll-behavior:contain}
@@ -896,7 +914,6 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #gardenBody #gardenVarietyResults {align-content:start;min-height:0}
 #gardenUI #gardenBody #gardenVarietyResults button[aria-pressed=true] {background:#e4eedb;box-shadow:inset 0 0 0 1px #829c76}
 #gardenVarietyPanel .actions {justify-content:space-between}
-.plant-id-note {background:#f5edda;color:#5c4e33;border-radius:10px;padding:9px 11px;margin:5px 0 12px}
 #gardenNearNeighborsField {display:none}
 #gardenUI #gardenNearNeighborsField {display:flex}
 .garden-variety-control {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px;padding:6px 8px 6px 10px;border-radius:12px;background:#edf2e8;font-size:13px}

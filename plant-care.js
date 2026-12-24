@@ -285,6 +285,12 @@ export function plantCareFor(plant){
   }
   return careByName.get(plantKey(plantGroupName(plant.name)))??null;
 }
+export function plantWaterLevel(profile){
+  const soil=profile.soil??[];
+  return [soil.some(value=>value==='Moist')?'Moist':'',
+    soil.some(value=>/dry|drought/i.test(value))?'Tolerates dry soil':'',
+    soil.some(value=>/wet|flood/i.test(value))?'Tolerates wet soil':''].filter(Boolean).join(' / ');
+}
 export function plantCareChoices(){
   return plantCareProfiles.map(profile=>{
     const aliases=(profile.aliases??[]).filter(alias=>!alias.startsWith('*'));
