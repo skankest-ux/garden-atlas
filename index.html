@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Garden Atlas</title>
+<link rel="stylesheet" href="style.css">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://appreciation-profit-archived-garden.trycloudflare.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+</head>
+<body class="pages-locked">
+<form id="pagesSignin">
+  <h1>Garden Atlas</h1>
+  <label>Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit" class="primary">Open garden</button>
+  <p role="status" aria-live="polite"></p>
+</form>
+<div id="gardenUI">
+  <div class="garden-name">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26C11 13 18 14 26 5M12 18Q5 1 27 4Q30 22 12 18M9 20Q-1 20 3 10Q11 11 9 20M14 24Q22 17 27 23Q19 31 14 24Z"/></svg>
+    Garden Atlas
+  </div>
+  <div id="gardenTopTools">
+    <button id="gardenLayers" class="garden-paper" aria-label="Map layers" title="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="gardenDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></svg></button>
+    <button id="gardenMore" class="garden-paper" aria-label="More tools" title="More tools" aria-expanded="false" aria-controls="gardenMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <div id="gardenMenu" class="garden-paper" hidden>
+    <button id="gardenMeasure">Measure distance</button>
+    <button id="gardenSchedule">Plant schedule</button>
+    <button id="gardenPlans">Plan a new layout</button>
+    <button id="gardenSite">Edit paths and ground covers</button>
+    <hr>
+    <button id="gardenTools">All tools</button>
+    <button id="gardenShared" hidden>Shared garden</button>
+    <button id="gardenBackup">Export garden</button>
+    <button id="gardenRestore">Import garden</button>
+    <button id="gardenHide">Hide controls</button>
+  </div>
+  <div class="garden-paper" id="gardenZoom">
+    <button id="gardenNorth" aria-label="Reset to north" title="Reset to north"><svg id="gardenNorthArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 18 20 12 16 6 20Z"/><path d="M12 3v13"/></svg></button>
+    <button id="gardenRotate" aria-label="Rotate map" title="Rotate map" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 3 7m-3-7V5m0 6h6"/></svg></button>
+    <button id="gardenZoomIn" aria-label="Zoom in">+</button>
+    <button id="gardenFit" aria-label="Fit garden" title="Fit garden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="gardenZoomOut" aria-label="Zoom out">−</button>
+  </div>
+  <section class="garden-paper" id="gardenSunControls" aria-label="Sunlight on the map" hidden>
+    <div id="gardenSunMode" role="group" aria-label="Sunlight view">
+      <button id="gardenLightMap" type="button" aria-pressed="true">Light map</button>
+      <button id="gardenShadowTracker" type="button" aria-pressed="false">Shadow tracker</button>
+    </div>
+    <div class="garden-flex" id="gardenHeatOptions">
+      <select id="gardenPeriod" aria-label="Sunlight period">
+        <option value="day">Daily light</option>
+        <option value="spring">Spring</option><option value="summer">Summer</option><option value="fall">Fall</option>
+        <option value="winter">Winter</option><option value="year">Whole year</option>
+      </select>
+      <select id="gardenWindow" aria-label="Time of day"><option value="both">All day</option><option value="am">Morning</option><option value="pm">Afternoon</option></select>
+    </div>
+    <div class="garden-flex" id="gardenDateRow"><input type="date" id="gardenDate" aria-label="Study date"><button id="gardenToday">Today</button></div>
+    <div id="gardenShadowTimeline" hidden>
+      <label class="garden-flex garden-scrubber"><span>Day of year</span><input id="gardenDateScrub" type="range" min="0"></label>
+      <label class="garden-flex garden-scrubber" id="gardenTimeRow"><span>Time</span><input id="gardenTime" type="range"><output id="gardenClock" for="gardenTime"></output></label>
+    </div>
+    <div id="gardenKey"><div class="garden-flex"><span>Deep shade</span><span>Full sun</span></div><div id="gardenSpectrum"></div></div>
+  </section>
+  <div id="gardenBottom">
+    <div id="gardenCard" class="garden-paper" hidden>
+      <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="gardenPreferredLight" hidden></div></div>
+      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
+      <button id="gardenDismiss" aria-label="Dismiss">×</button>
+    </div>
+    <nav id="gardenBar" class="garden-paper" aria-label="Garden">
+      <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3ZM9 20v-7h6v7"/></svg>Garden</button>
+      <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sunlight</button>
+      <button id="gardenPlants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
+      <button id="gardenAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Add plant</button>
+    </nav>
+  </div>
+  <button id="gardenReveal" hidden>Show controls</button>
+  <dialog id="gardenDialog" aria-labelledby="gardenTitle">
+    <div class="garden-flex"><h2 id="gardenTitle"></h2><button id="gardenClose" aria-label="Close">×</button></div>
+    <div id="gardenBody"></div>
+  </dialog>
+  <section id="gardenCarePanel" hidden></section>
+  <section id="gardenSharedPanel" hidden>
+    <p id="gardenSyncStatus" role="status"></p>
+    <div id="gardenSyncConflict" hidden>
+      <p>Both devices have changes. Export your device’s copy before choosing which version to keep.</p>
+      <div class="actions"><button id="gardenCloudCopy">Use server copy</button><button id="gardenDeviceCopy">Use this device’s copy</button></div>
+    </div>
+    <div class="actions"><button id="gardenSyncExport">Export this device</button><button id="gardenServerExport">Export server copy</button></div>
+  </section>
+  <section id="gardenRotationPanel" hidden>
+    <label class="field">Rotation <output id="gardenAngleLabel" for="gardenAngle"></output><input id="gardenAngle" type="range" min="-180" max="180" step="1" value="0"></label>
+    <div class="garden-flex"><button id="gardenLeft" type="button" aria-label="Rotate 90 degrees counterclockwise">↶ 90°</button><button id="gardenRight" type="button" aria-label="Rotate 90 degrees clockwise">90° ↷</button><button id="gardenRotationDone" class="primary" type="button">Done</button></div>
+  </section>
+  <section id="gardenVarietyPanel" hidden>
+    <p id="gardenVarietyTarget" class="muted"></p>
+    <label class="field">Find a variety<input id="gardenVarietySearch" type="search" placeholder="Common or botanical name"></label>
+    <div id="gardenVarietyResults" class="plant-results" role="group" aria-label="Matching plant varieties"></div>
+    <div class="actions">
+      <button id="gardenVarietyBack" type="button">Back</button>
+      <button id="gardenVarietyConfirm" class="primary" type="button" disabled>Link variety</button>
+    </div>
+  </section>
+</div>
+
+<header class="masthead floating-panel" id="workspacePanel">
+  <button type="button" class="panel-grip" data-move-panel="workspacePanel" aria-label="Move workspace" title="Drag to move workspace">⠿</button>
+  <div class="project-heading"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C10 3 5 7 5 14c0 3 2 5 5 5 7 0 11-5 10-15Z"/><path d="M4 21c2-5 6-9 11-12"/></svg></span><div><span class="brand-name">Garden Atlas</span><h1>Garden Atlas</h1></div></div>
+  <div class="modes" aria-label="Workspace mode"><button data-mode="study" aria-label="Sun study" aria-pressed="true"><span class="wide-label">Sun study</span><span class="mobile-only">Sun</span></button><button data-mode="edit" aria-label="Landscape design" aria-pressed="false"><span class="wide-label">Landscape design</span><span class="mobile-only">Design</span></button><button data-mode="plan" aria-pressed="false">Planning</button><button data-mode="site" aria-label="Site edit" aria-pressed="false"><span class="wide-label">Site edit</span><span class="mobile-only">Site</span></button><button id="showSchedule" aria-label="Plant schedule" aria-pressed="false"><span class="wide-label">Plant schedule</span><span class="mobile-only">Schedule</span></button></div>
+  <div class="top-actions"><span id="saved">Local project</span><button id="import">Import</button><button id="export">Export</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+</header>
+<main class="layout">
+  <div id="panelLauncher" aria-label="Workspace display controls">
+    <button type="button" id="gardenReturn" title="Return to Garden view">Garden</button><button type="button" id="panelsButton" aria-controls="panelMenu" aria-expanded="false">Panels</button>
+    <button type="button" id="clearView" aria-pressed="false">Map only</button>
+    <div id="panelMenu" hidden>
+      <div class="checks" id="panelOptions">
+        <label><input type="checkbox" data-panel="workspace"> Workspace</label>
+        <label><input type="checkbox" data-panel="study"> Study views and drafts</label>
+        <label><input type="checkbox" data-panel="tools"> Map tools</label>
+        <label><input type="checkbox" data-panel="zoom"> Zoom controls</label>
+        <label><input type="checkbox" data-panel="time"> Date and time</label>
+        <label><input type="checkbox" data-panel="inspector"> <span id="inspectorOption">Inspector</span></label>
+        <label><input type="checkbox" data-panel="reference"> Compass and scale</label>
+      </div>
+      <button type="button" id="mapOnlyOption" class="mobile-only">Map only</button><button type="button" id="resetPanels">Reset layout</button>
+    </div>
+  </div>
+  <section class="map-panel" aria-label="Yard map and timeline">
+    <div class="map-header floating-panel" id="studyPanel"><div class="map-toolbar"><button type="button" class="panel-grip" data-move-panel="studyPanel" aria-label="Move study views" title="Drag to move study views">⠿</button><div class="segmented" id="views"><button data-view="shadows" aria-pressed="true">Shadows</button><button data-view="day">Daily</button><button data-view="season">Seasonal</button><button data-view="year">Annual</button><button data-view="summer" title="June through August · same as Seasonal, Summer">Summer</button></div></div>
+    <div id="draftOverlay" hidden>
+      <label><input type="checkbox" id="showDraft"> Show draft</label><select id="draftViewList" aria-label="Draft on map"></select>
+    </div>
+    </div>
+    <div class="map-wrap">
+      <canvas id="map" tabindex="0" aria-label="Interactive yard plan"></canvas>
+      <div class="floating-tools floating-panel" id="mapTools" role="toolbar" aria-label="Plan tools"><button type="button" class="panel-grip" data-move-panel="mapTools" aria-label="Move map tools" title="Drag to move map tools">⠿</button><button data-tool="select" aria-pressed="true" title="Select (V)" aria-label="Select (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 10-7 1-3 7z"/></svg><span>Select</span></button><button data-tool="pan" aria-pressed="false" title="Pan (H)" aria-label="Pan (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5c0 4-2 7-6 7h-1c-3 0-4-1-6-3l-3-4a1.5 1.5 0 0 1 2-2z"/></svg><span>Pan</span></button><button data-tool="measure" aria-pressed="false" title="Measure (M)" aria-label="Measure (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 13-13 5 5L8 21zM13 6l2 2m-5 1 2 2m-5 1 2 2"/></svg><span>Measure</span></button></div>
+      <button type="button" class="mobile-only" id="mapSelection" hidden></button>
+      <div class="mobile-only" id="mapInstruction" hidden><span id="mapInstructionText" role="status"></span><button type="button" id="cancelMapAction">Cancel</button></div>
+      <div class="site-draw-hud floating-panel" id="siteDrawHud" hidden>
+        <span aria-live="polite" id="siteDrawHint"></span>
+        <div class="actions"><button type="button" id="siteBackPoint">Undo point</button><button type="button" id="siteCancelDraw">Cancel</button><button type="button" class="primary" id="siteFinishDraw">Finish</button></div>
+      </div>
+      <div class="trace-hud"><span id="traceInfo"></span><button id="clearTrace" hidden aria-label="Clear tree trace">×</button></div><div id="busy" aria-live="polite"></div>
+      <div id="mapReference"><div class="north" aria-label="North"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="m8 1 6 15-6-4-6 4z"/></svg><small>N</small></div>
+      <div class="map-caption" id="mapCoordinates">Site plan · feet</div>
+      <div class="map-scale" aria-label="Map scale"><span id="mapScale"></span><i aria-hidden="true"></i></div></div>
+    </div>
+    <div class="zoom floating-panel" id="mapZoom" aria-label="Map zoom and extent"><button type="button" class="panel-grip" data-move-panel="mapZoom" aria-label="Move zoom controls" title="Drag to move zoom controls">⠿</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Fit map">Fit</button><button id="fitContext" aria-pressed="false" title="Fit yard and neighboring buildings">Context</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
+    <div class="timeline floating-panel" id="timeline"><div class="timeline-panel-heading"><button type="button" class="panel-grip" data-move-panel="timeline" aria-label="Move timeline" title="Drag to move timeline">⠿</button><strong>Date and time</strong><button type="button" class="panel-minimize" data-hide-panel="time" aria-label="Hide date and time" title="Hide date and time">−</button></div><button type="button" id="mobilePeriod" class="mobile-only" hidden aria-controls="mapInspector"></button><button type="button" class="mobile-only" id="timelineToggle" aria-controls="timelineControls" aria-expanded="false"><span id="timelineSummary"></span><span class="chevron" aria-hidden="true"></span></button><div id="timelineControls"><p class="muted" id="timelineHint"></p>
+<div class="timeline-head"><button id="play" aria-label="Play daylight timeline">▶</button><strong id="clock"></strong><span id="sun-alt"></span></div>
+<label class="slider time-slider"><span>Time</span><input id="time" type="range" step="5" aria-label="Time of day"><output id="daylight"></output></label>
+<label class="slider date-slider"><span>Date</span><input id="dateSlider" type="range" min="0" step="1" aria-label="Day of year"><input id="date" type="date" aria-label="Study date"><button id="today">Today</button></label>
+</div></div>
+    <nav id="mapTabs" class="mobile-only map-actions" aria-label="Map panels">
+      <button id="openSite" type="button" aria-controls="mapInspector" aria-expanded="false" hidden>Geometry</button>
+      <button id="openSpot" type="button" aria-controls="mapInspector" aria-expanded="false">Spot</button>
+      <button id="openSun" type="button" aria-controls="mapInspector" aria-expanded="false">Sun settings</button>
+      <button id="openDrafts" type="button" aria-controls="mapInspector" aria-expanded="false" hidden>Drafts</button>
+      <button id="openPlants" type="button" aria-controls="mapInspector" aria-expanded="false" hidden>Plants</button>
+      <button id="openPlantDetails" type="button" aria-controls="mapInspector" aria-expanded="false" hidden>Plant details</button>
+      <button id="openLayers" type="button" aria-controls="mapInspector" aria-expanded="false">Layers</button>
+    </nav>
+
+  </section>
+  <aside class="right-rail floating-panel" id="mapInspector" aria-label="Tools and inspector">
+    <div class="dock-heading"><button type="button" class="panel-grip" data-move-panel="mapInspector" aria-label="Move inspector" title="Drag to move inspector">⠿</button><span id="inspectorTitle">Inspector</span><div class="dock-actions"><button type="button" id="collapseSections" aria-label="Collapse all inspector sections" title="Collapse all inspector sections">Collapse all</button><button type="button" class="panel-minimize" data-hide-panel="inspector" aria-label="Hide inspector" title="Hide inspector">−</button></div><button type="button" id="closeInspector" class="mobile-only">Done</button></div>
+    <div class="dock-scroll">
+      <details class="dock-section" id="siteEditor" open hidden>
+        <summary><span>Site geometry</span></summary>
+        <div class="dock-body">
+          <div class="site-add"><label class="field">Draw a feature<select id="siteNewKind"></select></label><button type="button" id="siteStartDraw" class="primary">Draw</button></div>
+          <label class="field">Select geometry<select id="siteFeatureList"></select></label>
+          <p class="muted" id="siteSelectionHelp">Select a feature on the plan or from the list.</p>
+          <form id="siteFeatureForm" hidden>
+            <label class="field">Name<input name="featureName" maxlength="90" required></label>
+            <label class="field" id="siteMaterialField">Ground cover<select name="featureMaterial"></select></label>
+            <label class="field" id="siteHeightField">Height in feet<input name="featureHeight" type="number" min="1" max="80" step="0.1"></label>
+            <div class="actions"><button type="submit">Save properties</button><button type="button" id="siteEditPoints" aria-pressed="false">Edit points</button><button type="button" id="siteDelete">Remove</button></div>
+          </form>
+          <div class="actions site-history"><button type="button" id="siteUndo" disabled>Undo site edit</button><button type="button" id="siteRedo" disabled>Redo</button></div>
+        </div>
+      </details>
+      <details class="dock-section" id="draftPanel" open hidden>
+        <summary><span>Draft layouts</span></summary>
+        <div class="dock-body">
+          <label class="field">Active draft<select id="draftList"></select></label>
+          <p class="muted" id="draftStatus" aria-live="polite"></p>
+          <div class="actions" id="draftActions">
+            <button type="button" id="newDraft" class="primary">New draft</button>
+            <button type="button" id="renameDraft">Rename</button>
+            <button type="button" id="copyDraft">Duplicate</button>
+            <button type="button" id="deleteDraft" class="danger">Delete</button>
+          </div>
+          <form id="draftForm" hidden>
+            <label class="field">Draft name<input id="draftName" type="text" maxlength="70" required></label>
+            <div class="actions"><button type="submit" class="primary" id="saveDraftName">Create draft</button><button type="button" id="cancelDraftName">Cancel</button></div>
+            <p class="muted" id="draftError" role="alert"></p>
+          </form>
+        </div>
+      </details>
+      <details class="dock-section" id="myPlants" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l-2 11H8L6 9Zm6 0V4m0 3c1-3 3-4 6-4-1 3-3 4-6 4Zm0 1C11 5 9 4 6 4c1 3 3 4 6 4Z"/></svg><span>My Plants</span></summary><div class="dock-body">
+        <div id="gardenPlantIntro"><p>Choose a plant to see where it’s growing.</p><div class="garden-flex"><button type="button" id="myPlantSchedule">Plant schedule</button><button type="button" id="gardenNewPlant">+ Add new</button></div></div>
+        <label class="field">Filter my plants<input id="mySearch" type="search" placeholder="Plant name"></label>
+        <div id="myResults" class="plant-results"></div>
+        <p class="muted" id="plantMatch" aria-live="polite"></p>
+        <div class="actions"><button id="placeInventory" class="mobile-only" hidden>Place on map</button><button id="assignPlant" hidden>Identify selected symbol</button><button id="clearHighlight" hidden>Clear highlight</button></div>
+      </div></details>
+      <details class="dock-section" id="palette" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v15H4zm5 0h5v15H9zm5 1 4-1 3 14-4 1z"/></svg><span>Plant Library</span></summary><div class="dock-body">
+        <label class="field" for="search">Find a new plant</label><input id="search" type="search" placeholder="Common or botanical name">
+        <div id="results" class="plant-results"></div><div class="actions"><button id="placeLibrary" hidden>Place another</button><button id="custom">+ Custom plant</button></div><p class="muted" id="placement" aria-live="polite"></p>
+      </div></details>
+      <details class="dock-section" id="editor" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14M9 5v4m6 6v4m-4-9v4"/></svg><span>Plant properties</span></summary><div class="dock-body"><button id="movePlant" class="mobile-only" hidden>Move on map</button><button id="undoDelete" disabled>Undo removal</button><label class="field">Select a plant<select id="plantList"></select></label><form id="details"></form></div></details>
+      <details class="dock-section" id="spotPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 3v5m0 8v5M3 12h5m8 0h5"/></svg><span>Site inspector</span></summary><div class="dock-body" id="spot"><p class="muted">Click inside the lot to see morning and afternoon sun.</p></div></details>
+      <details class="dock-section" id="sunPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Sun exposure</span></summary><div class="dock-body"><label class="field">Daylight window<select id="part"><option value="both">Morning + afternoon</option><option value="am">Morning</option><option value="pm">Afternoon</option></select></label><label class="field" id="seasonField" hidden>Season<select id="season"><option value="spring">Spring</option><option value="summer" selected>Summer</option><option value="fall">Fall</option><option value="winter">Winter</option></select></label>
+<label class="field" id="heatColorField" hidden>Map metric<select id="heatColor"><option value="relative">Sun + sky · % of open light</option><option value="energy">Sun + sky · kWh/m²</option><option value="beam">Sun equivalent hours</option><option value="dapple">Dappled light · filtered hours</option><option value="hours">Unobstructed sun hours</option><option value="weighted">Afternoon-weighted score</option></select></label>
+<label class="field" id="traceField">Trace a tree shadow<select id="traceTree"></select></label><div id="legend"></div><p class="muted" id="legendNote"></p></div></details>
+      <details class="dock-section" id="layersPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Map layers</span></summary><div class="dock-body"><div class="checks"><label id="gardenDraftField" hidden><input type="checkbox" id="gardenShowDraft"> Show draft <span id="gardenDraftName"></span></label><label><input type="checkbox" id="aerial"> Aerial reference</label><label><input type="checkbox" id="survey"> Official survey underlay</label><label><input type="checkbox" id="canopies" checked> Plant symbols</label><label><input type="checkbox" id="treeCanopies" checked> Tree canopy outlines</label><label><input type="checkbox" id="neighbors" checked> Neighbor vegetation</label><label><input type="checkbox" id="setbacks"> Planting clearance</label><label id="clearanceField" class="field" hidden>Clearance for<select id="clearanceKind"><option value="shrub">Shrubs</option><option value="tree">New trees</option></select></label><div id="clearanceTreeField" hidden><label class="field">New tree variety<select id="clearanceTree"><option value="0">No variety selected</option></select></label><p class="muted" id="clearanceTip"></p></div><label><input type="checkbox" id="dapple" checked> Distinguish filtered shadows</label><label><input type="checkbox" id="proposed"> Simulate proposed planting</label><label id="simulateDraftField" hidden><input type="checkbox" id="simulateDraft"> Include visible draft in sun study</label><label><input type="checkbox" id="mature"> Proposed mature width</label></div></div></details>
+      <details class="dock-section notes"><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l5-4 5 4v12M3 21h15m0-14v12m-2-10 2-2 2 2m-2 8 2-2m-2 2-2-2"/></svg><span>Structure heights</span></summary><div class="dock-body">
+<form id="structureForm"><label class="field">Structure<select id="structureList"></select></label>
+<label class="field">Effective height above grade (ft)<input id="structureHeight" type="number" min="1" max="80" step=".1" required></label>
+<p class="muted" id="heightSource"></p><button type="submit">Update height</button></form></div></details>
+<details class="dock-section notes"><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 15c3-7 7 0 10-7m-10 9c4-4 6 2 10-3"/></svg><span>Site conditions</span></summary><div class="dock-body">
+<dl class="conditions"><dt>Soil mapping</dt><dd>Community Foodscapes identifies the Cecil–Urban Land complex (CuC). This is mapped context. Use an observation at the bed for local soil or drainage conditions.</dd>
+<dt>Watersheds</dt><dd>See the survey and site conditions while signed in.</dd>
+<dt>Grade</dt><dd>The official survey shows terrain trending downslope toward the street. Turn on Official survey underlay for the recorded contours.</dd>
+<dt>Plant inventory</dt><dd>The workbook supplies names, quantities and any recorded locations. Use the palette to place those plants where they actually grow. Symbol sizes are editable estimates.</dd></dl>
+</div></details>
+<details class="dock-section notes"><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10h.01"/></svg><span>About this model</span></summary><div class="dock-body"><p><a href="https://site.extension.uga.edu/paulding/2023/04/do-you-find-sunlight-terminology-for-plants-confusing/" target="_blank" rel="noreferrer">UGA Extension guide to sun and shade labels</a></p><p>Plan surfaces and editable plants were extracted from the SketchUp file. County parcel corners anchor the north orientation. On-site roof footprints are from the plan. Neighboring building outlines use DeKalb County and City of Atlanta footprint layers, checked against the 2025 aerial. A 2018 USGS lidar survey helps estimate the house height, overall grade, and neighboring canopy. The fences use the owner’s marked alignment and cast opaque 8 ft shadows. Rear woodland crown volumes use 2018 vegetation returns and current owner observations. Roof forms, foliage density, and changes since the lidar flight require field checks.</p><p><a href="https://gml.noaa.gov/grad/solcalc/calcdetails.html" target="_blank" rel="noreferrer">Solar geometry</a> uses Atlanta civil time. A clear-sky beam passes through modeled <a href="https://doi.org/10.1029/2025JG009386" target="_blank" rel="noreferrer">ellipsoidal crowns</a> or dense cylinders. Beam transmission decreases exponentially with the distance through foliage. Sun + sky adds diffuse light from 384 directions across a uniform sky, weighted for a horizontal surface. It uses the <a href="https://www.shc2013.iea-shc.org/Data/Sites/1/publications/t22brep.pdf#page=17" target="_blank" rel="noreferrer">ASHRAE clear-sky model</a>. The percentage compares with open ground during the same window. Short winter days can admit a higher share of a smaller total. Clouds, reflected light and local weather are excluded. Hours and exposure scores only use the direct beam. The map samples every five minutes on a 1.25 ft grid. Seasonal and annual means use four dates per month weighted by month length, within the current calendar year. A selected spot reports its nearest grid sample. Crown sizes, seasonal changes and density require field checks. Planting clearance is measured from the trunk and is editable per tree. Canopy width is shown independently.</p><p><a href="https://dcgis.dekalbcountyga.gov/geoanalytics/rest/services/Imagery/Imagery2025/ImageServer" target="_blank" rel="noreferrer">DeKalb County aerial imagery, 2025</a> · <a href="https://dcgis.dekalbcountyga.gov/mapping/rest/services/TaxParcels/MapServer/0" target="_blank" rel="noreferrer">County parcel geometry</a> · <a href="https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/Building_Footprints/FeatureServer/0" target="_blank" rel="noreferrer">County building footprints</a> · <a href="https://dcgis.dekalbcountyga.gov/hosted/rest/services/Road_Centerlines/FeatureServer/0" target="_blank" rel="noreferrer">County road centerlines</a> · <a href="https://services2.arcgis.com/I9cUOJUZvdGAJncI/ArcGIS/rest/services/BuildingsATL/FeatureServer/0" target="_blank" rel="noreferrer">City roof footprints</a> · <a href="https://www.usgs.gov/tools/lidarexplorer" target="_blank" rel="noreferrer">USGS 3DEP lidar</a></p></div></details>
+
+    </div>
+  </aside>
+  <div id="inspectorBackdrop" class="mobile-only" hidden></div>
+  <section class="schedule-panel" id="schedulePanel" aria-labelledby="scheduleTitle" hidden>
+    <div class="schedule-heading"><div><button id="scheduleBackToPlants" class="schedule-link" hidden>← My plants</button><h2 id="scheduleTitle">Plant schedule</h2><p id="scheduleCount" class="muted"></p></div>
+      <button id="exportSchedule" class="primary">Export Excel</button>
+    </div>
+    <div class="schedule-controls">
+      <div class="segmented" aria-label="Schedule view"><button data-schedule="groups" aria-pressed="true">Schedule</button><button data-schedule="plants" aria-pressed="false">Plant details</button><button data-schedule="inventory" aria-pressed="false">Inventory reference</button></div>
+      <label class="field">Search<input id="scheduleSearch" type="search" placeholder="Plant, location, or source"></label>
+      <label class="field schedule-neighbors" id="scheduleNeighborField"><input id="scheduleNeighbors" type="checkbox"> Include off-site plants</label>
+    </div>
+    <div class="schedule-scroll" tabindex="0" aria-label="Plant schedule rows"><table id="scheduleTable"></table></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script type="module" src="pages-entry.js"></script>
+</body>
+</html>

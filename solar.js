@@ -1,0 +1,271 @@
+import {pagesGarden} from './pages-bridge.js';
+const radians = Math.PI/180;
+const siteClock = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',hourCycle:'h23'});
+const offsetCache = new Map();
+export const latitude = pagesGarden.data.latitude;
+export const longitude = pagesGarden.data.longitude;
+export const labels = ['Deep shade','Shade','Part shade','Part sun','Full sun'];
+export const category = n => n<.5?0:n<2?1:n<4?2:n<6?3:4;
+// Apparent solar longitude, obliquity and equation of time (Meeus / NOAA).
+export function sun(date,minute){
+  const utc=Date.parse(date+'T12:00:00Z');
+  if(!offsetCache.has(date)){
+    const p=Object.fromEntries(siteClock.formatToParts(utc).map(p=>[p.type,p.value]));
+    offsetCache.set(date,(+p.hour-12)*60 + +p.minute);
+  }
+  const offset=offsetCache.get(date);
+  const T=(utc/86400000-10957.5+(minute-720-offset)/1440)/36525;
+  const L=(280.46646+T*(36000.76983+.0003032*T))*radians;
+  const M=(357.52911+T*(35999.05029-.0001537*T))*radians;
+  const e=.016708634-T*(.000042037+.0000001267*T);
+  const C=(1.914602-T*(.004817+.000014*T))*Math.sin(M)+(.019993-.000101*T)*Math.sin(2*M)+.000289*Math.sin(3*M);
+  const omega=(125.04-1934.136*T)*radians;
+  const lambda=L+(C-.00569-.00478*Math.sin(omega))*radians;
+  const eps=(23+(26+(21.448-T*(46.815+T*(.00059-.001813*T)))/60)/60+.00256*Math.cos(omega))*radians;
+  const decl=Math.asin(Math.sin(eps)*Math.sin(lambda)),y=Math.tan(eps/2)**2;
+  const eq=4/radians*(y*Math.sin(2*L)-2*e*Math.sin(M)+4*e*y*Math.sin(M)*Math.cos(2*L)-.5*y*y*Math.sin(4*L)-1.25*e*e*Math.sin(2*M));
+  const noon=720-eq-4*longitude+offset;
+  const a=(minute-noon)*radians/4,lat=latitude*radians;
+  const up=Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos(a);
+  const east=-Math.cos(decl)*Math.sin(a);
+  const north=Math.cos(lat)*Math.sin(decl)-Math.sin(lat)*Math.cos(decl)*Math.cos(a);
+  const half=4*Math.acos(-Math.tan(lat)*Math.tan(decl))/radians;
+  return {east,north,up,noon,rise:noon-half,set:noon+half,altitude:Math.asin(up)/radians};
+}
+export function daylightWindow(date,part){
+  const mid=sun(date,720),rise=sun(date,mid.rise).rise,set=sun(date,mid.set).set;
+  return [part==='pm'?720:rise,part==='am'?720:set];
+}
+export function datesFor(mode,day){
+  if(mode==='day')return [day];
+  const months={spring:[3,4,5],summer:[6,7,8],fall:[9,10,11],winter:[1,2,12],year:[1,2,3,4,5,6,7,8,9,10,11,12]}[mode];
+  return months.flatMap(m=>[4,12,20,27].map(d=>day.slice(0,4)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')));
+}
+export function sampleWeight(date){
+  return new Date(Date.UTC(+date.slice(0,4),+date.slice(5,7),0)).getUTCDate()/4;
+}
+export function leafFactor(date){
+  // Estimated spring flush Mar 17 to Apr 29 and autumn drop Oct 25 to Dec 11.
+  const n=+date.slice(5,7)*31 + +date.slice(8);
+  return Math.max(0,Math.min(1,(n-110)/43,(383-n)/48));
+}
+
+export function path(ctx,points) {
+  ctx.beginPath();ctx.moveTo(...points[0]);
+  for(const p of points.slice(1))ctx.lineTo(...p);
+  ctx.closePath();
+}
+export function inside(x,y,points) {
+  let result=false;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const [ax,ay]=points[i], [bx,by]=points[j];
+    if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)result=!result;
+  }
+  return result;
+}
+function structureShadow(b,dx,dy){
+  const tx=dx*b.height,ty=dy*b.height;
+  return [b.points,b.points.map(([x,y])=>[x+tx,y+ty]),...b.points.map((a,i)=>{
+    const c=b.points[(i+1)%b.points.length];
+    return [a,c,[c[0]+tx,c[1]+ty],[a[0]+tx,a[1]+ty]];
+  })];
+}
+// All spatial coordinates are feet, east and south positive. Height is
+// relative to the local ground plane. Project the entire 3-D crown onto it.
+export function compileShadowScene(position,date,objects,buildings,terrain=[0,0],bounds,receiver=0){
+  const vertical=position.up-terrain[0]*position.east+terrain[1]*position.north;
+  if(position.up<=0||vertical<=0)return {night:true,trees:[],structures:[]};
+  const dx=-position.east/vertical,dy=position.north/vertical,run=Math.hypot(dx,dy);
+  const ux=run?dx/run:1,uy=run?dy/run:0;
+  const season=leafFactor(date),trees=[];
+  for(const plant of objects){
+    if(plant.height<=receiver||plant.width<=0)continue;
+    const r=plant.width/2;
+    const top=plant.height,base=Math.min(top-.001,plant.crownBase),half=(top-base)/2;
+    const x=plant.x+dx*(top-half-receiver),y=plant.y+dy*(top-half-receiver);
+    const low=!!plant.groundCrown;
+    const extX=low?r+Math.abs(dx)*half:Math.sqrt(r*r+(dx*half)**2);
+    const extY=low?r+Math.abs(dy)*half:Math.sqrt(r*r+(dy*half)**2);
+    if(bounds&&(x+extX<bounds[0]||y+extY<bounds[1]||x-extX>bounds[2]||y-extY>bounds[3]))continue;
+    const shade=plant.evergreen?plant.density:(plant.leafOffDensity??plant.density*.17)*(1-season)+plant.density*season;
+    if(shade<=0)continue;
+    const a=Math.sqrt(r*r+(run*half)**2);
+    // Density specifies a vertical central ray's loss. Optical path lengths
+    // scale by the chord through an ellipsoid (cylinder for dense low foliage).
+    const depth=-Math.log(Math.max(1e-8,1-shade))/vertical;
+    trees.push({plant,shade,x,y,ux,uy,extX,extY,low,reach:run*half,r,
+      cut:Math.max(-1,(receiver-top+half)/half),ratio:r/a,invA:1/(a*a),invB:1/(r*r),k:low?depth:depth*r/a,
+      ellipse:[x,y,a,r,Math.atan2(uy,ux)]});
+  }
+  return {night:false,trees,structures:buildings.map(building=>({building,shapes:structureShadow(building,dx,dy)}))};
+}
+function opticalDepth(c,u,v){
+  if(!c.low){
+    const chord=1-u*u*c.invA-v*v*c.invB;
+    if(chord<=0)return 0;
+    const scale=Math.sqrt(chord);
+    if(c.cut<=-1)return c.k*scale;
+    const z=u*c.reach*c.invA,half=c.ratio*scale;
+    return c.k*Math.max(0,z+half-Math.max(c.cut,z-half))/(2*c.ratio);
+  }
+  const span=c.r*c.r-v*v;
+  if(span<=0)return 0;
+  if(c.reach<1e-7)return u*u<span?c.k*(1-c.cut)/2:0;
+  const s=Math.sqrt(span);
+  return c.k*Math.max(0,Math.min(c.reach,u+s)-Math.max(c.cut*c.reach,u-s))/(2*c.reach);
+}
+export function pointDepth(c,x,y){
+  const dx=x-c.x,dy=y-c.y;
+  return opticalDepth(c,dx*c.ux+dy*c.uy,dy*c.ux-dx*c.uy);
+}
+export function shadeAt(point,position,date,objects,buildings,terrain=[0,0]){
+  const scene=compileShadowScene(position,date,objects,buildings,terrain,[...point,...point]);
+  if(scene.night)return {night:true,structures:[],canopies:[],blocked:1};
+  const structures=scene.structures.filter(s=>s.shapes.some(shape=>inside(...point,shape))).map(s=>s.building);
+  const canopies=scene.trees.map(c=>({plant:c.plant,shade:1-Math.exp(-pointDepth(c,...point))}))
+    .filter(entry=>entry.shade>0).sort((a,b)=>b.shade-a.shade);
+  return {structures,canopies,blocked:structures.length?1:1-canopies.reduce((t,c)=>t*(1-c.shade),1)};
+}
+// Sample at cell centers, without anti-aliasing opaque walls into dappled light.
+// Accumulating optical depths gives the product of independent transmissions.
+export function rasterDepth(scene,grid,depth,hard){
+  const {x,y,w,h,step}=grid,inv=1/step;
+  depth.fill(0);hard.fill(scene.night?1:0);
+  for(const c of scene.trees){
+    const l=Math.max(0,Math.ceil((c.x-c.extX-x)*inv));
+    const r=Math.min(w-1,Math.floor((c.x+c.extX-x)*inv));
+    const t=Math.max(0,Math.ceil((c.y-c.extY-y)*inv));
+    const b=Math.min(h-1,Math.floor((c.y+c.extY-y)*inv));
+    const du=step*c.ux,dv=-step*c.uy,dx=x+l*step-c.x;
+    for(let row=t;row<=b;row++){
+      const dy=y+row*step-c.y;
+      let u=dx*c.ux+dy*c.uy,v=dy*c.ux-dx*c.uy;
+      for(let i=row*w+l,last=row*w+r;i<=last;i++,u+=du,v+=dv)depth[i]+=opticalDepth(c,u,v);
+    }
+  }
+  const crossings=[];
+  for(const s of scene.structures)for(const poly of s.shapes){
+    let low=Infinity,high=-Infinity;
+    for(const p of poly){low=Math.min(low,p[1]);high=Math.max(high,p[1]);}
+    const end=Math.min(h,Math.ceil((high-y)*inv));
+    for(let row=Math.max(0,Math.ceil((low-y)*inv));row<end;row++){
+      const yy=y+step*row;
+      crossings.length=0;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+        const p=poly[i],q=poly[j];
+        if((p[1]>yy)!==(q[1]>yy))crossings.push(p[0]+(yy-p[1])*(q[0]-p[0])/(q[1]-p[1]));
+      }
+      if(crossings.length>2)crossings.sort((a,b)=>a-b);
+      else if(crossings[0]>crossings[1])crossings.reverse();
+      for(let j=0;j<crossings.length;j+=2){
+        const a=Math.max(0,Math.ceil((crossings[j]-x)*inv)),b=Math.min(w,Math.ceil((crossings[j+1]-x)*inv));
+        if(a<b)hard.fill(1,row*w+a,row*w+b);
+      }
+    }
+  }
+}
+export function newStudy(size){
+  const fields=['am','pm','amOpen','pmOpen','amD','pmD','amLoad','pmLoad','hotPM',
+    'amDirect','pmDirect','amSky','pmSky','amClear','pmClear'];
+  return Object.fromEntries(fields.map(k=>[k,new Float32Array(k.endsWith('Clear')?1:size)]));
+}
+// Traditional ASHRAE A, B, C (IEA SHC Task 22, Table 1). Interpolate between
+// the 21sts to avoid monthly jumps when scrubbing the daily study.
+export function skyCoefficients(day){
+  const table=[[1230,.142,.058],[1215,.144,.060],[1186,.156,.071],[1136,.180,.097],
+    [1104,.196,.121],[1088,.205,.134],[1085,.207,.136],[1107,.201,.122],
+    [1151,.177,.092],[1192,.160,.073],[1221,.149,.063],[1233,.142,.057]];
+  const [y,m,d]=day.split('-').map(Number),i=m-1-(d<21?1:0);
+  const a=Date.UTC(y,i,21),b=Date.UTC(y,i+1,21),f=(Date.UTC(y,m-1,d)-a)/(b-a);
+  return table[(i+12)%12].map((v,k)=>v+(table[(i+1)%12][k]-v)*f);
+}
+// Uniform diffuse radiance over the sky dome, incident on a horizontal sensor.
+// Uniform sampling of sin²(elevation) includes both solid angle and cosine
+// projection. Use one fixed golden-angle sequence for all dates and windows.
+export function skyAccess(grid,day,objects,structures,terrain,count=384){
+  const size=grid.w*grid.h,depth=new Float32Array(size),hard=new Uint8Array(size);
+  const sky=new Float32Array(size),bounds=[grid.x,grid.y,grid.x+(grid.w-1)*grid.step,grid.y+(grid.h-1)*grid.step];
+  for(let i=0;i<count;i++){
+    const u=(i+.5)/count,r=Math.sqrt(1-u),az=i*Math.PI*(3-Math.sqrt(5));
+    const ray={up:Math.sqrt(u),east:r*Math.sin(az),north:r*Math.cos(az)};
+    const scene=compileShadowScene(ray,day,objects,structures,terrain,bounds);
+    if(scene.night)continue;
+    rasterDepth(scene,grid,depth,hard);
+    for(let j=0;j<size;j++)if(grid.valid[j]&&!hard[j])sky[j]+=Math.exp(-depth[j]);
+  }
+  for(let j=0;j<size;j++)sky[j]/=count;
+  return sky;
+}
+export function integrateDay(grid,day,objects,structures,terrain,data,weight=1,interval=5,skyCache=new Map()){
+  const size=grid.w*grid.h,depth=new Float32Array(size),hard=new Uint8Array(size);
+  const bounds=[grid.x,grid.y,grid.x+(grid.w-1)*grid.step,grid.y+(grid.h-1)*grid.step];
+  const month=+day.slice(5,7);
+  const phase=leafFactor(day),[A,B,C]=skyCoefficients(day);
+  // Cache only within a single study with identical grid and obstacles.
+  if(!skyCache.has(phase))skyCache.set(phase,skyAccess(grid,day,objects,structures,terrain));
+  const sky=skyCache.get(phase);
+  for(const part of ['am','pm']){
+    const [start,end]=daylightWindow(day,part);
+    const effective=data[part],open=data[part+'Open'],dapple=data[part+'D'],load=data[part+'Load'];
+    const direct=data[part+'Direct'],diffuse=data[part+'Sky'];
+    let skyEnergy=0,reference=0;
+    for(let t=start;t<end;t+=interval){
+      const minutes=Math.min(interval,end-t),dt=minutes*weight/60;
+      const position=sun(day,t+minutes/2);
+      if(position.up<=0)continue;
+      const normal=dt*A*Math.exp(-B/position.up)/1000,incident=normal*position.up;
+      skyEnergy+=normal*C;
+      reference+=incident+normal*C;
+      const scene=compileShadowScene(position,day,objects,structures,terrain,bounds);
+      if(scene.night)continue;
+      rasterDepth(scene,grid,depth,hard);
+      const hot=month>=5&&month<=9&&t>=840&&t<1080;
+      for(let i=0;i<size;i++){
+        if(hard[i]||!grid.valid[i])continue;
+        const beam=Math.exp(-depth[i]),hours=dt*beam;
+        effective[i]+=hours;
+        direct[i]+=beam*incident;
+        if(depth[i]===0)open[i]+=dt;
+        else if(beam>.1&&beam<.9)dapple[i]+=dt;
+        load[i]+=hours*position.up;
+        if(hot)data.hotPM[i]+=hours*position.up;
+      }
+    }
+    data[part+'Clear'][0]+=reference;
+    for(let i=0;i<size;i++)diffuse[i]+=skyEnergy*sky[i];
+  }
+}
+
+
+
+// Use the same calculation in the portable offline file and the ES modules.
+export function studyWorker(){
+  const code=[
+    "const radians=Math.PI/180,latitude="+latitude+",longitude="+longitude+",offsetCache=new Map();",
+    "const siteClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',hourCycle:'h23'});",
+    sun,daylightWindow,leafFactor,structureShadow,compileShadowScene,opticalDepth,
+    rasterDepth,skyAccess,skyCoefficients,integrateDay,newStudy,sampleWeight,
+    "onmessage="+function({data:{grid,samples,objects,structures,terrain}}){
+      const result=newStudy(grid.w*grid.h),skyCache=new Map();
+      const days=samples.reduce((a,d)=>a+sampleWeight(d),0);
+      for(let i=0;i<samples.length;i++){
+        const date=samples[i];
+        integrateDay(grid,date,objects,structures,terrain,result,sampleWeight(date)/days,5,skyCache);
+        if(i+1<samples.length)postMessage({done:i+1});
+      }
+      postMessage({result});
+    }
+  ].join('\n');
+  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  try{return new Worker(url);}finally{URL.revokeObjectURL(url);}
+}
+
+export function fenceSegments(lines){
+  return lines.flatMap(fence=>fence.centerline.slice(1).map((end,i)=>{
+  const start=fence.centerline[i];
+  const length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+  const dx=-(end[1]-start[1])*.13/length,dy=(end[0]-start[0])*.13/length;
+  return {name:fence.name,height:fence.height,kind:'fence',
+    points:[[start[0]+dx,start[1]+dy],[end[0]+dx,end[1]+dy],[end[0]-dx,end[1]-dy],[start[0]-dx,start[1]-dy]]};
+}));
+}
