@@ -1,9 +1,9 @@
 import {lot,aerial,catalog,survey} from './site.js';
 import {native} from './model.js';
 import {inventory} from './inventory.js';
-import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode} from './plant-tools.js';
-import {scheduleGroups,scheduleSheets,scheduleNeeds} from './schedule-data.js';
-import {scheduleWorkbook} from './schedule-xlsx.js';
+import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js';
+import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js';
+import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js';
 import {groundPaint,groundTexture} from './ground-render.js';
 import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,referenceTreeSpreads} from './plant-care.js';
@@ -13,7 +13,7 @@ import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
 const {plants:initial} = native;
 const inventoryByKey=new Map(inventory.map(item=>[item.key,item]));
-const stockScheduleFields=['name','botanical','sunNeed','waterNeed','location','qty','season','year','source','purchaseSize','cost'];
+const stockScheduleFields=['name','botanical','sunNeed','waterNeed','location','qty','season','year','source','purchaseSize','cost','kind','evergreen'];
 let inventoryEdits={};
 const removedPlants=[];
 let plantHighlight=null, highlightedPlants=new Set(), scheduleMode='groups', libraryPicked=null;
@@ -44,7 +44,8 @@ function validProject(value){
   if(value?.version!==2||!validPlants(value.plants)||!validSiteChanges(value.siteChanges))return false;
   if(value.inventoryEdits!==undefined&&(!value.inventoryEdits||Array.isArray(value.inventoryEdits)||typeof value.inventoryEdits!=='object'||
     !Object.entries(value.inventoryEdits).every(([key,fields])=>inventoryByKey.has(key)&&fields&&typeof fields==='object'&&!Array.isArray(fields)&&
-      Object.entries(fields).every(([field,v])=>stockScheduleFields.includes(field)&&(typeof v==='string'||Number.isFinite(v))))))return false;
+      Object.entries(fields).every(([field,v])=>stockScheduleFields.includes(field)&&
+        (field==='evergreen'?typeof v==='boolean':field==='kind'?plantKinds.includes(v):typeof v==='string'||Number.isFinite(v))))))return false;
   if(value.drafts===undefined)return true;
   if(!Array.isArray(value.drafts))return false;
   const draftIds=new Set(),names=new Set(),plantIds=new Set(value.plants.map(p=>p.id));
@@ -1677,7 +1678,7 @@ function matchingPlants(entry){
   ));
 }
 function mappedPlantKey(plant){
-  return plantIdentity(inventoryByKey.get(plant.inventoryKey)??plant);
+  return plantIdentity(scheduleStock(plant.inventoryKey)??plant);
 }
 function careForGardenPlant(plant){
   const linked=inventoryByKey.get(plant.inventoryKey);
@@ -1685,7 +1686,7 @@ function careForGardenPlant(plant){
 }
 function myPlantEntries(){
   const entries=new Map();
-  for(const item of inventory){
+  for(const item of scheduleInventory()){
     const key=plantIdentity(item);
     const entry=entries.get(key)??{key,plant:item,stock:[]};
     entry.stock.push(item);entries.set(key,entry);
@@ -1726,6 +1727,7 @@ function gardenPlantRow(plant,button,returnPanel,place){
 function inventoryPlant(entry,stock){
   return {...catalogPlant([entry.plant.name,stock.botanical,stock.height,stock.width,stock.kind,stock.evergreen]),
     inventoryKey:stock.key,location:stock.location??'',status:'existing',
+    sunNeed:stock.sunNeed||undefined,waterNeed:stock.waterNeed||undefined,
     note:'From Outdoor Plant Listing. Dimensions are editable estimates.'};
 }
 function highlightEntry(entry){
@@ -1752,6 +1754,16 @@ function highlightEntry(entry){
   draw();
 }
 let myPlantMapFilter='all';
+const plantSortOptions=[['az','Name A–Z'],['za','Name Z–A'],['most','Most in yard'],['least','Fewest in yard']];
+for(const id of ['myPlantSort','scheduleSort']){
+  for(const [value,label] of plantSortOptions)$(id).add(new Option(label,value));
+}
+for(const id of ['myPlantType','scheduleType']){
+  for(const [value,label] of plantTypeOptions)$(id).add(new Option(label,value));
+}
+const listedPlantCount=items=>items.reduce((total,item)=>total+(Number(item.qty)||0),0);
+const plantedCount=items=>items.filter(p=>!p.neighbor&&p.status==='existing').length;
+const passesPlantMap=(filter,onMap)=>filter==='all'||(filter==='on')===onMap;
 function renderMyPlants(){
   highlightedPlants=new Set(plantHighlight?matchingPlants(plantHighlight).map(p=>p.id):[]);
   $('clearHighlight').hidden=!plantHighlight;
@@ -1760,14 +1772,19 @@ function renderMyPlants(){
   $('assignPlant').hidden=!selectedPlant||!plantHighlight?.stock?.length||highlightedPlants.has(selected);
   if($('myPlants').hidden)return;
   const query=plantKey($('mySearch').value);
+  const type=$('myPlantType').value;
   const entries=myPlantEntries()
     .filter(entry=>!query||plantKey(`${entry.plant.name} ${entry.plant.botanical??''}`).includes(query))
-    .map(entry=>({entry,onPlan:matchingPlants(entry).length}))
-    .filter(({onPlan})=>myPlantMapFilter==='all'||(onPlan>0)===(myPlantMapFilter==='on'));
-  $('myResults').replaceChildren(...entries.map(({entry,onPlan})=>{
-    const listed=entry.stock.reduce((sum,item)=>sum+(Number(item.qty)||0),0);
+    .map(entry=>{
+      const mapped=matchingPlants(entry),listed=listedPlantCount(entry.stock);
+      return {entry,mapped,listed,name:entry.plant.name,amount:mapped.length?plantedCount(mapped):listed};
+    })
+    .filter(({entry,mapped})=>passesPlantMap(myPlantMapFilter,!!mapped.length)&&
+      (mapped.length?mapped:[entry.plant]).some(plant=>matchesPlantType(plant,type)));
+  $('myResults').replaceChildren(...sortPlantRows(entries,$('myPlantSort').value).map(({entry,mapped,listed})=>{
+    const onPlan=mapped.length;
     const caption=gardenView
-      ?onPlan?`${onPlan} on the map`:'In your inventory · no map location yet'
+      ?onPlan?`${onPlan} on the map`:(listed?`${listed} listed`:'In your inventory')+' · no map location yet'
       :`${onPlan} mapped${listed?' · '+listed+' listed':''}`;
     const light=gardenView?plantCareFor(entry.plant)?.profile.light.join(' / '):null;
     const button=plantListButton(entry.plant,light?caption+' · '+light:caption);
@@ -1820,6 +1837,7 @@ $('placeLibrary').onclick=()=>{
   if(libraryPicked)startPlant(libraryPicked);
 };
 $('mySearch').oninput=renderMyPlants;
+$('myPlantSort').onchange=$('myPlantType').onchange=renderMyPlants;
 $('myMapFilter').querySelectorAll('[data-plant-map]').forEach(button=>{
   button.onclick=()=>{
     myPlantMapFilter=button.dataset.plantMap;
@@ -1843,7 +1861,11 @@ $('assignPlant').onclick=()=>{
   renderEditor();toast('Plant identified');
 };
 function includeInSchedule(p){return $('scheduleNeighbors').checked||!p.neighbor;}
-function scheduleInventory(){return inventory.map(row=>({...row,...inventoryEdits[row.key]}));}
+function scheduleStock(key){
+  const row=inventoryByKey.get(key);
+  return row?{...row,...inventoryEdits[key]}:null;
+}
+function scheduleInventory(){return inventory.map(row=>scheduleStock(row.key));}
 function scheduleData(){return scheduleSheets(plants.filter(includeInSchedule),scheduleInventory());}
 function scheduleField(container,key,label,value,options={}){
   const field=document.createElement('label');
@@ -1864,6 +1886,24 @@ function scheduleField(container,key,label,value,options={}){
   field.append(input);container.append(field);
   return input;
 }
+function applySchedulePlantFields(plant,fields,stock){
+  const {name,botanical,status,...properties}=fields;
+  if(name!==undefined||botanical!==undefined){
+    const identity={name:name??plant.name,botanical:botanical??plant.botanical??''};
+    const match=stock.find(p=>plantKey(p.botanical)===plantKey(identity.botanical)&&plantKey(p.name)===plantKey(identity.name));
+    applyPlantVariety(plant,{...identity,inventoryKey:match?.key,care:plantCareFor(identity)});
+  }
+  if(status!==undefined){
+    plant.neighbor=status==='offsite';
+    if(!plant.neighbor)plant.status=status;
+  }
+  for(const key of ['sunNeed','waterNeed'])if(properties[key]===''){
+    delete plant[key];
+    delete properties[key];
+  }
+  Object.assign(plant,properties);
+  plant.crownBase=Math.min(plant.crownBase,plant.height);
+}
 function showScheduleEditor(record,items=null,stockRecord=false){
   const dialog=$('scheduleEditor'),form=$('scheduleEditForm'),fields=$('scheduleEditFields'),actions=$('scheduleEditActions');
   fields.replaceChildren();
@@ -1881,10 +1921,7 @@ function showScheduleEditor(record,items=null,stockRecord=false){
     const value=originalNeeds.every(n=>n[index]===originalNeeds[0][index])?originalNeeds[0][index]:'';
     add(key,label,{placeholder:items&&!value?'Enter a level for all plants':'Use the plant profile'},value);
   }
-  if(!stockRecord){
-    const kinds=['tree','shrub','mass','grass','fern','perennial'].map(k=>[k,k[0].toUpperCase()+k.slice(1)]);
-    add('kind','Type',{choices:kinds});
-  }
+  add('kind','Type',{choices:plantKinds.map(kind=>[kind,plantKindLabel(kind)])});
   if(items){
     const note=document.createElement('p');note.className='muted span-all';
     note.textContent=`Changes here apply to all ${items.length} mapped ${items.length===1?'plant':'plants'} in this group.`;
@@ -1905,6 +1942,7 @@ function showScheduleEditor(record,items=null,stockRecord=false){
     add('source','Source',{},record.source??stock?.source);
     add('purchaseSize','Purchase size',{},record.purchaseSize??stock?.purchaseSize);
     if(stockRecord){
+      add('evergreen','Foliage',{choices:[['false','Deciduous'],['true','Evergreen']]},String(Boolean(record.evergreen)));
       add('qty','Quantity',{numeric:true,min:0,step:1});
       add('cost','Cost as listed',{numeric:true,min:0,step:.01});
     }else{
@@ -1940,24 +1978,9 @@ function showScheduleEditor(record,items=null,stockRecord=false){
       const control=form.elements.namedItem(key);
       changes[key]=control.type==='number'&&value!==''?control.valueAsNumber:value.trim();
     }
+    for(const key of ['evergreen','estimated'])if(key in changes)changes[key]=changes[key]==='true';
     if(stockRecord)inventoryEdits={...inventoryEdits,[record.key]:{...inventoryEdits[record.key],...changes}};
-    else for(const plant of items??[record]){
-      const {name,botanical,status,evergreen,estimated,...properties}=changes;
-      if(name!==undefined||botanical!==undefined){
-        const identity={name:name??plant.name,botanical:botanical??plant.botanical??''};
-        const match=inventory.find(p=>plantKey(p.botanical)===plantKey(identity.botanical)&&plantKey(p.name)===plantKey(identity.name));
-        applyPlantVariety(plant,{...identity,inventoryKey:match?.key,care:plantCareFor(identity)});
-      }
-      if(status!==undefined){
-        plant.neighbor=status==='offsite';
-        if(!plant.neighbor)plant.status=status;
-      }
-      if(evergreen!==undefined)plant.evergreen=evergreen==='true';
-      if(estimated!==undefined)plant.estimated=estimated==='true';
-      for(const key of ['sunNeed','waterNeed'])if(properties[key]===''){delete plant[key];delete properties[key];}
-      Object.assign(plant,properties);
-      plant.crownBase=Math.min(plant.crownBase,plant.height);
-    }
+    else for(const plant of items??[record])applySchedulePlantFields(plant,changes,scheduleInventory());
     dialog.close();save();renderEditor();toast('Schedule updated');
   };
   if(!dialog.open)dialog.showModal();
@@ -1971,45 +1994,58 @@ function openPlantOnPlan(p){
 }
 function renderSchedule(){
   const range=scheduleMode==='groups'?0:scheduleMode==='plants'?1:2;
-  const results=scheduleData()[range];
-  const scopedPlants=plants.filter(includeInSchedule);
-  const groupRows=scheduleGroups(scopedPlants);
-  const query=plantKey($('scheduleSearch').value);
-  const entries=results.rows.map((values,index)=>({values,index}))
-    .filter(row=>!query||plantKey(row.values.join(' ')).includes(query));
+  const sheets=scheduleData(),results=sheets[range];
+  const groups=sheets[0].records;
+  const byPlant=new Map(groups.flatMap(g=>g.items.map(p=>[p.id,g])));
+  const byStock=new Map(groups.flatMap(g=>g.stock.map(p=>[p.key,g])));
+  const query=plantKey($('scheduleSearch').value),type=$('scheduleType').value,mapFilter=$('scheduleMap').value;
+  const entries=results.rows.map((values,index)=>{
+    const record=results.records[index];
+    const group=range===0?record:range===1?byPlant.get(record.id):byStock.get(record.key);
+    const plant=range===0?record.plant:record;
+    const onMap=range===1||!!group?.items.length;
+    const amount=onMap?group?.existing??0:listedPlantCount(group?.stock??[plant]);
+    const types=range===0&&record.items.length?record.items:[plant];
+    return {values,group,plant,onMap,amount,types,name:plant.name};
+  }).filter(row=>(!query||plantKey(row.values.join(' ')).includes(query))&&passesPlantMap(mapFilter,row.onMap)&&
+    row.types.some(plant=>matchesPlantType(plant,type)));
   const table=$('scheduleTable');
   table.replaceChildren();
   const headings=table.createTHead().insertRow();
   const actions=document.createElement('th');actions.scope='col';actions.textContent='Edit';actions.className='schedule-row-edit';headings.append(actions);
   if(range!==2){const cell=document.createElement('th');cell.scope='col';cell.textContent='Symbol';headings.append(cell);}
-  for(const value of results.headers){
+  const hidden=new Set([...(results.hiddenColumns??[]),results.headers.indexOf('Action')]);
+  for(const [column,value] of results.headers.entries()){
+    if(hidden.has(column))continue;
     const cell=document.createElement('th');cell.scope='col';cell.textContent=value;headings.append(cell);
   }
   const body=table.createTBody();
-  const stock=scheduleInventory();
-  for(const {values,index} of entries){
+  for(const {values,group,plant:p,onMap} of sortPlantRows(entries,$('scheduleSort').value)){
     const row=body.insertRow();
-    const group=range===0?groupRows[index]:null;
-    const p=group?.plant??(range===1?scopedPlants.find(p=>p.id===values[0]):stock[index]);
+    const inventoryRecord=range===2?p:range===0&&!onMap?group.stock[0]:null;
     const edit=row.insertCell();edit.className='schedule-row-edit';
     const button=document.createElement('button');button.type='button';button.textContent='Edit';
-    button.setAttribute('aria-label','Edit '+p.name);button.onclick=()=>showScheduleEditor(p,group?.items,range===2);edit.append(button);
+    button.setAttribute('aria-label','Edit '+p.name);button.onclick=()=>showScheduleEditor(inventoryRecord??p,range===0&&onMap?group.items:null,!!inventoryRecord);edit.append(button);
     if(range!==2)row.insertCell().append(plantIcon(p));
     values.forEach((value,column)=>{
+      if(hidden.has(column))return;
       const cell=row.insertCell();
       const plantName=range===0?column===1:range===1?column===2:column===0;
       if(plantName&&p){
         const link=document.createElement('button');link.type='button';link.className='schedule-link';
-        link.textContent=value??'';link.title='Show on the plan';
+        link.textContent=value??'';link.title=onMap?'Show on the plan':'Open plant details';
         link.onclick=()=>openPlantOnPlan(p);cell.append(link);
       }else cell.textContent=value??'';
       if(typeof value==='number')cell.classList.add('numeric');
     });
   }
   $('scheduleNeighborField').hidden=range===2;
-  $('scheduleCount').textContent=range===2
-    ?`${entries.length} inventory records · quantities from the uploaded workbook`
-    :`${entries.length} ${range===0?'plant groups':'mapped plants'} · ${scopedPlants.length} total in scope`;
+  $('scheduleCount').textContent=`${entries.length} ${range===0?'plant groups':range===1?'mapped plants':'inventory records'}`;
+  if(!entries.length){
+    const empty=body.insertRow().insertCell();
+    empty.colSpan=headings.cells.length;
+    empty.textContent=range===1&&mapFilter==='off'?'Off-map plants are in the Schedule and Inventory reference views.':'No plants match these filters.';
+  }
 }
 function setSchedule(open){
   $('schedulePanel').hidden=!open;
@@ -2035,12 +2071,110 @@ document.querySelectorAll('[data-schedule]').forEach(button=>button.onclick=()=>
   renderSchedule();
 });
 $('scheduleSearch').oninput=renderSchedule;
-$('scheduleNeighbors').onchange=renderSchedule;
+$('scheduleNeighbors').onchange=$('scheduleSort').onchange=$('scheduleType').onchange=$('scheduleMap').onchange=renderSchedule;
 $('exportSchedule').onclick=()=>{
-  const url=URL.createObjectURL(scheduleWorkbook(scheduleData()));
+  const url=URL.createObjectURL(scheduleWorkbook(scheduleExportSheets(plants.filter(includeInSchedule),scheduleInventory(),newId())));
   const link=document.createElement('a');
   link.href=url;link.download='Garden Atlas - Plant Schedule.xlsx';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+const scheduleImportDialog=$('scheduleImportDialog');
+let scheduleWorkbookPending=null,scheduleImportRequest=0;
+function stageScheduleWorkbook(workbook){
+  const stock=scheduleInventory();
+  const edits=planScheduleImport(workbook,scheduleSheets(plants,stock));
+  const nextPlants=new Map(structuredClone(plants).map(plant=>[plant.id,plant]));
+  const nextInventory={...inventoryEdits};
+  const edited=new Set(),listed=new Set(),deleted=new Set();
+  const priorAdditions=new Set(plants.map(p=>p.scheduleImportKey).filter(Boolean));
+  let added=0;
+  function changeStock(id,fields){
+    nextInventory[id]={...nextInventory[id],...fields};
+    listed.add(id);
+  }
+  for(const edit of edits){
+    const {section,id,fields,action,location,members,record}=edit;
+    if(section===0){
+      const mapped=members?.plants,inventoryIds=members?.inventory;
+      if(!Array.isArray(mapped)||!Array.isArray(inventoryIds)||
+        !mapped.every(id=>record.items.some(p=>p.id===id))||
+        (!mapped.length&&(!inventoryIds.length||!inventoryIds.every(id=>record.stock.some(p=>p.key===id))))){
+        throw Error(location+' · This group changed after export. Export a fresh copy.');
+      }
+      if(mapped.length)for(const id of mapped){
+        applySchedulePlantFields(nextPlants.get(id),fields,stock);
+        edited.add(id);
+      }
+      else for(const id of inventoryIds)changeStock(id,fields);
+    }else if(section===2)changeStock(id,fields);
+    else if(action==='delete'){
+      deleted.add(id);
+      nextPlants.delete(id);
+      edited.delete(id);
+    }else{
+      if(!id&&priorAdditions.has(edit.importKey))continue;
+      const plant=id?nextPlants.get(id):{
+        ...catalogPlant([fields.name,fields.botanical??'',fields.height,fields.width,fields.kind,fields.evergreen??false]),
+        id:newId(),status:'existing',x:fields.x,y:fields.y,scheduleImportKey:edit.importKey
+      };
+      applySchedulePlantFields(plant,fields,stock);
+      if(!fields.status&&(!id||'x' in fields||'y' in fields))plant.neighbor=!inside(plant.x,plant.y,lot);
+      if(id)edited.add(id);
+      else added++;
+      nextPlants.set(plant.id,plant);
+    }
+  }
+  const next={...project(),plants:[...nextPlants.values()],inventoryEdits:nextInventory};
+  if(!validProject(next))throw Error('The changes would create an invalid garden plan or exceed the 3,000-plant map limit.');
+  return {next,counts:[edited.size,added,deleted.size,listed.size]};
+}
+function describeScheduleImport({counts}){
+  const actions=['Mapped plants updated','Mapped plants added','Mapped plants removed','Inventory records updated'];
+  return counts.flatMap((count,i)=>count?[actions[i]+' · '+count]:[]).join('\n');
+}
+$('importSchedule').onclick=()=>$('scheduleFile').click();
+$('scheduleImportClose').onclick=()=>scheduleImportDialog.close();
+scheduleImportDialog.addEventListener('close',()=>{
+  scheduleImportRequest++;
+  scheduleWorkbookPending=null;
+});
+$('scheduleFile').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  const request=++scheduleImportRequest;
+  const message=$('scheduleImportMessage'),apply=$('scheduleImportApply');
+  scheduleWorkbookPending=null;
+  apply.hidden=true;
+  message.textContent='Reading the Excel workbook…';
+  if(!scheduleImportDialog.open)scheduleImportDialog.showModal();
+  try{
+    const book=await readScheduleWorkbook(file,['Plant schedule','Plant details','Inventory reference','Export snapshot']);
+    if(request!==scheduleImportRequest)return;
+    const summary=describeScheduleImport(stageScheduleWorkbook(book));
+    message.textContent=summary||'This workbook has no changes to apply.';
+    scheduleWorkbookPending=summary?book:null;
+    apply.hidden=!summary;
+  }catch(error){
+    if(request===scheduleImportRequest)message.textContent=error instanceof RangeError?'The Excel file is incomplete or damaged.':error.message;
+  }
+};
+$('scheduleImportApply').onclick=()=>{
+  if(!scheduleWorkbookPending)return;
+  try{
+    const result=stageScheduleWorkbook(scheduleWorkbookPending);
+    if(!describeScheduleImport(result)){
+      $('scheduleImportMessage').textContent='This workbook has no changes to apply.';
+      $('scheduleImportApply').hidden=true;
+      return;
+    }
+    applyGardenProject(result.next,true);
+    scheduleImportDialog.close();
+    toast('Plant schedule imported');
+  }catch(error){
+    $('scheduleImportApply').hidden=true;
+    $('scheduleImportMessage').textContent=error.message;
+  }
 };
 function plantAt([x,y],hitRadius=7){
   const candidates=editablePlants().map(shown)
@@ -3183,7 +3317,7 @@ async function startGardenSync(){
     gardenSync=await connectGardenSync({
       getProject:project,hasLocalProject:()=>hasLocalSave,validate:validProject,
       applyProject:data=>applyGardenProject(data,false),
-      canApply:()=>!gardenDialog.open&&!$('scheduleEditor').open&&!pending&&!movingPlant&&!move&&!siteEditing&&!siteDrawing&&
+      canApply:()=>!gardenDialog.open&&!$('scheduleEditor').open&&!scheduleImportDialog.open&&!pending&&!movingPlant&&!move&&!siteEditing&&!siteDrawing&&
         !$('draftForm').matches(':focus-within')&&!$('details').matches(':focus-within'),
       onStatus:({label,conflict})=>{
         enableSharedStudies();
@@ -3231,11 +3365,12 @@ $('gardenReveal').onclick=()=>{
   $('gardenUI').classList.remove('garden-hidden');$('gardenReveal').hidden=true;
 };
 document.addEventListener('keydown',e=>{
-  if(gardenDialog.open||$('scheduleEditor').open||e.key!=='Escape')return;
+  if(gardenDialog.open||$('scheduleEditor').open||scheduleImportDialog.open||e.key!=='Escape')return;
   gardenBackAction()?.();
 });
 // Keep a browser history entry while there is an in-app action to back out of.
 function gardenBackAction(){
+  if(scheduleImportDialog.open)return ()=>scheduleImportDialog.close();
   if($('scheduleEditor').open)return ()=>$('scheduleEditor').close();
   if(!$('schedulePanel').hidden)return leaveSchedule;
   if(gardenDialog.open){
@@ -3270,7 +3405,7 @@ window.addEventListener('popstate',()=>{
 });
 enterGarden();
 const navigationObserver=new MutationObserver(syncGardenHistory);
-for(const id of ['gardenDialog','gardenMenu','gardenReveal','gardenCard','gardenSunControls','gardenTaskTools','siteDrawHud','schedulePanel','scheduleEditor']){
+for(const id of ['gardenDialog','gardenMenu','gardenReveal','gardenCard','gardenSunControls','gardenTaskTools','siteDrawHud','schedulePanel','scheduleEditor','scheduleImportDialog']){
   navigationObserver.observe($(id),{attributes:true,attributeFilter:['hidden','open']});
 }
 syncGardenHistory();

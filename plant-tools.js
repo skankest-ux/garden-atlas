@@ -12,6 +12,29 @@ export function plantGroupName(name){
 
 export function plantIdentity(plant){return plantKey(plantGroupName(plant.varietyName||plant.name));}
 
+export const plantKinds=['tree','shrub','mass','grass','fern','perennial'];
+export const plantKindLabel=kind=>kind==='mass'?'Ground cover':kind[0].toUpperCase()+kind.slice(1);
+export const plantTypeOptions=[['all','All types'],...plantKinds.map(kind=>[kind,plantKindLabel(kind)]),
+  ['evergreen','Evergreen'],['deciduous','Deciduous'],['flower','Flowering']];
+
+export function matchesPlantType(plant,type){
+  if(type==='all')return true;
+  if(type==='evergreen')return plant.evergreen===true;
+  if(type==='deciduous')return plant.evergreen===false&&(plant.kind==='tree'||plant.kind==='shrub');
+  if(type==='flower')return plant.kind==='perennial'||
+    /\b(azalea|camellia|cherry|coneflower|daylily|dogwood|forsythia|hibiscus|hydrangea|lilac|magnolia|myrtle|phlox|redbud|rose|viburnum|wisteria)\b/.test(plantKey(plant.name));
+  return plant.kind===type;
+}
+
+const comparePlantNames=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
+export function sortPlantRows(rows,order){
+  return rows.sort((a,b)=>{
+    if(order==='most'&&a.amount!==b.amount)return b.amount-a.amount;
+    if(order==='least'&&a.amount!==b.amount)return a.amount-b.amount;
+    return order==='za'?comparePlantNames(b,a):comparePlantNames(a,b);
+  });
+}
+
 export function plantArt(p){
   const name=plantKey(p.name);
   if(p.kind==='tree')return p.evergreen

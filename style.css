@@ -824,6 +824,14 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #myMapFilter {margin-top:8px}
 #gardenUI #myMapFilter button {min-height:36px;border-radius:12px}
 #gardenUI #myMapFilter button[aria-pressed=true] {background:#20513d;color:#fffef3}
+.plant-filters {display:flex; flex-wrap:wrap; gap:6px 10px}
+.plant-filters .field {min-width:0; flex:1 1 auto}
+.schedule-controls .plant-filters .field {min-width:0}
+.schedule-file-actions {display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end}
+#scheduleImportDialog {width:min(480px,calc(100vw - 32px)); border:1px solid #d8dfd3; border-radius:16px; padding:0; color:var(--ink); background:var(--paper)}
+.schedule-import-content {padding:18px}
+.schedule-import-content h2 {margin-top:0}
+.schedule-import-content p {white-space:pre-line; overflow-wrap:anywhere}
 #gardenUI #myPlantSchedule {background:#e9efdf;padding:0 12px}
 #gardenUI #myPlantSchedule:hover {background:#dce9d3}
 #gardenUI #gardenNewPlant {background:#20513d;color:#fffef3;flex-shrink:0;padding:0 12px}

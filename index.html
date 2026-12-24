@@ -211,6 +211,10 @@
       <details class="dock-section" id="myPlants" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l-2 11H8L6 9Zm6 0V4m0 3c1-3 3-4 6-4-1 3-3 4-6 4Zm0 1C11 5 9 4 6 4c1 3 3 4 6 4Z"/></svg><span>My Plants</span></summary><div class="dock-body">
         <div id="gardenPlantIntro"><p>Choose a plant to see where it’s growing.</p><div class="garden-flex"><button type="button" id="myPlantSchedule">Plant schedule</button><button type="button" id="gardenNewPlant">+ Add new</button></div></div>
         <label class="field">Search my plants<input id="mySearch" type="search" placeholder="Plant name"></label>
+        <div class="plant-filters">
+          <label class="field">Sort by<select id="myPlantSort"></select></label>
+          <label class="field">Type<select id="myPlantType"></select></label>
+        </div>
         <div id="myMapFilter" class="segmented" role="group" aria-label="Plant map status">
           <button type="button" data-plant-map="all" aria-pressed="true">All</button>
           <button type="button" data-plant-map="on" aria-pressed="false">On map</button>
@@ -247,11 +251,16 @@
   <div id="inspectorBackdrop" class="mobile-only" hidden></div>
   <section class="schedule-panel" id="schedulePanel" aria-labelledby="scheduleTitle" hidden>
     <div class="schedule-heading"><div><button id="scheduleBackToPlants" class="schedule-link">← My plants</button><h2 id="scheduleTitle">Plant schedule</h2><p id="scheduleCount" class="muted"></p></div>
-      <button id="exportSchedule" class="primary">Export Excel</button>
+      <div class="schedule-file-actions"><button id="importSchedule">Import Excel</button><button id="exportSchedule" class="primary">Export Excel</button><input id="scheduleFile" type="file" accept=".xlsx" hidden></div>
     </div>
     <div class="schedule-controls">
       <div class="segmented" aria-label="Schedule view"><button data-schedule="groups" aria-pressed="true">Schedule</button><button data-schedule="plants" aria-pressed="false">Plant details</button><button data-schedule="inventory" aria-pressed="false">Inventory reference</button></div>
       <label class="field">Search<input id="scheduleSearch" type="search" placeholder="Plant, location, or source"></label>
+      <div class="plant-filters">
+        <label class="field">Sort by<select id="scheduleSort"></select></label>
+        <label class="field">Type<select id="scheduleType"></select></label>
+        <label class="field">Map location<select id="scheduleMap"><option value="all">All plants</option><option value="on">On map</option><option value="off">Off map</option></select></label>
+      </div>
       <label class="field schedule-neighbors" id="scheduleNeighborField"><input id="scheduleNeighbors" type="checkbox"> Include off-site plants</label>
     </div>
     <div class="schedule-scroll" tabindex="0" aria-label="Plant schedule rows"><table id="scheduleTable"></table></div>
@@ -263,6 +272,13 @@
     <div id="scheduleEditFields"></div>
     <footer id="scheduleEditActions"><button type="submit" class="primary">Save changes</button></footer>
   </form>
+</dialog>
+<dialog id="scheduleImportDialog" aria-labelledby="scheduleImportTitle">
+  <div class="schedule-import-content">
+    <h2 id="scheduleImportTitle">Import plant schedule</h2>
+    <p id="scheduleImportMessage" role="status"></p>
+    <div class="schedule-file-actions"><button id="scheduleImportClose">Close</button><button id="scheduleImportApply" class="primary" hidden>Apply changes</button></div>
+  </div>
 </dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="pages-entry.js"></script>
