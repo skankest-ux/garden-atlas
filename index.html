@@ -38,7 +38,7 @@
     <button id="gardenHide">Hide controls</button>
   </div>
   <div class="garden-paper" id="gardenZoom">
-    <button id="gardenNorth" aria-label="Reset to north" title="Reset to north"><svg id="gardenNorthArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 18 20 12 16 6 20Z"/><path d="M12 3v13"/></svg></button>
+    <button id="gardenNorth" aria-label="Reset to north" title="Reset to north"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="gardenNorthArrow"><path d="M12 1 19 16 12 13 5 16Z"/><path d="M12 13 16 21 12 19 8 21Z"/></g></svg></button>
     <button id="gardenRotate" aria-label="Rotate map" title="Rotate map" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 3 7m-3-7V5m0 6h6"/></svg></button>
     <button id="gardenZoomIn" aria-label="Zoom in">+</button>
     <button id="gardenFit" aria-label="Fit garden" title="Fit garden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -74,7 +74,7 @@
     <nav id="gardenBar" class="garden-paper" aria-label="Garden">
       <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3ZM9 20v-7h6v7"/></svg>Garden</button>
       <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sunlight</button>
-      <button id="gardenPlants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
+      <button id="gardenTaskTools" hidden></button><button id="gardenPlants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
       <button id="gardenAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Add plant</button>
     </nav>
   </div>
@@ -83,7 +83,7 @@
     <div class="garden-flex"><h2 id="gardenTitle"></h2><button id="gardenClose" aria-label="Close">×</button></div>
     <div id="gardenBody"></div>
   </dialog>
-  <section id="gardenCarePanel" hidden></section>
+  <section id="gardenToolList" hidden></section><section id="gardenCarePanel" hidden></section>
   <section id="gardenSharedPanel" hidden>
     <p id="gardenSyncStatus" role="status"></p>
     <div id="gardenSyncConflict" hidden>
@@ -241,7 +241,7 @@
   </aside>
   <div id="inspectorBackdrop" class="mobile-only" hidden></div>
   <section class="schedule-panel" id="schedulePanel" aria-labelledby="scheduleTitle" hidden>
-    <div class="schedule-heading"><div><button id="scheduleBackToPlants" class="schedule-link" hidden>← My plants</button><h2 id="scheduleTitle">Plant schedule</h2><p id="scheduleCount" class="muted"></p></div>
+    <div class="schedule-heading"><div><button id="scheduleBackToPlants" class="schedule-link">← My plants</button><h2 id="scheduleTitle">Plant schedule</h2><p id="scheduleCount" class="muted"></p></div>
       <button id="exportSchedule" class="primary">Export Excel</button>
     </div>
     <div class="schedule-controls">

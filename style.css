@@ -740,7 +740,7 @@ body.map-only .site-draw-hud { display: none; }
 /* Everyday garden view */
 #gardenUI {display:none}
 .garden-view #gardenUI {display:contents}
-.garden-view :is(#workspacePanel,#mapInspector,#panelLauncher,#mapTools,#studyPanel,#mapZoom,#mapTabs,#timeline,#mapReference,#mapSelection,#mapInstruction,.trace-hud,.site-draw-hud) {display:none!important}
+.garden-view :is(#workspacePanel,#mapInspector,#panelLauncher,#mapTools,#studyPanel,#mapZoom,#mapTabs,#timeline,#mapReference,#mapSelection,#mapInstruction,.trace-hud) {display:none!important}
 .garden-view #busy {left:50%;top:calc(var(--safe-top) + 12px);transform:translateX(-50%);border-radius:22px;background:#233e34;color:white;padding:9px 15px;pointer-events:none}
 .garden-view #toast {bottom:calc(var(--safe-bottom) + 142px);width:max-content;max-width:85vw;pointer-events:none}
 .garden-view #map {cursor:grab}
@@ -767,8 +767,14 @@ body.map-only .site-draw-hud { display: none; }
 #gardenMenu hr {border:none;border-top:1px solid #d6e2d3;margin:4px 10px}
 #gardenZoom {display:grid;right:var(--safe-right);bottom:calc(var(--safe-bottom) + 8px);padding:3px;border-radius:24px}
 #gardenUI #gardenZoom button {font:normal 22px system-ui;width:40px;border-radius:50%}
-#gardenNorthArrow {transform-origin:center}
-#gardenUI #gardenNorthArrow path:first-child {fill:#d8e7b6}
+#gardenUI #gardenNorth svg {width:26px;height:26px}
+#gardenUI #gardenNorthArrow path:first-child {fill:#23523e}
+#gardenUI #gardenNorthArrow path:last-child {fill:#e6edde;stroke-width:1}
+.garden-view.show-schedule #gardenUI {display:none}
+.garden-view.show-schedule #schedulePanel {inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);border-radius:19px}
+#gardenToolList {display:grid;gap:8px}
+#gardenUI #gardenTaskTools {font-size:12px;max-width:80px}
+.garden-view #siteDrawHud {top:calc(var(--safe-top) + 60px);bottom:auto;left:var(--safe-left);max-width:calc(100vw - 80px)}
 #gardenDialog:has(#gardenRotationPanel) {position:fixed;inset:auto var(--safe-right) calc(var(--safe-bottom) + 88px) auto;margin:0;width:min(280px,calc(100vw - 20px));border-radius:19px}
 #gardenDialog:has(#gardenRotationPanel)::backdrop {background:transparent}
 #gardenRotationPanel output {color:#416b51}
