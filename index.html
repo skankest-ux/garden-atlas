@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=863af8a007b2">
+<link rel="stylesheet" href="style.css?v=d692bc165148">
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://stating-last-desert-gui.trycloudflare.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
@@ -21,14 +21,6 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26C11 13 18 14 26 5M12 18Q5 1 27 4Q30 22 12 18M9 20Q-1 20 3 10Q11 11 9 20M14 24Q22 17 27 23Q19 31 14 24Z"/></svg>
     Garden Atlas
   </div>
-  <section id="gardenViews" aria-label="Garden views" hidden>
-    <div id="gardenViewTabs" class="garden-paper" role="group" aria-label="Garden view">
-      <button type="button" id="plantsView" data-garden-view="plants" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V10m0 4Q3 14 3 6q9 0 9 8Zm0-4q0-8 9-8 0 8-9 8Z"/></svg>Plants</button>
-      <button type="button" id="rootsView" data-garden-view="roots" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M12 3v11l-3 6m3-6 3 6M12 8l-6 5-3 1m3-1-1 5m7-8 6 3 3 4m-3-4v6"/></svg>Root competition</button>
-      <button type="button" id="spaceView" data-garden-view="space" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8m-4-4v8"/></svg>Planting space</button>
-    </div>
-    <button type="button" class="garden-paper" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-  </section>
   <div id="gardenTopTools">
     <button id="gardenLayers" class="garden-paper" aria-label="Map layers" title="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="gardenDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></svg></button>
     <button id="gardenMore" class="garden-paper" aria-label="More tools" title="More tools" aria-expanded="false" aria-controls="gardenMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -83,6 +75,14 @@
       <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
       <button id="gardenDismiss" aria-label="Dismiss">×</button>
     </div>
+  <section id="gardenViews" aria-label="Garden views" hidden>
+    <div id="gardenViewTabs" class="garden-paper" role="group" aria-label="Garden view">
+      <button type="button" id="plantsView" data-garden-view="plants" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V10m0 4Q3 14 3 6q9 0 9 8Zm0-4q0-8 9-8 0 8-9 8Z"/></svg>Plants</button>
+      <button type="button" id="rootsView" data-garden-view="roots" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M12 3v11l-3 6m3-6 3 6M12 8l-6 5-3 1m3-1-1 5m7-8 6 3 3 4m-3-4v6"/></svg>Root competition</button>
+      <button type="button" id="spaceView" data-garden-view="space" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8m-4-4v8"/></svg>Planting space</button>
+    </div>
+    <button type="button" class="garden-paper" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </section>
     <nav id="gardenBar" class="garden-paper" aria-label="Garden">
       <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3ZM9 20v-7h6v7"/></svg>Garden</button>
       <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sunlight</button>
@@ -314,6 +314,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=c37919ad0633"></script>
+<script type="module" src="pages-entry.js?v=ac13c3add670"></script>
 </body>
 </html>

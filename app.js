@@ -727,11 +727,9 @@ function layout(){
   if(gardenView){
     const landscapePhone=mobile&&!portrait;
     const sunControls=mode==='study'&&!$('gardenSunControls').hidden;
-    const sideViews=mode==='edit'&&!portrait&&height<=530;
-    const viewInset=sideViews?10:width<=980?156:110;
     const top=mobile&&portrait&&sunControls?$('gardenSunControls').getBoundingClientRect().bottom+8:
-      mode==='edit'?viewInset:mobile&&portrait?64:18;
-    const bottom=sideViews?117:mobile?(portrait?130:85):105;
+      mode==='edit'?(portrait?96:18):mobile&&portrait?64:18;
+    const bottom=mode==='edit'?(height<=530?158:190):mobile?(portrait?130:85):105;
     const left=sunControls&&!portrait&&width<1170?(landscapePhone?240:265):0;
     const availableWidth=width-left;
     const availableHeight=height-top-bottom;
@@ -3344,11 +3342,9 @@ function keepSelectionVisible(){
   const point=mode==='study'?spot:rootPoint??(plant&&[plant.x,plant.y]);
   if(!point||tool==='measure')return;
   const [x,y]=screenPoint(...point);
-  const card=$(rootView()?'rootLegend':'gardenCard').getBoundingClientRect();
+  const card=$('gardenBottom').getBoundingClientRect();
   const controls=$('gardenSunControls').getBoundingClientRect();
   let top=16,bottom=frame.height-15;
-  const views=$('gardenViews').getBoundingClientRect();
-  if(x>views.left-8&&x<views.right+8)top=Math.max(top,views.bottom+12);
   if(x>=card.left-14&&x<=card.right+14)bottom=card.top-24;
   if(x>=controls.left-14&&x<=controls.right+14)top=controls.bottom+24;
   if(top>=bottom||y<0||y>frame.height||x<0||x>frame.width)return;
