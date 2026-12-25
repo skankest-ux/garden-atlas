@@ -299,37 +299,21 @@ export function plantCareChoices(){
       care:{profile,specific:!profile.general}};
   });
 }
-// Upper ends of the mature spread ranges on the linked NC State profiles, in feet.
-export const referenceTreeSpreads = {
-  'quercus-texana':60,'quercus-rubra':75,'quercus-falcata':60,
-  'cercis-canadensis':35,'cornus-florida':30,'acer-palmatum':25,
-  'prunus-caroliniana':20,'magnolia-grandiflora':50,'lagerstroemia-indica':30,
-  'ilex-nellie-r-stevens':25,'ilex-vomitoria':12,'quercus-nigra':70,
-  'acer-rubrum':50,'juniperus-virginiana':20,'prunus-x-yedoensis':50,'amelanchier':25
-};
-// Use the upper mature height, never the height of a sapling, to decide
-// whether a shade-tolerant tree can occupy the space below a lifted crown.
-// NC State Extension Plant Toolbox, /plants/{slug}/, Dimensions and Light.
-const understoryHeights={
-  'cornus-florida':25,'acer-palmatum':25,'cercis-canadensis':30,
-  'amelanchier':25,'ilex-vomitoria':20.5,'ilex-nellie-r-stevens':30
+// Defaults for planning a nursery-stock purchase, in inches. An actual
+// root ball measurement always supersedes the size class. No crown data.
+export const treeStockDefaults={
+  'quercus-texana':24,'quercus-rubra':24,'quercus-falcata':24,'quercus-nigra':24,
+  'magnolia-grandiflora':24,'acer-rubrum':20,'prunus-x-yedoensis':18,
+  'cercis-canadensis':14,'cornus-florida':14,'acer-palmatum':12,'amelanchier':14,
+  'prunus-caroliniana':16,'lagerstroemia-indica':16,'ilex-nellie-r-stevens':16,
+  'ilex-vomitoria':12,'juniperus-virginiana':16
 };
 export function spacingProfile(plant,care=plantCareFor(plant)){
-  const key=plantKey(plant.botanical||plant.name);
-  const slug=care?.profile.slug??(
-    /^(prunus x yedoensis|yoshino cherry( tree)?)$/.test(key)?'prunus-x-yedoensis':
-    key==='lagerstroemia'?'lagerstroemia-indica':null);
-  const current=plant.width>0?plant.width:0;
-  const measured=plant.matureWidth>0&&(!plant.estimated||plant.matureWidth!==current||plant.matureWidthManual);
-  const tree=plant.kind==='tree';
-  const guide=tree?referenceTreeSpreads[slug]:0;
-  // A named cultivar or explicitly sized library entry can be narrower
-  // than its parent species. Never shrink a crown already wider on site.
-  const specified=measured||plant.spacingFromLibrary||Boolean(plant.inventoryKey&&care&&!care.specific);
-  const width=Math.max(current,plant.matureWidth||0,specified?0:guide||0);
-  const height=tree&&understoryHeights[slug]?Math.max(plant.height||0,understoryHeights[slug]):null;
-  return {kind:plant.kind,name:plant.name,width:width||(tree?16:plant.kind==='shrub'?5:2),
-    height,unknown:tree&&!specified&&!guide};
+  const kind=plant.kind;
+  const slug=care?.profile.slug??(plantKey(plant.botanical)==='lagerstroemia'?'lagerstroemia-indica':null);
+  const stock=kind==='tree'?treeStockDefaults[slug]??18:
+    ({shrub:10,grass:6,fern:6,mass:3,perennial:4})[kind]??6;
+  return {kind,name:plant.name,stock};
 }
 export function hasTreeClearanceOverride(p){
   return Number.isFinite(p.treeClearance)&&(p.treeClearanceManual||p.treeClearance!==12);
@@ -337,25 +321,42 @@ export function hasTreeClearanceOverride(p){
 export function hasShrubClearanceOverride(p){
   return Number.isFinite(p.clearance)&&(p.shrubClearanceManual||p.clearance!==4);
 }
-// Distances are from trunk center to planting center, in feet. UGA advises
-// avoiding disturbance of major roots within 4 ft of a tree. Reserving that
-// distance plus room for the new plant is a garden planning convention.
-// https://fieldreport.caes.uga.edu/news/some-georgia-gardens-made-in-the-shade/
-// https://s3.wp.wsu.edu/uploads/sites/2076/2024/07/C132-Spacing-of-Landscape-Plants.pdf
-export function plantingSetback(tree,candidate,existing=spacingProfile(tree)){
-  const isTree=candidate.kind==='tree';
-  if(isTree&&hasTreeClearanceOverride(tree))return {radius:tree.treeClearance,reason:'Tree override'};
+// A screening model for establishment today. Diameter classes are rough
+// fallbacks, never inferred from canopy spread. Proposed trees are young stock.
+export function rootSource(tree){
+  const measured=Number.isFinite(tree.trunkDiameter)&&tree.trunkDiameter>0;
+  const diameter=measured?tree.trunkDiameter:tree.status==='proposed'?2:
+    tree.height>=70?26:tree.height>=40?18:tree.height>=20?10:tree.height>0?4:12;
+  const scale=5*diameter/12;
+  return {tree,x:tree.x,y:tree.y,diameter,measured,scale2:scale*scale,
+    buffer:Math.max(4+diameter/24,scale)};
+}
+// Smooth, additive proximity index. Five diameters is a length scale,
+// not a measured root extent. Unitless weights and bands are display choices.
+export function rootInfluence(source,x,y){
+  const dx=x-source.x,dy=y-source.y;
+  const w=source.scale2/(source.scale2+dx*dx+dy*dy);
+  return w*w;
+}
+export function rootPressure(sources,x,y){
+  let sum=0;
+  for(const source of sources)sum+=rootInfluence(source,x,y);
+  return sum;
+}
+export function rootBand(value){
+  return value>=.5?'Very high':value>=.25?'High':value>=.06?'Moderate':'Lower';
+}
+// Allow room to excavate a hole twice the root ball diameter outside the
+// trunk buffer. This is a caution distance, not a guaranteed root-free site.
+// https://ask.extension.org/kb/faq.php?id=866421
+// https://site.extension.uga.edu/gardener/2024/03/planting-trees-and-shrubs/
+export function plantingSetback(tree,candidate){
+  if(candidate.kind==='tree'&&hasTreeClearanceOverride(tree))return {radius:tree.treeClearance,reason:'Tree override'};
   if(candidate.kind==='shrub'&&hasShrubClearanceOverride(tree))return {radius:tree.clearance,reason:'Shrub override'};
-  const trunk=Number.isFinite(tree.trunkDiameter)&&tree.trunkDiameter>0?tree.trunkDiameter/24:0;
-  const pocket=trunk+4+candidate.width/2;
-  if(!isTree)return {radius:pocket,reason:'Trunk buffer + half spread'};
-  if(candidate.height&&candidate.height<tree.crownBase&&!tree.groundCrown){
-    return {radius:pocket,reason:'Fits below high branches'};
-  }
-  const crowns=(existing.width+candidate.width)/2;
-  const fallback=existing.unknown||candidate.unknown;
-  return {radius:Math.max(pocket,crowns,fallback?12:0),
-    reason:fallback?'Estimated spread · 12 ft minimum':'Mature crown spacing'};
+  const source=rootSource(tree);
+  const stock=candidate.stock??spacingProfile(candidate).stock;
+  return {radius:source.buffer+stock/12,
+    reason:(source.measured?source.diameter+' in trunk':'Estimated trunk')+' · '+stock+' in root ball'};
 }
 export function plantCareSource(profile){
   return {

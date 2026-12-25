@@ -968,6 +968,24 @@ body.map-only .site-draw-hud { display: none; }
   #gardenCard:has(#gardenPlantCare:not([hidden])) #gardenCardActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #gardenCard:has(#gardenPlantCare:not([hidden])) #gardenCardActions button {min-height:36px;padding:4px 2px}
 }
+
+#rootLegend {margin:0 auto 8px;padding:9px 14px;border-radius:16px;max-width:440px}
+#rootLegend>div {display:flex;gap:8px;align-items:center;font-size:12px;color:#3d5546}
+#rootLegend strong {margin-right:auto;font-size:13px}
+#rootLegend i {flex:1;height:9px;min-width:40px;border-radius:9px;background:linear-gradient(90deg,#96cbc1,#f7dc8b,#ef9044,#bf4640,#662541)}
+#gardenUI :is(#rootPreview,#restoreRoots) {padding:4px 0;min-height:32px;color:#8d3d18;font-size:13px;text-decoration:underline;white-space:normal}
+#rootHelp {font-size:13px;line-height:1.45;padding:0 4px 6px;color:#506350}
+#clearanceField #stockDiameter {min-width:0;width:100%}
+#gardenBottom:has(#restoreRoots:not([hidden])) #rootLegend {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#gardenBottom:has(#restoreRoots:not([hidden])) #rootLegend>div {flex:1}
+@media(max-width:520px){#gardenBottom:has(#restoreRoots:not([hidden])) #rootLegend>div strong {display:none}}
+
+#spacingReadout {white-space:pre-line}
+#rootLegend {box-sizing:border-box}
+@media (max-height:520px) and (orientation:landscape){
+ #gardenBottom:has(#rootLegend:not([hidden])) #rootLegend {position:fixed;top:0;transform:translateY(-110%);width:100%}
+ #gardenBottom:has(#rootLegend:not([hidden])) #gardenCard {max-height:35vh;overflow:auto}
+}
 body.pages-locked {
   display:grid;
   place-items:center;

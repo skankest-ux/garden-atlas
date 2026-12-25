@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=cf9f3f8bd14a">
+<link rel="stylesheet" href="style.css?v=e1cd7bf1b307">
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://stating-last-desert-gui.trycloudflare.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
@@ -66,8 +66,12 @@
     <div id="gardenKey"><div class="garden-flex"><span>Deep shade</span><span>Full sun</span></div><div id="gardenSpectrum"></div></div>
   </section>
   <div id="gardenBottom">
+    <div id="rootLegend" class="garden-paper" hidden>
+      <div><strong>Root competition</strong><span>Lower</span><i></i><span>Higher</span></div>
+      <button id="restoreRoots" hidden></button>
+    </div>
     <div id="gardenCard" class="garden-paper" hidden>
-      <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><div id="gardenPreferredLight" hidden></div></div>
+      <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><button id="rootPreview" hidden></button><div id="gardenPreferredLight" hidden></div></div>
       <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
       <button id="gardenDismiss" aria-label="Dismiss">×</button>
     </div>
@@ -233,7 +237,9 @@
       <details class="dock-section" id="sunPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Sun exposure</span></summary><div class="dock-body"><label class="field">Daylight window<select id="part"><option value="both">Morning + afternoon</option><option value="am">Morning</option><option value="pm">Afternoon</option></select></label><label class="field" id="seasonField" hidden>Season<select id="season"><option value="spring">Spring</option><option value="summer" selected>Summer</option><option value="fall">Fall</option><option value="winter">Winter</option></select></label>
 <label class="field" id="heatColorField" hidden>Map metric<select id="heatColor"><option value="relative">Sun + sky · % of open light</option><option value="energy">Sun + sky · kWh/m²</option><option value="beam">Sun equivalent hours</option><option value="dapple">Dappled light · filtered hours</option><option value="hours">Unobstructed sun hours</option><option value="weighted">Afternoon-weighted score</option></select></label>
 <label class="field" id="traceField">Trace a tree shadow<select id="traceTree"></select></label><div id="legend"></div><p class="muted" id="legendNote"></p></div></details>
-      <details class="dock-section" id="layersPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Map layers</span></summary><div class="dock-body"><div class="checks"><label id="gardenDraftField" hidden><input type="checkbox" id="gardenShowDraft"> Show draft <span id="gardenDraftName"></span></label><label><input type="checkbox" id="aerial"> Aerial reference</label><label><input type="checkbox" id="survey"> Official survey underlay</label><label><input type="checkbox" id="canopies" checked> Plant symbols</label><label><input type="checkbox" id="treeCanopies" checked> Tree canopy outlines</label><label id="gardenNearNeighborsField"><input type="checkbox" id="gardenNearNeighbors"> Nearby off-site trees</label><label><input type="checkbox" id="neighbors" checked> Neighbor vegetation</label><label><input type="checkbox" id="setbacks"> Planting clearance</label><div id="clearanceField" hidden>
+      <details class="dock-section" id="layersPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Map layers</span></summary><div class="dock-body"><div class="checks"><label id="gardenDraftField" hidden><input type="checkbox" id="gardenShowDraft"> Show draft <span id="gardenDraftName"></span></label><label><input type="checkbox" id="aerial"> Aerial reference</label><label><input type="checkbox" id="survey"> Official survey underlay</label><label><input type="checkbox" id="canopies" checked> Plant symbols</label><label><input type="checkbox" id="treeCanopies" checked> Tree canopy outlines</label><label id="gardenNearNeighborsField"><input type="checkbox" id="gardenNearNeighbors"> Nearby off-site trees</label><label><input type="checkbox" id="neighbors" checked> Neighbor vegetation</label><label><input type="checkbox" id="rootMap"> Root competition heat map</label>
+<div id="rootHelp" hidden>In Garden, tap soil to compare nearby trees. Tap a trunk to preview its removal. The map estimates competition from trunk size and distance. It cannot locate individual roots or measure soil moisture. Nearby off-site trees count when enabled. A hollow dot means the tree is omitted from this preview. Switch the heat map off to reset.</div>
+<label><input type="checkbox" id="setbacks"> Planting clearance</label><div id="clearanceField" hidden>
   <label class="field">What are you planting?
     <select id="clearanceKind">
       <option value="perennial">Flowers &amp; perennials</option>
@@ -242,14 +248,14 @@
       <option value="shrub" selected>Shrubs</option><option value="tree">Trees</option>
     </select>
   </label>
-  <label class="field">Plant &amp; mature spread<select id="clearanceTree"></select></label>
+  <label class="field">Plant variety<select id="clearanceTree"></select></label>
+  <label class="field">Root ball diameter (in)<input type="number" inputmode="decimal" id="stockDiameter" min="0.5" max="120" step="0.5"></label>
   <p id="clearanceTip" aria-live="polite"></p>
   <details><summary>How to read the rings</summary>
-    <p>Measure from the trunk center to the new plant’s center. Rings follow the plant you add or move. Overlapping rings merge. Tap a trunk in Garden to see its individual ring and distance. Canopy outlines return when clearance is off.</p>
-    <p>For flowers and shrubs, allow 4 ft around the trunk plus half the new plant’s spread. Where available, the 2021 survey supplies trunk diameter. Update it in More plant details. Without a diameter, measure from the trunk edge in the yard.</p>
-    <p>Trees normally need both mature crown radii. Small shade-tolerant trees can use the closer spacing when their mature height fits below the branches. Unknown trees use estimated widths and a 12 ft minimum for overlapping crowns.</p>
-    <p>Check light, low branches and roots on site. Roots extend beyond the rings. Dig small pockets by hand and move the hole if you encounter major roots.</p>
-    <a href="https://fieldreport.caes.uga.edu/news/some-georgia-gardens-made-in-the-shade/" target="_blank" rel="noreferrer">UGA shade gardening</a> · <a href="https://s3.wp.wsu.edu/uploads/sites/2076/2024/07/C132-Spacing-of-Landscape-Plants.pdf" target="_blank" rel="noreferrer">WSU spacing</a>
+    <p>Dashed lines mark digging caution around each trunk. Tap a tree to see its distance to the center of the planting hole. Adjust the root ball diameter for the plant you have. Clear the field to use the suggested stock size.</p>
+    <p>We reserve five trunk diameters or 4 ft from the bark, whichever is larger, plus space for a hole twice the root ball width. Tree and shrub overrides still apply. Some trunk diameters come from the 2021 survey. Others use rough height classes. Update them in More plant details.</p>
+    <p>The heat map adds nearby trees’ influence, including beyond the rings. It uses current trunk size and distance. Darker areas suggest more competition for water and nutrients. Check light and roots on site. Move the hole if you find major roots.</p>
+    <a href="https://ask.extension.org/kb/faq.php?id=866421" target="_blank" rel="noreferrer">Digging near trees</a> · <a href="https://site.extension.uga.edu/gardener/2024/03/planting-trees-and-shrubs/" target="_blank" rel="noreferrer">UGA planting guide</a>
   </details>
 </div><label><input type="checkbox" id="dapple" checked> Distinguish filtered shadows</label><label><input type="checkbox" id="proposed"> Simulate proposed planting</label><label id="simulateDraftField" hidden><input type="checkbox" id="simulateDraft"> Include visible draft in sun study</label><label><input type="checkbox" id="mature"> Proposed mature width</label></div></div></details>
       <details class="dock-section notes"><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l5-4 5 4v12M3 21h15m0-14v12m-2-10 2-2 2 2m-2 8 2-2m-2 2-2-2"/></svg><span>Structure heights</span></summary><div class="dock-body">
@@ -299,6 +305,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=564528072fde"></script>
+<script type="module" src="pages-entry.js?v=2b8868e415b0"></script>
 </body>
 </html>
