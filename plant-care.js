@@ -328,8 +328,7 @@ export function rootSource(tree){
   const diameter=measured?tree.trunkDiameter:tree.status==='proposed'?2:
     tree.height>=70?26:tree.height>=40?18:tree.height>=20?10:tree.height>0?4:12;
   const scale=5*diameter/12;
-  return {tree,x:tree.x,y:tree.y,diameter,measured,scale2:scale*scale,
-    buffer:Math.max(4+diameter/24,scale)};
+  return {tree,x:tree.x,y:tree.y,diameter,measured,scale2:scale*scale};
 }
 // Smooth, additive proximity index. Five diameters is a length scale,
 // not a measured root extent. Unitless weights and bands are display choices.
@@ -346,17 +345,24 @@ export function rootPressure(sources,x,y){
 export function rootBand(value){
   return value>=.5?'Very high':value>=.25?'High':value>=.06?'Moderate':'Lower';
 }
-// Allow room to excavate a hole twice the root ball diameter outside the
-// trunk buffer. This is a caution distance, not a guaranteed root-free site.
-// https://ask.extension.org/kb/faq.php?id=866421
-// https://site.extension.uga.edu/gardener/2024/03/planting-trees-and-shrubs/
+// Planning assumptions, in feet. Trunk radius approximates the bark line
+// from DBH, so the gardener still needs to check the flare and surface roots.
+// Penn State's soft landings guidance describes hand-planted plugs. UGA's
+// shade guidance concerns major roots, not a universal shrub spacing rule.
+// Reserve the conservative five-diameter buffer for new tree excavation.
 export function plantingSetback(tree,candidate){
   if(candidate.kind==='tree'&&hasTreeClearanceOverride(tree))return {radius:tree.treeClearance,reason:'Tree override'};
   if(candidate.kind==='shrub'&&hasShrubClearanceOverride(tree))return {radius:tree.clearance,reason:'Shrub override'};
-  const source=rootSource(tree);
+  const {diameter,measured}=rootSource(tree);
   const stock=candidate.stock??spacingProfile(candidate).stock;
-  return {radius:source.buffer+stock/12,
-    reason:(source.measured?source.diameter+' in trunk':'Estimated trunk')+' · '+stock+' in root ball'};
+  const bark=diameter/24;
+  const woody=candidate.kind==='tree'||candidate.kind==='shrub';
+  const holeRadius=woody?stock/12:stock/24;
+  const buffer=candidate.kind==='tree'?Math.max(bark+4,5*diameter/12):
+    bark+(woody?4:3);
+  const radius=buffer+holeRadius;
+  return {radius,fromBark:radius-bark,
+    reason:(measured?diameter+' in trunk':'Estimated trunk')+' · '+stock+' in root ball'};
 }
 export function plantCareSource(profile){
   return {

@@ -6,7 +6,7 @@ import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} fr
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=81f15bdc199b';
+import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=d98b81f6f7d3';
 import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
@@ -1742,8 +1742,10 @@ function updateClearanceControls(){
     input.value=stockSizes.get(stockKey(candidate))??'';
     input.placeholder=candidate.stock+' in suggested';
   }
-  $('clearanceTip').textContent=(active?candidate.name+' · ':'')+
-    (stockSizes.has(stockKey(candidate))?'Your size':'Assumed size')+' · '+candidate.stock+' in root ball. Rings show digging caution.';
+  const guide=candidate.kind==='tree'?'Tree hole · extra room for structural roots':
+    candidate.kind==='shrub'?'Shrub hole · allow 4 ft from bark to hole edge':
+    'Hand planting · allow 3 ft from bark to pocket edge';
+  $('clearanceTip').textContent=guide+'. Move the hole if you find large roots.';
 }
 function setbackTrees(exclude,baseline=false){
   return [...plants,...visibleDraftPlants()].filter(p=>p!==exclude&&p.kind==='tree'&&(!p.neighbor||showMappedNeighbor(p))&&
@@ -1861,7 +1863,8 @@ function spacingAt([x,y],candidate,exclude){
   if(!limiting)return '';
   const {tree,radius,distance,margin}=limiting;
   const check=margin<0?'Inside by ':'Outside by ';
-  return check+spacingFeet(Math.abs(margin))+' · '+tree.name+' is '+spacingFeet(distance)+' away (ring '+spacingFeet(radius)+')';
+  return check+spacingFeet(Math.abs(margin))+' · '+tree.name+'\n'+
+    spacingFeet(radius)+' caution ring · '+spacingFeet(distance)+' to trunk center';
 }
 function finishSetbackPlacement(plant){
   if(!$('setbacks').checked){
@@ -1894,16 +1897,17 @@ function updateSpacingReadout(){
     if(preview.textContent!==label)preview.textContent=label;
   }
   const lines=[];
-  if(inspect&&rootPoint)lines.push(rootReport(rootPoint));
-  else if(inspect&&picked&&mode!=='study')lines.push(rootReport([picked.x,picked.y],picked));
+  if(inspect&&rootView()&&rootPoint)lines.push(rootReport(rootPoint));
+  else if(inspect&&rootView()&&picked&&mode!=='study')lines.push(rootReport([picked.x,picked.y],picked));
   if($('setbacks').checked&&tool!=='measure'){
     const candidate=clearanceCandidate();
     if(placing)lines.push(candidate.stock+' in root ball · check the dashed rings before digging');
-    else if(mode==='study'&&spot)lines.push(rootReport(spot),spacingAt(spot,candidate));
+    else if(mode==='study'&&spot)lines.push(spacingAt(spot,candidate));
     else if(rootPoint)lines.push(spacingAt(rootPoint,candidate));
     else if(tree&&!(rootView()&&omittedRoots.has(tree.id))){
-      const {radius,reason}=plantingSetback(tree,candidate);
-      lines.push(spacingFeet(radius)+' for '+candidate.name+' · '+reason);
+      const {radius,fromBark,reason}=plantingSetback(tree,candidate);
+      lines.push(spacingFeet(radius)+' for '+candidate.name+' from trunk center');
+      lines.push(fromBark==null?reason:'About '+spacingFeet(fromBark)+' from bark · '+reason);
     }else if(picked&&!tree)lines.push(spacingAt([picked.x,picked.y],actualStock(spacingFor(picked)),picked));
   }
   const text=lines.filter(Boolean).join('\n');
@@ -2614,7 +2618,11 @@ function activatePoint(point,touch=false){
       const [x,y]=point;
       const closest=setbackTrees(null,true).map(p=>({p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
       rootPoint=null;
-      if(closest&&closest.d*frame.k<=(touch?10:6))choose(closest.p.id);
+      // A phone's normal hit area can swallow an entire flower ring at yard scale.
+      const reach=(touch?10:6)/frame.k;
+      const hit=closest&&$('setbacks').checked&&!rootView()?
+        Math.min(reach,Math.max(2,plantingSetback(closest.p,clearanceCandidate()).radius*.6)):reach;
+      if(closest&&closest.d<=hit)choose(closest.p.id);
       else{rootPoint=inside(x,y,gardenLot)&&!roofs.some(r=>inside(x,y,r.points))?point:null;choose(null);}
     }else choose(plantAt(point,touch?12:7)?.id??null);
   }else{
@@ -3411,7 +3419,7 @@ function updateGardenCard(){
     else showGardenCard(gardenReadout.title,gardenReadout.detail,'Details',()=>showGardenPanel('spotPanel','Light at this spot'));
   }else if(spacingView()&&rootPoint){
     if(rootView())showGardenCard('Root competition here','Estimated from nearby trunks','',null);
-    else showGardenCard('Planting space · '+clearanceCandidate().name,'Distance from the most restrictive planting ring','',null);
+    else showGardenCard('Planting space · '+clearanceCandidate().name,'Check for large roots before digging.','',null);
   }else if(mode==='edit'&&plant){
     offerPlantCare(plant);
     $('gardenSunHere').hidden=!canInspectPlantLight(plant);
