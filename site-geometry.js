@@ -25,6 +25,46 @@ function roundedBed(points) {
 // Approximate zones from yard photos and the plan. Drawn boundaries can be
 // corrected in Site edit. Survey parcel geometry remains the reference.
 export const seedGroundCovers=pagesGarden.data.seedGroundCovers;
+// Keep lot as the survey parcel. Extend only the working garden to the
+// near edge of road 0, following both changes of bearing along the frontage.
+function gardenFrontage(parcel,road){
+  const segments=[];
+  for(const line of road.paths){
+    for(let i=1;i<line.length;i++){
+      const [a,b]=[line[i-1],line[i]].sort((a,b)=>a[1]-b[1]);
+      if(b[1]===a[1])continue;
+      const slope=(b[0]-a[0])/(b[1]-a[1]);
+      const intercept=a[0]-slope*a[1]-road.width/2*Math.hypot(1,slope);
+      segments.push({slope,intercept,y:a[1],end:b[1]});
+    }
+  }
+  segments.sort((a,b)=>a.y-b.y);
+  const curb=y=>{
+    const edge=segments.find(s=>y<=s.end)??segments.at(-1);
+    return [edge.intercept+edge.slope*y,y];
+  };
+  const extend=([x,y],[u,v])=>{
+    const dx=x-u,dy=y-v;
+    for(const edge of segments){
+      const t=(edge.intercept+edge.slope*y-x)/(dx-edge.slope*dy);
+      const yy=y+t*dy;
+      if(t>=0&&yy>=edge.y&&yy<=edge.end)return [x+t*dx,yy];
+    }
+    return [x,y];
+  };
+  const south=extend(parcel[0],parcel[1]),north=extend(parcel.at(-1),parcel.at(-2));
+  const bends=segments.slice(1).filter(s=>s.y>north[1]&&s.y<south[1]).map(s=>curb(s.y));
+  return {boundary:[south,...parcel.slice(1,-1),north,...bends],curb};
+}
+const frontage=gardenFrontage(lot,native.roads[0]);
+export const gardenLot=frontage.boundary;
+export function includeFrontage(plants){
+  return plants.map(p=>p.neighbor&&!inside(p.x,p.y,lot)&&inside(p.x,p.y,gardenLot)?{...p,neighbor:false}:p);
+}
+// The two curves of the driveway apron are in SketchUp ground face 54.
+const apronPath=native.areas[54].paths[0].slice(1);
+const drivewayApron={id:'driveway-apron',kind:'concrete',name:'Driveway apron',
+  paths:[[frontage.curb(apronPath[0][1]),...apronPath,frontage.curb(apronPath.at(-1)[1])]]};
 const counters={};
 const faces=native.areas.flatMap((a,index)=>{
   if(a.kind==='roof')return [];
@@ -37,7 +77,8 @@ const measured=native.buildings.map((b,index)=>{
   return {...b,id:'building-'+index,kind:'roof',paths:roof?.paths??[b.points]};
 });
 export const baseSite=[
-  ...faces.filter(f=>f.kind==='ground'),...seedGroundCovers,
+  ...faces.filter(f=>f.kind==='ground'),...seedGroundCovers.map(f=>f.id==='lawn-base'?{...f,paths:[gardenLot]}:f),
+  drivewayApron,
   {id:'patio-bed',name:native.gardenBed.name,kind:'bed',paths:[roundedBed(native.gardenBed.points)]},
   ...faces.filter(f=>f.kind!=='ground'),...measured,
   ...native.fences.map((f,index)=>({...f,id:'fence-'+index,kind:'fence',paths:[f.centerline]})),

@@ -1,17 +1,17 @@
-import {lot,aerial,catalog,survey} from './site.js';
+import {aerial,catalog,survey} from './site.js';
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js';
 import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
-import {siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js';
+import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
 import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=81f15bdc199b';
 import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
-const {plants:initial} = native;
+const initial=includeFrontage(native.plants);
 const inventoryByKey=new Map(inventory.map(item=>[item.key,item]));
 const stockScheduleFields=['name','botanical','sunNeed','waterNeed','location','qty','season','year','source','purchaseSize','cost','kind','evergreen'];
 let inventoryEdits={};
@@ -100,12 +100,12 @@ async function loadPrivatePhoto(target,path){
   }catch{}
 }
 const rect={
-  x:Math.floor(Math.min(...lot.map(p=>p[0])))-2,y:Math.floor(Math.min(...lot.map(p=>p[1])))-2,
-  r:Math.ceil(Math.max(...lot.map(p=>p[0])))+2,b:Math.ceil(Math.max(...lot.map(p=>p[1])))+2
+  x:Math.floor(Math.min(...gardenLot.map(p=>p[0])))-2,y:Math.floor(Math.min(...gardenLot.map(p=>p[1])))-2,
+  r:Math.ceil(Math.max(...gardenLot.map(p=>p[0])))+2,b:Math.ceil(Math.max(...gardenLot.map(p=>p[1])))+2
 };
 rect.w=rect.r-rect.x;
 rect.h=rect.b-rect.y;
-const contextPoints=[...lot,...buildings.filter(b=>b.offsite).flatMap(b=>b.points)];
+const contextPoints=[...gardenLot,...buildings.filter(b=>b.offsite).flatMap(b=>b.points)];
 const contextRect={
   x:Math.min(...contextPoints.map(p=>p[0])),
   y:Math.min(...contextPoints.map(p=>p[1])),
@@ -117,7 +117,7 @@ const gridW=Math.ceil(rect.w/cell),gridH=Math.ceil(rect.h/cell),total=gridW*grid
 const heat=document.createElement('canvas');
 heat.width=gridW;heat.height=gridH;
 const color=heat.getContext('2d');
-const onLot=Array.from({length:total},(_,i)=>inside(rect.x+(i%gridW+.5)*cell,rect.y+(Math.floor(i/gridW)+.5)*cell,lot));
+const onLot=Array.from({length:total},(_,i)=>inside(rect.x+(i%gridW+.5)*cell,rect.y+(Math.floor(i/gridW)+.5)*cell,gardenLot));
 const dateControlsEnabled=()=>view==='shadows'||view==='day';
 const activeMode=()=>view==='summer'?'summer':view==='season'?$('season').value:view==='year'?'year':'day';
 const shown=p=>p.status==='proposed'&&$('mature').checked?{...p,width:p.matureWidth}:p;
@@ -489,7 +489,8 @@ function readObservations(data){
   return Array.isArray(data.observations)?data.observations.filter(o=>Array.isArray(o.point)&&o.point.length===2&&o.point.every(Number.isFinite)&&typeof o.note==='string'&&typeof o.date==='string'):[];
 }
 function upgradePlants(project){
-  return identifyMappedPlants(upgradeSitePlants(project),initial);
+  const existing=upgradeSitePlants(project);
+  return identifyMappedPlants(project.siteRevision>=10?existing:includeFrontage(existing),initial);
 }
 function upgradeSitePlants(project){
   const retained=project.plants.filter(p=>!native.removedTrees.includes(p.id));
@@ -588,7 +589,7 @@ function editablePlants(){
   return mode==='plan'?visibleDraftPlants():plants;
 }
 function loadDrafts(data){
-  drafts=data.drafts??[];
+  drafts=(data.drafts??[]).map(d=>data.siteRevision>=10?d:{...d,plants:includeFrontage(d.plants)});
   activeDraftId=drafts.some(draft=>draft.id===data.activeDraftId)?data.activeDraftId:null;
   draftVisible=Boolean(activeDraftId&&data.draftVisible!==false);
 }
@@ -679,7 +680,7 @@ $('draftList').onchange=$('draftViewList').onchange=e=>applyDraftSelection(e.tar
 $('showDraft').onchange=e=>applyDraftSelection(activeDraftId,e.target.checked);
 $('simulateDraft').onchange=()=>{refreshHeat();renderSpot();draw();};
 function project(){
-  return {version:2,siteRevision:9,plants,drafts,activeDraftId,draftVisible,observations,structureHeights,siteChanges,inventoryEdits};
+  return {version:2,siteRevision:10,plants,drafts,activeDraftId,draftVisible,observations,structureHeights,siteChanges,inventoryEdits};
 }
 function save(sync=true){
   hasLocalSave=true;
@@ -702,8 +703,15 @@ function layout(){
   if(map.width!==w||map.height!==h){map.width=w;map.height=h;}
   const extent=showContext?contextRect:rect;
   const mobile=mobileQuery.matches,portrait=height>width;
+  if(gardenView&&frame.width&&portrait!==(frame.height>frame.width)&&zoom===1){
+    panX=panY=0;
+  }
   const angle=rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
-  const fitPoints=rotation?(showContext?contextPoints:lot):[[extent.x,extent.y],[extent.x+extent.w,extent.y+extent.h]];
+  const fitPoints=rotation?[...(showContext?contextPoints:gardenLot)]:[[extent.x,extent.y],[extent.x+extent.w,extent.y+extent.h]];
+  if(gardenView&&!showContext){
+    const streetWidth=native.roads[0].width;
+    for(const [x,y] of gardenLot.filter(([x])=>x>rect.r-5))fitPoints.push([x+streetWidth,y]);
+  }
   const fitX=fitPoints.map(([x,y])=>cos*x-sin*y);
   const fitY=fitPoints.map(([x,y])=>sin*x+cos*y);
   const minX=Math.min(...fitX),maxX=Math.max(...fitX),minY=Math.min(...fitY),maxY=Math.max(...fitY);
@@ -719,8 +727,11 @@ function layout(){
   if(gardenView){
     const landscapePhone=mobile&&!portrait;
     const sunControls=mode==='study'&&!$('gardenSunControls').hidden;
-    const top=mobile&&portrait&&sunControls?$('gardenSunControls').getBoundingClientRect().bottom+8:mobile&&portrait?64:18;
-    const bottom=mobile?85:105;
+    const sideViews=mode==='edit'&&!portrait&&height<=530;
+    const viewInset=sideViews?10:width<=980?156:110;
+    const top=mobile&&portrait&&sunControls?$('gardenSunControls').getBoundingClientRect().bottom+8:
+      mode==='edit'?viewInset:mobile&&portrait?64:18;
+    const bottom=sideViews?117:mobile?(portrait?130:85):105;
     const left=sunControls&&!portrait&&width<1170?(landscapePhone?240:265):0;
     const availableWidth=width-left;
     const availableHeight=height-top-bottom;
@@ -891,6 +902,7 @@ function drawRoads(usePhoto){
 function labelRoads(){
   const k=frame.k;
   for(const road of roads){
+    if(gardenView&&road.id!=='road-0')continue;
     const anchor=road.id==='road-0'?[71,23,-Math.PI/2]:
       road.id==='road-1'?[93,-234,.76]:null;
     if(!anchor)continue;
@@ -1014,7 +1026,7 @@ function drawLive(pos){
     // Keep neighboring shadows visible with the same muted styling as the surrounding map.
     shadowContext.save();
     shadowContext.setTransform(k,0,0,k,-left*k,-top*k);
-    path(shadowContext,lot);
+    path(shadowContext,gardenLot);
     shadowContext.rect(left,top,w/k,h/k);
     shadowContext.globalCompositeOperation='destination-out';
     shadowContext.fillStyle='rgba(0,0,0,.44)';
@@ -1047,7 +1059,7 @@ function draw(){
     }
     ctx.drawImage(photo,aerial.x,aerial.y,aerial.w,aerial.h);
     drawRoads(true);
-    fill(lot,'#f4f3d926');
+    fill(gardenLot,'#f4f3d926');
   }else{
     if(mode==='site')drawPlanGrid();
     drawRoads(false);
@@ -1059,7 +1071,7 @@ function draw(){
   if(!useSurvey&&(mode==='site'||!usePhoto)){
     for(const face of covers){
       ctx.save();
-      if(hasSiteGeometry(face.id)&&face.id!=='patio-bed'&&!Object.hasOwn(siteChanges,face.id)){path(ctx,lot);ctx.clip();}
+      if(hasSiteGeometry(face.id)&&face.id!=='patio-bed'&&!Object.hasOwn(siteChanges,face.id)){path(ctx,gardenLot);ctx.clip();}
       surface(face,usePhoto);
       ctx.restore();
     }
@@ -1079,7 +1091,7 @@ function draw(){
   if(shadowVisible){
     drawLive(pos);
   }else if(view!=='shadows'&&lightVisible&&cache){
-    ctx.save();path(ctx,lot);ctx.clip();
+    ctx.save();path(ctx,gardenLot);ctx.clip();
     ctx.imageSmoothingEnabled=true;
     if(useReference){
       ctx.globalCompositeOperation='color';
@@ -1091,7 +1103,7 @@ function draw(){
     ctx.drawImage(heat,rect.x,rect.y,gridW*cell,gridH*cell);
     ctx.imageSmoothingEnabled=true;ctx.restore();
   }
-  ctx.save();ctx.setLineDash([3,1.4]);fill(lot,null,'#3b5245');ctx.restore();
+  ctx.save();ctx.setLineDash([3,1.4]);fill(gardenLot,null,'#3b5245');ctx.restore();
   for(const b of buildings.filter(b=>b.offsite&&(!gardenView||shadowVisible&&!useReference))){
     if(gardenView)fill(b.points,'#d4dbc9','#b2bca8');
     else if(!usePhoto)fill(b.points,'#dadcd1','#91978d');
@@ -1108,7 +1120,7 @@ function draw(){
     ctx.stroke();
   }
   ctx.restore();
-  if(!gardenView)labelRoads();
+  if(!gardenView||!useReference)labelRoads();
   if($('canopies').checked||mode==='edit'&&!gardenView){
     plants.map(shown).sort((a,b)=>b.width-a.width).forEach(plantSymbol);
   }
@@ -1123,7 +1135,13 @@ function draw(){
   [...visibleDraftPlants()].sort((a,b)=>b.width-a.width).forEach(draftSymbol);
   if(rootView())drawRootMap(k);
   if($('setbacks').checked)drawSetbacks(k);
-  if(gardenView&&spacingView())updateSpacingReadout();
+  if(gardenView&&spacingView()){
+    if(rootPoint&&mode==='edit'){
+      ctx.save();circle(...rootPoint,5/k);ctx.fillStyle='#fffaf2';ctx.fill();
+      ctx.lineWidth=2/k;ctx.strokeStyle='#184834';ctx.stroke();ctx.restore();
+    }
+    updateSpacingReadout();
+  }
   if(gardenView&&mode==='edit'&&highlightedPlants.size&&!(rootView()&&selected))drawGardenPlantMarkers();
   if(mode==='site')drawSiteEdit();
   else if(mode==='study'&&traceId)drawTrace(pos);
@@ -1226,7 +1244,7 @@ async function refreshHeat(){
   const windowMode=activeMode();
   const samples=datesFor(windowMode,dateControlsEnabled()?date:reportDate);
   const objects=model(),structures=shadeStructures(),terrain=native.terrain;
-  const key=JSON.stringify([studyCacheVersion,samples,rect.x,rect.y,cell,gridW,gridH,terrain,
+  const key=JSON.stringify([studyCacheVersion,gardenLot,samples,rect.x,rect.y,cell,gridW,gridH,terrain,
     objects.map(p=>[p.x,p.y,p.width,p.height,p.crownBase,p.density,p.leafOffDensity,Boolean(p.evergreen),Boolean(p.groundCrown)]),
     structures.map(s=>[s.height,s.points,s.centerline,s.kind,s.thickness])]);
   if(pendingStudyKey===key)return;
@@ -1466,7 +1484,7 @@ function renderEditor(){
    ${createField('Height (ft)','height','number','.1')}${createField('Width (ft)','width','number','.1','.1')}
    ${createField('Canopy starts (ft)','crownBase','number','.1')}${createField('Mature width (ft)','matureWidth','number','.1','.1')}
    ${createField('Leaf-on density (%)','density','number','1','0','100')}${createField('Leaf-off density (%)','leafOffDensity','number','1','0','100')}${createField('Trunk diameter (in)','trunkDiameter','number','.1','0','250')}${createField('Shrub override (ft)','clearance','number','.1','0','150')}${createField('Tree clearance override (ft)','treeClearance','number','.1','0','150')}</div>
-   <div class="checks"><label><input name="evergreen" type="checkbox"> Evergreen</label><label><input name="groundCrown" type="checkbox"> Broad, low foliage</label><label><input name="neighbor" type="checkbox"> Off lot / street</label><label><input name="estimated" type="checkbox"> Estimated dimensions</label></div>
+   <div class="checks"><label><input name="evergreen" type="checkbox"> Evergreen</label><label><input name="groundCrown" type="checkbox"> Broad, low foliage</label><label><input name="neighbor" type="checkbox"> Outside garden</label><label><input name="estimated" type="checkbox"> Estimated dimensions</label></div>
    <label class="field">Notes<textarea name="note" rows="2"></textarea></label>
    <div class="actions"><button class="primary" type="submit">Save changes</button><button type="button" class="danger" id="deletePlant">Remove</button></div>`;
   const treeFields=['trunkDiameter','clearance','treeClearance'];
@@ -1688,7 +1706,25 @@ function clearanceCandidate(){
   const target=pending||movingForSpacing();
   return actualStock(target?spacingFor(target):spacingChoices.get($('clearanceTree').value));
 }
+function chooseGardenView(view){
+  toggleGardenMenu(false);
+  if(view==='plants'){
+    $('canopies').checked=true;
+    rootPoint=null;
+  }
+  $('rootMap').checked=view==='roots';
+  $('setbacks').checked=view==='space';
+  if(view!=='roots')omittedRoots.clear();
+  if(view==='space')populateClearanceChoices();
+  updateClearanceControls();updateMapActions();draw();
+}
 function updateClearanceControls(){
+  $('gardenViews').hidden=mode!=='edit';
+  const view=rootView()?'roots':$('setbacks').checked?'space':'plants';
+  for(const button of document.querySelectorAll('[data-garden-view]')){
+    button.setAttribute('aria-pressed',String(button.dataset.gardenView===view));
+  }
+  $('spaceOptions').hidden=!$('setbacks').checked;
   $('treeCanopies').disabled=spacingView();
   $('rootLegend').hidden=!rootView();
   $('rootHelp').hidden=!$('rootMap').checked;
@@ -1698,6 +1734,7 @@ function updateClearanceControls(){
   field.hidden=!$('setbacks').checked;
   if(field.hidden)return;
   const candidate=clearanceCandidate();
+  $('spaceChoice').textContent=candidate.name+' · '+candidate.stock+' in root ball';
   const active=!!(pending||movingForSpacing());
   for(const label of field.querySelectorAll('label'))label.hidden=active&&!label.contains($('stockDiameter'));
   const input=$('stockDiameter');
@@ -1741,7 +1778,7 @@ function drawRootMap(k){
     }
     painter.putImageData(image,0,0);rootCacheKey=key;
   }
-  ctx.save();path(ctx,lot);ctx.clip();
+  ctx.save();path(ctx,gardenLot);ctx.clip();
   ctx.save();
   for(const roof of roofs){
     path(ctx,roof.points);ctx.rect(rect.x,rect.y,rect.w,rect.h);ctx.clip('evenodd');
@@ -1754,8 +1791,8 @@ function drawRootMap(k){
     circle(tree.x,tree.y,4/k);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#754531';ctx.stroke();
   }
   const focus=sources.find(p=>p.tree.id===selected);
-  if(rootPoint||focus){
-    circle(...(rootPoint??[focus.x,focus.y]),6/k);ctx.lineWidth=3/k;ctx.strokeStyle='#fff';ctx.stroke();
+  if(focus&&!rootPoint){
+    circle(focus.x,focus.y,6/k);ctx.lineWidth=3/k;ctx.strokeStyle='#fff';ctx.stroke();
     ctx.lineWidth=1.4/k;ctx.strokeStyle='#302829';ctx.stroke();
   }
   ctx.restore();
@@ -1789,7 +1826,7 @@ function traceSetbackEdge(ring,rings){
 function drawSetbacks(k){
   const candidate=clearanceCandidate();
   if(!candidate)return;
-  ctx.save();path(ctx,lot);ctx.clip();
+  ctx.save();path(ctx,gardenLot);ctx.clip();
   const rings=[];
   // Fill once so overlapping trees don't artificially darken the garden.
   ctx.beginPath();
@@ -1823,8 +1860,8 @@ function spacingAt([x,y],candidate,exclude){
   }
   if(!limiting)return '';
   const {tree,radius,distance,margin}=limiting;
-  const check=margin<0?'Digging caution · ':'';
-  return check+spacingFeet(distance)+' from '+tree.name+' · caution within '+spacingFeet(radius);
+  const check=margin<0?'Inside by ':'Outside by ';
+  return check+spacingFeet(Math.abs(margin))+' · '+tree.name+' is '+spacingFeet(distance)+' away (ring '+spacingFeet(radius)+')';
 }
 function finishSetbackPlacement(plant){
   if(!$('setbacks').checked){
@@ -1863,7 +1900,7 @@ function updateSpacingReadout(){
     const candidate=clearanceCandidate();
     if(placing)lines.push(candidate.stock+' in root ball · check the dashed rings before digging');
     else if(mode==='study'&&spot)lines.push(rootReport(spot),spacingAt(spot,candidate));
-    else if(rootView()&&rootPoint)lines.push(spacingAt(rootPoint,candidate));
+    else if(rootPoint)lines.push(spacingAt(rootPoint,candidate));
     else if(tree&&!(rootView()&&omittedRoots.has(tree.id))){
       const {radius,reason}=plantingSetback(tree,candidate);
       lines.push(spacingFeet(radius)+' for '+candidate.name+' · '+reason);
@@ -1877,7 +1914,7 @@ function add(point,entry=pending){
   if(!entry)return;
   const [x,y]=point;
   const id=newId();
-  const plant={...entry,id,x,y,neighbor:!inside(x,y,lot)};
+  const plant={...entry,id,x,y,neighbor:!inside(x,y,gardenLot)};
   // A copy shares its variety, never trunk measurements or site overrides.
   if(entry.id){
     delete plant.trunkDiameter;delete plant.trunkDiameterCleared;
@@ -2345,7 +2382,7 @@ function stageScheduleWorkbook(workbook){
         id:newId(),status:'existing',x:fields.x,y:fields.y,scheduleImportKey:edit.importKey
       };
       applySchedulePlantFields(plant,fields,stock);
-      if(!fields.status&&(!id||'x' in fields||'y' in fields))plant.neighbor=!inside(plant.x,plant.y,lot);
+      if(!fields.status&&(!id||'x' in fields||'y' in fields))plant.neighbor=!inside(plant.x,plant.y,gardenLot);
       if(id)edited.add(id);
       else added++;
       nextPlants.set(plant.id,plant);
@@ -2549,7 +2586,7 @@ map.addEventListener('pointerup',e=>{
   const action=move;move=null;
   if(action.active){
     if(action.target){
-      if(mode==='plan')action.target.neighbor=!inside(action.target.x,action.target.y,lot);
+      if(mode==='plan')action.target.neighbor=!inside(action.target.x,action.target.y,gardenLot);
       selected=action.target.id;save();renderEditor();finishSetbackPlacement(action.target);
     }
     return;
@@ -2558,7 +2595,7 @@ map.addEventListener('pointerup',e=>{
   activatePoint(world(e));
 });
 function activatePoint(point,touch=false){
-  if(gardenView&&(pending||movingPlant)&&!inside(...point,lot)){
+  if(gardenView&&(pending||movingPlant)&&!inside(...point,gardenLot)){
     toast('Choose a spot inside the garden.');
     return;
   }
@@ -2570,26 +2607,26 @@ function activatePoint(point,touch=false){
       cancelMapAction();
       if(!plant)return;
       [plant.x,plant.y]=point;
-      plant.neighbor=!inside(...point,lot);
+      plant.neighbor=!inside(...point,gardenLot);
       save();renderEditor();if(!finishSetbackPlacement(plant))toast('Plant moved');
     }else if(pending)add(point);
-    else if(rootView()&&gardenView&&mode==='edit'){
+    else if(spacingView()&&gardenView&&mode==='edit'){
       const [x,y]=point;
       const closest=setbackTrees(null,true).map(p=>({p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
       rootPoint=null;
       if(closest&&closest.d*frame.k<=(touch?10:6))choose(closest.p.id);
-      else{rootPoint=inside(x,y,lot)&&!roofs.some(r=>inside(x,y,r.points))?point:null;choose(null);}
+      else{rootPoint=inside(x,y,gardenLot)&&!roofs.some(r=>inside(x,y,r.points))?point:null;choose(null);}
     }else choose(plantAt(point,touch?12:7)?.id??null);
   }else{
     traceId=null;
     $('traceTree').value='';
-    spot=inside(...point,lot)&&!buildings.some(b=>inside(...point,b.points))?point:null;
+    spot=inside(...point,gardenLot)&&!buildings.some(b=>inside(...point,b.points))?point:null;
     if(spot)$('spotPanel').open=true;
     refreshHeat();renderSpot();draw();
   }
 }
 map.addEventListener('dragover',e=>{if(pending)e.preventDefault();});
-map.addEventListener('drop',e=>{if(pending){e.preventDefault();add(world(e));}});
+map.addEventListener('drop',e=>{if(pending){e.preventDefault();activatePoint(world(e));}});
 map.addEventListener('keydown',e=>{
   if(e.code==='Space'){keyPan=true;e.preventDefault();}
   if(e.key==='Escape'&&!gardenView&&mode!=='site'){cancelMapAction();choose(null);}
@@ -2642,7 +2679,7 @@ for(const id of ['aerial','survey','canopies','treeCanopies','neighbors','setbac
     if(id==='proposed'||id==='mature'){refreshHeat();renderSpot();}
     if(id==='survey'&&$('survey').checked)$('aerial').checked=false;
     if(id==='aerial'&&$('aerial').checked)$('survey').checked=false;
-    if(id==='setbacks'){updateClearanceControls();if(gardenView)updateGardenCard();}
+    if(id==='setbacks'){if(!spacingView())rootPoint=null;updateClearanceControls();if(gardenView)updateGardenCard();}
     if(id==='dapple'){legend();paintHeat();}
     draw();
   };
@@ -2764,8 +2801,8 @@ $('rootPreview').onclick=()=>{
 $('restoreRoots').onclick=()=>{
   omittedRoots.clear();updateClearanceControls();updateMapActions();draw();
 };
-$('clearanceKind').onchange=()=>{populateClearanceChoices();updateClearanceControls();draw();};
-$('clearanceTree').onchange=()=>{updateClearanceControls();draw();};
+$('clearanceKind').onchange=()=>{populateClearanceChoices();updateClearanceControls();updateMapActions();draw();};
+$('clearanceTree').onchange=()=>{updateClearanceControls();updateMapActions();draw();};
 populateClearanceChoices();
 updateClearanceControls();
 function renderStructures(){
@@ -3031,6 +3068,7 @@ function closeGardenPanel(){
   marker.replaceWith(section);
   section.hidden=hidden;
   if(section instanceof HTMLDetailsElement)section.open=open;
+  if(section.id==='clearanceField')updateClearanceControls();
   if(section.id==='layersPanel')$('gardenLayers').setAttribute('aria-expanded','false');
 }
 function showGardenPanel(id,title){
@@ -3301,6 +3339,8 @@ function keepSelectionVisible(){
   const card=$(rootView()?'rootLegend':'gardenCard').getBoundingClientRect();
   const controls=$('gardenSunControls').getBoundingClientRect();
   let top=16,bottom=frame.height-15;
+  const views=$('gardenViews').getBoundingClientRect();
+  if(x>views.left-8&&x<views.right+8)top=Math.max(top,views.bottom+12);
   if(x>=card.left-14&&x<=card.right+14)bottom=card.top-24;
   if(x>=controls.left-14&&x<=controls.right+14)top=controls.bottom+24;
   if(top>=bottom||y<0||y>frame.height||x<0||x>frame.width)return;
@@ -3369,8 +3409,9 @@ function updateGardenCard(){
   }else if(mode==='study'&&spot){
     if(!gardenReadout)showGardenCard('Checking the light…','', '',null);
     else showGardenCard(gardenReadout.title,gardenReadout.detail,'Details',()=>showGardenPanel('spotPanel','Light at this spot'));
-  }else if(rootView()&&rootPoint){
-    showGardenCard('Root competition here','Estimated from nearby trunks','',null);
+  }else if(spacingView()&&rootPoint){
+    if(rootView())showGardenCard('Root competition here','Estimated from nearby trunks','',null);
+    else showGardenCard('Planting space · '+clearanceCandidate().name,'Distance from the most restrictive planting ring','',null);
   }else if(mode==='edit'&&plant){
     offerPlantCare(plant);
     $('gardenSunHere').hidden=!canInspectPlantLight(plant);
@@ -3478,7 +3519,7 @@ function enterGarden(){
   setSheet(null);showPanelMenu(false);mapOnly=false;
   gardenView=true;
   document.body.classList.add('garden-view');
-  setGardenTask('edit');$('resetView').click();
+  setGardenTask('edit');chooseGardenView('plants');$('resetView').click();
 }
 function openSchedule(fromPlants=false){
   setGardenTask('edit');
@@ -3495,7 +3536,7 @@ $('gardenTaskTools').onclick=()=>mode==='site'
   ?showGardenPanel('siteEditor','Edit site')
   :showGardenPanel('draftPanel','Draft layouts');
 function canInspectPlantLight(plant){
-  return plant&&inside(plant.x,plant.y,lot)&&!buildings.some(b=>inside(plant.x,plant.y,b.points));
+  return plant&&inside(plant.x,plant.y,gardenLot)&&!buildings.some(b=>inside(plant.x,plant.y,b.points));
 }
 function inspectPlantLight(plant){
   if(!canInspectPlantLight(plant))return;
@@ -3507,6 +3548,13 @@ function inspectPlantLight(plant){
   refreshHeat();renderSpot();draw();
 }
 $('gardenSunHere').onclick=()=>inspectPlantLight(plants.find(p=>p.id===selected));
+for(const button of document.querySelectorAll('[data-garden-view]')){
+  button.onclick=()=>chooseGardenView(button.dataset.gardenView);
+}
+$('spaceOptions').onclick=()=>{
+  toggleGardenMenu(false);
+  showGardenPanel('clearanceField','Planting space');
+};
 $('gardenHome').onclick=()=>setGardenTask('edit');
 $('gardenLight').onclick=()=>setGardenTask('study');
 $('gardenPlants').onclick=()=>{
@@ -3637,6 +3685,7 @@ function gardenBackAction(){
   if(siteDrawing||siteEditing)return stopSiteDrawing;
   if(pending||movingPlant||tool==='measure'||selected||spot||rootPoint||plantHighlight||recentRemoval)return dismissGardenCard;
   if(mode!=='edit')return ()=>setGardenTask('edit');
+  if(spacingView())return ()=>chooseGardenView('plants');
   return null;
 }
 let removingGardenEntry=false;
@@ -3656,7 +3705,7 @@ window.addEventListener('popstate',()=>{
 });
 enterGarden();
 const navigationObserver=new MutationObserver(syncGardenHistory);
-for(const id of ['gardenDialog','gardenMenu','gardenReveal','gardenCard','gardenSunControls','gardenTaskTools','siteDrawHud','schedulePanel','scheduleEditor','scheduleImportDialog']){
+for(const id of ['rootLegend','spaceOptions','gardenDialog','gardenMenu','gardenReveal','gardenCard','gardenSunControls','gardenTaskTools','siteDrawHud','schedulePanel','scheduleEditor','scheduleImportDialog']){
   navigationObserver.observe($(id),{attributes:true,attributeFilter:['hidden','open']});
 }
 syncGardenHistory();

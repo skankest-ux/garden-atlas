@@ -31,7 +31,7 @@ form.addEventListener('submit',async event=>{
     if(!response.ok)throw new Error('Garden server unavailable');
     usePagesGarden({data:await response.json(),request});
     document.body.classList.remove('pages-locked');
-    await import('./app.js?v=7c982bc72593');
+    await import('./app.js?v=9577a5412c00');
     form.remove();
   }catch{
     document.body.classList.add('pages-locked');
