@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=2666ade407e2">
+<link rel="stylesheet" href="style.css?v=ab542db7d419">
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://stating-last-desert-gui.trycloudflare.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
@@ -17,10 +17,8 @@
   <p role="status" aria-live="polite"></p>
 </form>
 <div id="gardenUI">
-  <div class="garden-name">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26C11 13 18 14 26 5M12 18Q5 1 27 4Q30 22 12 18M9 20Q-1 20 3 10Q11 11 9 20M14 24Q22 17 27 23Q19 31 14 24Z"/></svg>
-    Garden Atlas
-  </div>
+  <div id="gardenLibrary" class="garden-paper"><button id="gardenPlants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
+      <button id="gardenAdd" aria-label="Add plant" title="Add plant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></div>
   <div id="gardenTopTools">
     <button id="gardenLayers" class="garden-paper" aria-label="Map layers" title="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="gardenDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></svg></button>
     <button id="gardenMore" class="garden-paper" aria-label="More tools" title="More tools" aria-expanded="false" aria-controls="gardenMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -39,12 +37,35 @@
   </div>
   <div class="garden-paper" id="gardenZoom">
     <button id="gardenNorth" aria-label="Reset to north" title="Reset to north"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="gardenNorthArrow"><path d="M12 1 19 16 12 13 5 16Z"/><path d="M12 13 16 21 12 19 8 21Z"/></g></svg></button>
-    <button id="gardenRotate" aria-label="Rotate map" title="Rotate map" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 3 7m-3-7V5m0 6h6"/></svg></button>
+    <button id="gardenRotate" aria-label="Rotate and zoom" title="Rotate and zoom" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 3 7m-3-7V5m0 6h6"/></svg></button>
     <button id="gardenZoomIn" aria-label="Zoom in">+</button>
     <button id="gardenFit" aria-label="Fit garden" title="Fit garden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button id="gardenZoomOut" aria-label="Zoom out">−</button>
   </div>
-  <section class="garden-paper" id="gardenSunControls" aria-label="Sunlight on the map" hidden>
+  <div id="gardenBottom">
+    <div id="rootLegend" class="garden-paper" hidden>
+      <div><strong>Root competition</strong><span>Lower</span><i></i><span>Higher</span></div>
+      <button id="restoreRoots" hidden></button>
+    </div>
+    <div id="gardenCard" class="garden-paper" hidden>
+      <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><button id="rootPreview" hidden></button><div id="gardenPreferredLight" hidden></div></div>
+      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
+      <button id="gardenDismiss" aria-label="Dismiss">×</button>
+    </div>
+    <button type="button" class="garden-paper" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="gardenOptions" class="garden-paper" hidden>
+      <div class="garden-flex"><strong id="optionsTitle">Plant views</strong><button id="optionsDone">Done</button></div>
+  <section id="gardenViews" aria-label="Garden views" hidden>
+    <div id="gardenViewTabs" class="view-switch" role="group" aria-label="Garden view">
+      <button type="button" id="plantsView" data-garden-view="plants" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V10m0 4Q3 14 3 6q9 0 9 8Zm0-4q0-8 9-8 0 8-9 8Z"/></svg>Plant map</button>
+      <button type="button" id="rootsView" data-garden-view="roots" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M12 3v11l-3 6m3-6 3 6M12 8l-6 5-3 1m3-1-1 5m7-8 6 3 3 4m-3-4v6"/></svg>Root competition</button>
+      <button type="button" id="spaceView" data-garden-view="space" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8m-4-4v8"/></svg>Planting space</button>
+    </div>
+    <label id="showCrowns"><input type="checkbox" id="viewCrowns"> Tree canopy outlines</label>
+    <button id="setSpace" hidden>Choose what to plant →</button>
+    <p id="plantViewHint"></p>
+  </section>
+  <section id="gardenSunControls" aria-label="Sunlight on the map" hidden>
     <div id="gardenSunMode" role="group" aria-label="Sunlight view">
       <button id="gardenLightMap" type="button" aria-pressed="true">Light map</button>
       <button id="gardenShadowTracker" type="button" aria-pressed="false">Shadow tracker</button>
@@ -60,34 +81,30 @@
     <div class="garden-flex" id="gardenDateRow"><input type="date" id="gardenDate" aria-label="Study date"><button id="gardenToday">Today</button></div>
     <div id="gardenShadowTimeline" hidden>
       <label class="garden-flex garden-scrubber"><span>Day of year</span><input id="gardenDateScrub" type="range" min="0"></label>
-      <label class="garden-flex garden-scrubber" id="gardenTimeRow"><span>Atlanta time</span><input id="gardenTime" type="range"><output id="gardenClock" for="gardenTime"></output></label>
       <details id="gardenSunPosition"><summary id="gardenSunAngle"></summary><p id="gardenFenceLength"></p></details>
     </div>
     <div id="gardenKey"><div class="garden-flex"><span>Deep shade</span><span>Full sun</span></div><div id="gardenSpectrum"></div></div>
   </section>
-  <div id="gardenBottom">
-    <div id="rootLegend" class="garden-paper" hidden>
-      <div><strong>Root competition</strong><span>Lower</span><i></i><span>Higher</span></div>
-      <button id="restoreRoots" hidden></button>
+
+      <section id="waterControls" hidden>
+        <div class="view-switch" role="group" aria-label="Water view">
+          <button id="flowView" aria-pressed="true">Runoff</button>
+          <button id="lowView" aria-pressed="false">Low spots</button>
+        </div>
+        <label><input id="flowArrows" type="checkbox" checked> Downhill arrows</label>
+        <p id="waterHint"></p>
+        <details><summary>About this estimate</summary><p>Based on smoothed 2018 LiDAR ground samples on a 4 ft grid. Runoff splits downhill by slope. Low spots compare height with the surrounding 20 ft. Blank areas include roofs and sparse data. Drains, soil absorption, roof discharge and newer grading can change the result. Check after rain.</p></details>
+      </section>
     </div>
-    <div id="gardenCard" class="garden-paper" hidden>
-      <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><button id="rootPreview" hidden></button><div id="gardenPreferredLight" hidden></div></div>
-      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
-      <button id="gardenDismiss" aria-label="Dismiss">×</button>
-    </div>
-  <section id="gardenViews" aria-label="Garden views" hidden>
-    <div id="gardenViewTabs" class="garden-paper" role="group" aria-label="Garden view">
-      <button type="button" id="plantsView" data-garden-view="plants" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V10m0 4Q3 14 3 6q9 0 9 8Zm0-4q0-8 9-8 0 8-9 8Z"/></svg>Plants</button>
-      <button type="button" id="rootsView" data-garden-view="roots" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M12 3v11l-3 6m3-6 3 6M12 8l-6 5-3 1m3-1-1 5m7-8 6 3 3 4m-3-4v6"/></svg>Root competition</button>
-      <button type="button" id="spaceView" data-garden-view="space" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8m-4-4v8"/></svg>Planting space</button>
-    </div>
-    <button type="button" class="garden-paper" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-  </section>
-    <nav id="gardenBar" class="garden-paper" aria-label="Garden">
-      <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3ZM9 20v-7h6v7"/></svg>Garden</button>
-      <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sunlight</button>
-      <button id="gardenTaskTools" hidden></button><button id="gardenPlants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
-      <button id="gardenAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Add plant</button>
+    <button id="viewSummary" class="garden-paper" title="View settings" hidden><span></span><i></i><span></span></button>
+      <label class="garden-flex garden-scrubber garden-paper" id="gardenTimeRow" hidden><input id="gardenTime" aria-label="Atlanta time" type="range"><output id="gardenClock" for="gardenTime"></output></label>
+
+    <nav id="gardenBar" class="garden-paper" aria-label="Map views">
+      <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7C6 14 3 11 3 5q9 0 9 9Zm0 0C12 7 15 4 22 3q0 10-10 11Z"/></svg>Plants</button>
+      <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sun</button>
+      <button id="gardenWater" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 4.8 11 4.8 15a7.2 7.2 0 0 0 14.4 0C19.2 11 14 6 12 2Z"/><path d="M8.5 15a3.5 3.5 0 0 0 3.5 3.5"/></svg>Water</button>
+      <button id="gardenTaskTools" hidden></button>
+      <button id="gardenSettings" aria-label="View settings" title="View settings" aria-controls="gardenOptions" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
     </nav>
   </div>
   <button id="gardenReveal" hidden>Show controls</button>
@@ -105,6 +122,7 @@
     <div class="actions"><button id="gardenSyncExport">Export this device</button><button id="gardenServerExport">Export server copy</button></div>
   </section>
   <section id="gardenRotationPanel" hidden>
+    <div class="garden-flex" id="mapSize"><button id="sizeDown" aria-label="Zoom out">−</button><button id="sizeFit">Fit garden</button><button id="sizeUp" aria-label="Zoom in">+</button></div>
     <label class="field">Rotation <output id="gardenAngleLabel" for="gardenAngle"></output><input id="gardenAngle" type="range" min="-180" max="180" step="1" value="0"></label>
     <div class="garden-flex"><button id="gardenLeft" type="button" aria-label="Rotate 90 degrees counterclockwise">↶ 90°</button><button id="gardenRight" type="button" aria-label="Rotate 90 degrees clockwise">90° ↷</button><button id="gardenRotationDone" class="primary" type="button">Done</button></div>
   </section>
@@ -127,7 +145,7 @@
 <header class="masthead floating-panel" id="workspacePanel">
   <button type="button" class="panel-grip" data-move-panel="workspacePanel" aria-label="Move workspace" title="Drag to move workspace">⠿</button>
   <div class="project-heading"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C10 3 5 7 5 14c0 3 2 5 5 5 7 0 11-5 10-15Z"/><path d="M4 21c2-5 6-9 11-12"/></svg></span><div><span class="brand-name">Garden Atlas</span><h1>Garden Atlas</h1></div></div>
-  <div class="modes" aria-label="Workspace mode"><button data-mode="study" aria-label="Sun study" aria-pressed="true"><span class="wide-label">Sun study</span><span class="mobile-only">Sun</span></button><button data-mode="edit" aria-label="Landscape design" aria-pressed="false"><span class="wide-label">Landscape design</span><span class="mobile-only">Design</span></button><button data-mode="plan" aria-pressed="false">Planning</button><button data-mode="site" aria-label="Site edit" aria-pressed="false"><span class="wide-label">Site edit</span><span class="mobile-only">Site</span></button><button id="showSchedule" aria-label="Plant schedule" aria-pressed="false"><span class="wide-label">Plant schedule</span><span class="mobile-only">Schedule</span></button></div>
+  <button hidden data-mode="water">Water</button><div class="modes" aria-label="Workspace mode"><button data-mode="study" aria-label="Sun study" aria-pressed="true"><span class="wide-label">Sun study</span><span class="mobile-only">Sun</span></button><button data-mode="edit" aria-label="Landscape design" aria-pressed="false"><span class="wide-label">Landscape design</span><span class="mobile-only">Design</span></button><button data-mode="plan" aria-pressed="false">Planning</button><button data-mode="site" aria-label="Site edit" aria-pressed="false"><span class="wide-label">Site edit</span><span class="mobile-only">Site</span></button><button id="showSchedule" aria-label="Plant schedule" aria-pressed="false"><span class="wide-label">Plant schedule</span><span class="mobile-only">Schedule</span></button></div>
   <div class="top-actions"><span id="saved">Local project</span><button id="import">Import</button><button id="export">Export</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 </header>
 <main class="layout">
@@ -315,6 +333,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=d1d68f3e6ad3"></script>
+<script type="module" src="pages-entry.js?v=076c0015bc30"></script>
 </body>
 </html>

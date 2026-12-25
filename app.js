@@ -733,12 +733,9 @@ function layout(){
   }
   // Keep a stable map camera as panels open, move, and collapse.
   if(gardenView){
-    const landscapePhone=mobile&&!portrait;
-    const sunControls=mode==='study'&&!$('gardenSunControls').hidden;
-    const top=mobile&&portrait&&sunControls?$('gardenSunControls').getBoundingClientRect().bottom+8:
-      mode==='edit'?(portrait?96:18):mobile&&portrait?64:18;
-    const bottom=mode==='edit'?(height<=530?158:190):mobile?(portrait?130:85):105;
-    const left=sunControls&&!portrait&&width<1170?(landscapePhone?240:265):0;
+    const top=portrait?65:height<530?12:35;
+    const bottom=(mobile?76:84)+(mode==='water'||mode==='study'||spacingView()?46:0);
+    const left=0;
     const availableWidth=width-left;
     const availableHeight=height-top-bottom;
     const centerX=left+availableWidth/2,centerY=top+availableHeight/2;
@@ -815,12 +812,13 @@ function canopyPath(target,p,r){
   target.closePath();
 }
 function plantSymbol(p){
+  if(mode==='water'&&p.kind!=='tree')return;
   const selectedPlant=p.id===selected;
   const highlighted=mode==='edit'&&highlightedPlants.has(p.id);
   const emphasized=!gardenView&&(selectedPlant||highlighted);
   if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
-  if(p.kind==='tree'&&(spacingView()||!$('treeCanopies').checked||(gardenView&&mode==='study'))){
+  if(p.kind==='tree'&&(spacingView()||!$('treeCanopies').checked||(gardenView&&(mode==='water'||mode==='study')))){
     ctx.fillStyle=emphasized?'#ae581e':'#4c6a51';
     ctx.strokeStyle='#fffdf7';ctx.lineWidth=.9/frame.k;
     circle(p.x,p.y,(emphasized?5:2.4)/frame.k);ctx.fill();ctx.stroke();
@@ -1109,6 +1107,7 @@ function draw(){
     ctx.drawImage(heat,rect.x,rect.y,gridW*cell,gridH*cell);
     ctx.imageSmoothingEnabled=true;ctx.restore();
   }
+  if(mode==='water')drawWater(k);
   ctx.save();ctx.setLineDash([3,1.4]);fill(gardenLot,null,'#3b5245');ctx.restore();
   for(const b of buildings.filter(b=>b.offsite&&(!gardenView||shadowVisible&&!useReference))){
     if(gardenView)fill(b.points,'#d4dbc9','#b2bca8');
@@ -1128,7 +1127,10 @@ function draw(){
   ctx.restore();
   if(!gardenView||!useReference)labelRoads();
   if($('canopies').checked||mode==='edit'&&!gardenView){
+    ctx.save();
+    if(mode==='water')ctx.globalAlpha=.35;
     plants.map(shown).sort((a,b)=>b.width-a.width).forEach(plantSymbol);
+    ctx.restore();
   }
   for(const b of buildings.filter(b=>b.label&&(!b.offsite||!gardenView&&(showContext||b.localContext)))){
     const x=b.points.reduce((n,p)=>n+p[0],0)/b.points.length;
@@ -1177,7 +1179,7 @@ function draw(){
       }else{circle(...p,2.8/k);ctx.fill();}
     }
   }
-  if(spot&&mode==='study'){
+  if(spot&&(mode==='study'||mode==='water')){
     ctx.strokeStyle='#fff';ctx.lineWidth=3/k;circle(...spot,5/k);ctx.stroke();
     ctx.strokeStyle='#304c37';ctx.lineWidth=1.5/k;ctx.stroke();
   }
@@ -1730,7 +1732,12 @@ function updateClearanceControls(){
   for(const button of document.querySelectorAll('[data-garden-view]')){
     button.setAttribute('aria-pressed',String(button.dataset.gardenView===view));
   }
-  $('spaceOptions').hidden=!$('setbacks').checked;
+  $('spaceOptions').hidden=!$('setbacks').checked||mode!=='edit';
+  $('showCrowns').hidden=view!=='plants';
+  $('viewCrowns').checked=$('treeCanopies').checked;
+  $('setSpace').hidden=view!=='space';
+  $('plantViewHint').textContent=view==='space'?'Tap a trunk to check its caution ring or tap soil to check planting space.':
+    view==='roots'?'Tap the soil to compare root pressure, or a tree to preview its removal.':'Tap a plant for care and sunlight details.';
   $('treeCanopies').disabled=spacingView();
   $('rootLegend').hidden=!rootView();
   $('rootHelp').hidden=!$('rootMap').checked;
@@ -2008,6 +2015,9 @@ function inventoryPlant(entry,stock){
     note:'From Outdoor Plant Listing. Dimensions are editable estimates.'};
 }
 function highlightEntry(entry){
+  if(gardenView&&(mode!=='edit'||spacingView())){
+    setGardenTask('edit');chooseGardenView('plants');
+  }
   rootPoint=null;
   cancelMapAction();
   if(gardenView){
@@ -2615,6 +2625,10 @@ function activatePoint(point,touch=false){
   }
   if(tool==='measure'){measurement=measurement.length===1?[measurement[0],point]:[point];if(gardenView)updateGardenCard();draw();return;}
   if(mode==='site'){sitePoint(point,touch);return;}
+  if(mode==='water'){
+    spot=inside(...point,gardenLot)&&!buildings.some(b=>inside(...point,b.points))?point:null;
+    updateGardenCard();draw();syncGardenHistory();return;
+  }
   if(mode!=='study'){
     if(movingPlant){
       const plant=editablePlants().find(p=>p.id===movingPlant);
@@ -2697,7 +2711,7 @@ for(const id of ['aerial','survey','canopies','treeCanopies','neighbors','setbac
     if(id==='proposed'||id==='mature'){refreshHeat();renderSpot();}
     if(id==='survey'&&$('survey').checked)$('aerial').checked=false;
     if(id==='aerial'&&$('aerial').checked)$('survey').checked=false;
-    if(id==='setbacks'){if(!spacingView())rootPoint=null;updateClearanceControls();if(gardenView)updateGardenCard();}
+    if(id==='setbacks'){if(gardenView&&$('setbacks').checked&&mode!=='edit'){setGardenTask('edit');chooseGardenView('space');return;}if(!spacingView())rootPoint=null;updateClearanceControls();if(gardenView)updateGardenCard();}
     if(id==='dapple'){legend();paintHeat();}
     draw();
   };
@@ -2807,6 +2821,7 @@ $('rootMap').onchange=()=>{
   rootPoint=null;
   if(!$('rootMap').checked)omittedRoots.clear();
   if($('rootMap').checked&&mode!=='edit'&&mode!=='plan'){
+    lastPlantView='roots';
     if(gardenView)setGardenTask('edit');else document.querySelector('[data-mode="edit"]').click();
   }
   updateClearanceControls();updateMapActions();draw();
@@ -3101,6 +3116,7 @@ function closeGardenPanel(){
   if(section.id==='layersPanel')$('gardenLayers').setAttribute('aria-expanded','false');
 }
 function showGardenPanel(id,title){
+  toggleOptions(false);
   closeGardenPanel();
   const section=$(id),marker=document.createComment('Garden panel');
   if(id==='layersPanel'){
@@ -3363,11 +3379,11 @@ document.addEventListener('pointerdown',e=>{
 function keepSelectionVisible(){
   if(!gardenView||$('gardenCard').hidden||gardenDialog.open||pending||movingPlant)return;
   const plant=plants.find(p=>p.id===selected);
-  const point=mode==='study'?spot:rootPoint??(plant&&[plant.x,plant.y]);
+  const point=(mode==='study'||mode==='water')?spot:rootPoint??(plant&&[plant.x,plant.y]);
   if(!point||tool==='measure')return;
   const [x,y]=screenPoint(...point);
   const card=$('gardenBottom').getBoundingClientRect();
-  const controls=$('gardenSunControls').getBoundingClientRect();
+  const controls=$('gardenTopTools').getBoundingClientRect();
   let top=16,bottom=frame.height-15;
   if(x>=card.left-14&&x<=card.right+14)bottom=card.top-24;
   if(x>=controls.left-14&&x<=controls.right+14)top=controls.bottom+24;
@@ -3434,6 +3450,9 @@ function updateGardenCard(){
   }else if(mode==='plan'&&selected){
     const draftPlant=editablePlants().find(item=>item.id===selected);
     if(draftPlant)showGardenCard(draftPlant.name,'Draft planting','Edit plant',()=>showGardenPanel('editor','Edit draft plant'));
+  }else if(mode==='water'&&spot){
+    const [title,detail]=waterReading();
+    showGardenCard(title,detail,'',null);
   }else if(mode==='study'&&spot){
     if(!gardenReadout)showGardenCard('Checking the light…','', '',null);
     else showGardenCard(gardenReadout.title,gardenReadout.detail,'Details',()=>showGardenPanel('spotPanel','Light at this spot'));
@@ -3500,6 +3519,7 @@ function updateGardenLight(){
   const high=gardenWindow==='both'?'Full sun':'10+ hours';
   $('gardenKey').firstElementChild.firstElementChild.textContent=low;
   $('gardenKey').firstElementChild.lastElementChild.textContent=high;
+  updateDock();
 }
 function studyInGarden(){
   const isSeason=!gardenShadows&&['winter','spring','summer','fall'].includes(gardenPeriod);
@@ -3522,7 +3542,117 @@ $('gardenDateScrub').oninput=e=>{
   updateGardenLight();
 };
 $('gardenTime').oninput=e=>changeTime(e.target.value);
+// Derived by work/terrain-bands.py from class 2 terrain. Each sample stores
+// flow intensity, local relief and aspect. No survey or global coordinates.
+const waterBands=Uint8Array.from(atob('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'),c=>c.charCodeAt(0));
+const waterGrid={x:-176,y:-156,w:61,h:64,step:4};
+const waterMaps=new Map();
+let waterLayer='flow';
+function waterIndex(x,y){
+  const {w,h,step,x:x0,y:y0}=waterGrid;
+  const i=Math.round((x-x0)/step),j=Math.round((y-y0)/step);
+  return i>=0&&i<w&&j>=0&&j<h?3*(j*w+i):-1;
+}
+function drawWater(k){
+  const {w,h,step,x,y}=waterGrid,flow=waterLayer==='flow';
+  if(!waterMaps.has(waterLayer)){
+    const raster=document.createElement('canvas');
+    raster.width=w;raster.height=h;
+    const painter=raster.getContext('2d'),rgba=painter.createImageData(w,h);
+    for(let i=0;i<w*h;i++){
+      if(waterBands[3*i+2]===255)continue;
+      const t=waterBands[3*i+(flow?0:1)]/255;
+      rgba.data.set([119-105*t,224-139*t,214-65*t,36+194*t],4*i);
+    }
+    painter.putImageData(rgba,0,0);waterMaps.set(waterLayer,raster);
+  }
+  ctx.save();path(ctx,gardenLot);ctx.clip();
+  ctx.drawImage(waterMaps.get(waterLayer),x-step/2,y-step/2,w*step,h*step);
+  if($('flowArrows').checked){
+    const stride=Math.max(3,Math.ceil(32/(step*k)));
+    for(let j=2;j<h;j+=stride)for(let i=2;i<w;i+=stride){
+      const angle=waterBands[3*(j*w+i)+2];
+      if(!angle||angle===255)continue;
+      ctx.save();ctx.translate(x+i*step,y+j*step);
+      ctx.rotate((angle-1)*Math.PI/16);ctx.scale(1/k,1/k);
+      ctx.lineJoin=ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-6,0);ctx.lineTo(6,0);ctx.moveTo(2,-3.5);ctx.lineTo(6,0);ctx.lineTo(2,3.5);
+      ctx.strokeStyle='#fafffaca';ctx.lineWidth=3.4;ctx.stroke();
+      ctx.strokeStyle='#11546d';ctx.lineWidth=1.6;ctx.stroke();ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function waterReading(){
+  const i=waterIndex(...spot),flow=waterLayer==='flow';
+  if(i<0||waterBands[i+2]===255)return ['Sparse terrain data','Check the slope here after rain.'];
+  const t=waterBands[i+(flow?0:1)]/255;
+  return [flow?(t>.75?'More concentrated runoff':t>.42?'Moderate runoff concentration':'Less concentrated runoff'):
+    (t>.5?'Local low spot':t>.17?'Slight dip':'Near or above surrounding grade'),
+    'Terrain estimate · '+(flow?'Relative flow from uphill ground':'Compared with ground within 20 ft')];
+}
+function updateDock(){
+  const sunMode=mode==='study',water=mode==='water',flow=waterLayer==='flow';
+  $('gardenUI').dataset.task=mode;
+  $('gardenSettings').hidden=!['edit','study','water'].includes(mode);
+  $('optionsTitle').textContent=water?'Water views':sunMode?'Sun views':'Plant views';
+  $('gardenWater').setAttribute('aria-pressed',String(water));
+  $('waterControls').hidden=!water;
+  $('flowView').setAttribute('aria-pressed',String(flow));
+  $('lowView').setAttribute('aria-pressed',String(!flow));
+  $('waterHint').textContent=flow?'Darker blue shows where more uphill ground drains toward a spot. Tap the map to inspect.':
+    'Darker blue marks dips to check after rain. This map cannot predict flooding.';
+  const summary=$('viewSummary');
+  summary.hidden=!water&&!(sunMode&&!gardenShadows);
+  $('gardenTimeRow').hidden=!sunMode||!gardenShadows;
+  if(water){
+    summary.firstElementChild.textContent=flow?'Runoff':'Low spots';
+    summary.lastElementChild.textContent=flow?'More flow':'Deeper dip';
+    summary.querySelector('i').style.background='linear-gradient(90deg,#c3ede2,#469eb5,#0e5595)';
+  }else if(sunMode){
+    summary.firstElementChild.textContent=gardenPeriod==='day'?compactDate.format(new Date(date+'T12:00Z')):$('gardenPeriod').selectedOptions[0].text;
+    summary.lastElementChild.textContent=$('gardenWindow').selectedOptions[0].text;
+    summary.querySelector('i').style.background=$('gardenSpectrum').style.background;
+  }
+}
+function toggleOptions(open){
+  $('gardenOptions').hidden=!open;
+  $('gardenSettings').setAttribute('aria-expanded',String(open));
+  if(open){
+    toggleGardenMenu(false);
+    $('gardenOptions').scrollTop=0;
+    updateClearanceControls();updateDock();
+  }
+}
+function chooseWorkspace(task){
+  if(mode===task)toggleOptions($('gardenOptions').hidden);
+  else setGardenTask(task);
+}
+$('gardenSettings').onclick=()=>toggleOptions($('gardenOptions').hidden);
+$('optionsDone').onclick=()=>toggleOptions(false);
+$('viewSummary').onclick=()=>toggleOptions(true);
+$('viewCrowns').onchange=()=>$('treeCanopies').click();
+$('setSpace').onclick=()=>$('spaceOptions').click();
+$('gardenWater').onclick=()=>chooseWorkspace('water');
+$('flowArrows').onchange=()=>draw();
+for(const [id,key] of [['flowView','flow'],['lowView','low']]){
+  $(id).onclick=()=>{waterLayer=key;updateDock();updateGardenCard();draw();};
+}
+for(const [id,target] of [['sizeFit','gardenFit'],['sizeDown','gardenZoomOut'],['sizeUp','gardenZoomIn']]){
+  $(id).onclick=()=>$(target).click();
+}
+document.addEventListener('pointerdown',event=>{
+  if(!$('gardenOptions').hidden&&!event.target.closest('#gardenOptions,#gardenBar,#gardenTimeRow'))toggleOptions(false);
+});
+
+
+let lastPlantView='plants';
 function setGardenTask(task){
+  toggleOptions(false);
+  if(mode==='edit')lastPlantView=rootView()?'roots':$('setbacks').checked?'space':'plants';
+  if(task!=='edit'){
+    $('rootMap').checked=false;$('setbacks').checked=false;omittedRoots.clear();
+  }
   closeGardenPanel();toggleGardenMenu(false);
   stopPlayback();dismissGardenCard();
   clearTimeout(toastTimer);$('toast').textContent='';
@@ -3530,12 +3660,14 @@ function setGardenTask(task){
   $('gardenHome').setAttribute('aria-pressed',String(task==='edit'));
   $('gardenTaskTools').hidden=!['site','plan'].includes(task);
   $('gardenTaskTools').textContent=task==='site'?'Edit site':'Draft layouts';
-  $('gardenPlants').hidden=task==='site'||task==='plan';
+  $('gardenPlants').hidden=false;
   $('gardenAdd').hidden=task==='site';
   $('gardenLight').setAttribute('aria-pressed',String(sunlight));
   $('gardenSunControls').hidden=!sunlight;
   $('gardenUI').classList.toggle('garden-study',sunlight);
   document.querySelector('[data-mode="'+task+'"]').click();
+  if(task==='edit'&&lastPlantView!=='plants'&&!spacingView())chooseGardenView(lastPlantView);
+  updateDock();
   if(sunlight)studyInGarden();
   else {
     cancelStudy();$('busy').textContent='';
@@ -3577,17 +3709,19 @@ function inspectPlantLight(plant){
 }
 $('gardenSunHere').onclick=()=>inspectPlantLight(plants.find(p=>p.id===selected));
 for(const button of document.querySelectorAll('[data-garden-view]')){
-  button.onclick=()=>chooseGardenView(button.dataset.gardenView);
+  button.onclick=()=>{
+    chooseGardenView(button.dataset.gardenView);
+    toggleOptions(false);
+  };
 }
 $('spaceOptions').onclick=()=>{
-  toggleGardenMenu(false);
+  toggleOptions(false);toggleGardenMenu(false);
   showGardenPanel('clearanceField','Planting space');
 };
-$('gardenHome').onclick=()=>setGardenTask('edit');
-$('gardenLight').onclick=()=>setGardenTask('study');
+$('gardenHome').onclick=()=>chooseWorkspace('edit');
+$('gardenLight').onclick=()=>chooseWorkspace('study');
 $('gardenPlants').onclick=()=>{
-  setGardenTask('edit');
-  $('mySearch').value='';renderMyPlants();showGardenPanel('myPlants','Plants in your garden');
+  $('mySearch').value='';showGardenPanel('myPlants','Plants in your garden');renderMyPlants();
 };
 $('gardenAdd').onclick=()=>{
   if(mode!=='plan')setGardenTask('edit');
@@ -3678,7 +3812,7 @@ function changeRotation(angle){
 $('gardenNorth').onclick=()=>changeRotation(0);
 $('gardenRotate').onclick=()=>{
   updateRotationControls();
-  showGardenPanel('gardenRotationPanel','Rotate map');
+  showGardenPanel('gardenRotationPanel','Map controls');
 };
 $('gardenAngle').oninput=e=>changeRotation(Number(e.target.value));
 $('gardenLeft').onclick=()=>changeRotation(rotation-90);
@@ -3708,6 +3842,7 @@ function gardenBackAction(){
     if(panelId==='gardenVarietyPanel')return ()=>$('gardenVarietyBack').click();
     return closeGardenPanel;
   }
+  if(!$('gardenOptions').hidden)return ()=>toggleOptions(false);
   if(!gardenMenu.hidden)return ()=>toggleGardenMenu(false);
   if(!$('gardenReveal').hidden)return ()=>$('gardenReveal').click();
   if(siteDrawing||siteEditing)return stopSiteDrawing;
@@ -3733,7 +3868,7 @@ window.addEventListener('popstate',()=>{
 });
 enterGarden();
 const navigationObserver=new MutationObserver(syncGardenHistory);
-for(const id of ['rootLegend','spaceOptions','gardenDialog','gardenMenu','gardenReveal','gardenCard','gardenSunControls','gardenTaskTools','siteDrawHud','schedulePanel','scheduleEditor','scheduleImportDialog']){
+for(const id of ['gardenOptions','waterControls','rootLegend','spaceOptions','gardenDialog','gardenMenu','gardenReveal','gardenCard','gardenSunControls','gardenTaskTools','siteDrawHud','schedulePanel','scheduleEditor','scheduleImportDialog']){
   navigationObserver.observe($(id),{attributes:true,attributeFilter:['hidden','open']});
 }
 syncGardenHistory();
