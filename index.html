@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=d692bc165148">
+<link rel="stylesheet" href="style.css?v=2666ade407e2">
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://stating-last-desert-gui.trycloudflare.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
@@ -248,6 +248,7 @@
       <details class="dock-section" id="layersPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Map layers</span></summary><div class="dock-body"><div class="checks"><label id="gardenDraftField" hidden><input type="checkbox" id="gardenShowDraft"> Show draft <span id="gardenDraftName"></span></label><label><input type="checkbox" id="aerial"> Aerial reference</label><label><input type="checkbox" id="survey"> Official survey underlay</label><label><input type="checkbox" id="canopies" checked> Plant symbols</label><label><input type="checkbox" id="treeCanopies" checked> Tree canopy outlines</label><label id="gardenNearNeighborsField"><input type="checkbox" id="gardenNearNeighbors"> Nearby off-site trees</label><label><input type="checkbox" id="neighbors" checked> Neighbor vegetation</label><label><input type="checkbox" id="rootMap"> Root competition heat map</label>
 <div id="rootHelp" hidden>In Garden, tap soil to compare nearby trees. Tap a trunk to preview its removal. The map estimates competition from trunk size and distance. It cannot locate individual roots or measure soil moisture. Nearby off-site trees count when enabled. A hollow dot means the tree is omitted from this preview. Switch the heat map off to reset.</div>
 <label><input type="checkbox" id="setbacks"> Planting clearance</label><div id="clearanceField" hidden>
+  <div class="plant-type-picker"><strong>What are you planting?</strong><div id="plantTypes" role="group" aria-label="What are you planting?"></div></div>
   <label class="field">What are you planting?
     <select id="clearanceKind">
       <option value="perennial">Flowers &amp; perennials</option>
@@ -314,6 +315,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=ac13c3add670"></script>
+<script type="module" src="pages-entry.js?v=d1d68f3e6ad3"></script>
 </body>
 </html>

@@ -402,6 +402,14 @@ mobileQuery.addEventListener('change',syncMobileLayout);
 function updateSheetViewport(){
   const viewport=window.visualViewport;
   if(!viewport)return;
+  const root=document.documentElement.style;
+  root.setProperty('--view-height',viewport.height+'px');
+  root.setProperty('--view-y',viewport.offsetTop+'px');
+  root.setProperty('--view-bottom',Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop)+'px');
+  const focus=document.activeElement;
+  if(focus?.closest('dialog[open]')&&focus.matches('input,textarea,select')){
+    requestAnimationFrame(()=>focus.scrollIntoView({block:'nearest',inline:'nearest'}));
+  }
   inspector.style.setProperty('--visible-height',viewport.height+'px');
   inspector.style.setProperty('--sheet-bottom',Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop)+'px');
 }
@@ -1735,6 +1743,10 @@ function updateClearanceControls(){
   $('spaceChoice').textContent=candidate.name+' · '+candidate.stock+' in root ball';
   const active=!!(pending||movingForSpacing());
   for(const label of field.querySelectorAll('label'))label.hidden=active&&!label.contains($('stockDiameter'));
+  $('plantTypes').hidden=active;
+  for(const button of $('plantTypes').children){
+    button.setAttribute('aria-pressed',button.value===$('clearanceKind').value);
+  }
   const input=$('stockDiameter');
   if(document.activeElement!==input){
     input.value=stockSizes.get(stockKey(candidate))??'';
@@ -2807,6 +2819,17 @@ $('rootPreview').onclick=()=>{
 $('restoreRoots').onclick=()=>{
   omittedRoots.clear();updateClearanceControls();updateMapActions();draw();
 };
+for(const option of $('clearanceKind').options){
+  const button=document.createElement('button');
+  button.type='button';button.value=option.value;
+  button.textContent=option.value==='perennial'?'Flowers':option.value==='mass'?'Ground covers':option.text;
+  button.setAttribute('aria-label',option.text);
+  button.onclick=()=>{
+    $('clearanceKind').value=option.value;
+    $('clearanceKind').dispatchEvent(new Event('change'));
+  };
+  $('plantTypes').append(button);
+}
 $('clearanceKind').onchange=()=>{populateClearanceChoices();updateClearanceControls();updateMapActions();draw();};
 $('clearanceTree').onchange=()=>{updateClearanceControls();updateMapActions();draw();};
 populateClearanceChoices();
@@ -3097,6 +3120,7 @@ function showGardenPanel(id,title){
   $('gardenTitle').textContent=title;
   gardenDialog.showModal();
   gardenDialog.scrollTop=0;
+  $('gardenBody').scrollTop=0;
   if(!mobileQuery.matches&&['palette','myPlants'].includes(id))section.querySelector('input').focus();
 }
 function plantSourceLink(url,label){
