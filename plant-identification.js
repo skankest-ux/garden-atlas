@@ -79,6 +79,9 @@ export function identifyMappedPlants(plants,baseline){
   const seeds=new Map(baseline.map(plant=>[plant.id,plant]));
   return plants.map(plant=>{
     const seed=seeds.get(plant.id);
+    if(seed?.trunkDiameter&&plant.kind==='tree'&&plant.trunkDiameter===undefined&&!plant.trunkDiameterCleared){
+      plant={...plant,trunkDiameter:seed.trunkDiameter};
+    }
     if(!seed||plant.name!==seed.name||plant.varietyName||plant.botanical||plant.inventoryKey)return plant;
     const assessment=reviewedIdentity(seed);
     return assessment?{...plant,...assessment}:plant;

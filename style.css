@@ -951,6 +951,23 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #layersPanel .checks {grid-template-columns:1fr}
 #gardenUI #layersPanel .checks label {font-size:15px;padding-block:6px}
 #gardenUI #gardenDraftName {white-space:normal;overflow-wrap:anywhere}
+
+#layersPanel .checks:has(#clearanceField) {grid-template-columns:minmax(0,1fr)}
+#clearanceField {min-width:0;background:#f6f2e7;border-radius:12px;padding:8px 12px 12px;color:#4e4536}
+#clearanceField :is(label,select) {min-width:0;width:100%;max-width:100%;grid-template-columns:minmax(0,1fr)}
+#clearanceField select {text-overflow:ellipsis}
+#clearanceField :is(p,details),#spacingReadout {font-size:13px;line-height:1.4}
+#clearanceField summary {cursor:pointer;font-weight:600}
+#clearanceField a {color:#305845;text-decoration:underline}
+#clearanceTip {margin:8px 0}
+#clearanceTip::before {content:"";display:inline-block;height:10px;width:10px;border:1.5px dashed #a34318;border-radius:50%;background:#ffcd8b;margin-right:6px}
+#spacingReadout {color:#914319;font-weight:600;margin-top:4px}
+
+#layersPanel label:has(#treeCanopies:disabled) {opacity:.48}
+@media(max-width:450px){
+  #gardenCard:has(#gardenPlantCare:not([hidden])) #gardenCardActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #gardenCard:has(#gardenPlantCare:not([hidden])) #gardenCardActions button {min-height:36px;padding:4px 2px}
+}
 body.pages-locked {
   display:grid;
   place-items:center;

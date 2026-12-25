@@ -6,8 +6,8 @@ import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} fr
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,referenceTreeSpreads} from './plant-care.js';
-import {identifyMappedPlants} from './plant-identification.js';
+import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,referenceTreeSpreads,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=eb2709320111';
+import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
@@ -39,7 +39,7 @@ const validPlants=list=>Array.isArray(list)&&list.length<=3000&&
   new Set(list.map(p=>p?.id)).size===list.length&&list.every(p=>
     p&&typeof p.id==='string'&&typeof p.name==='string'&&['tree','shrub','mass','grass','fern','perennial'].includes(p.kind)&&
     ['existing','proposed'].includes(p.status)&&['x','y','height','width','matureWidth','crownBase','density','clearance'].every(k=>Number.isFinite(p[k]))&&
-    p.height>=0&&p.height<=250&&p.width>0&&p.width<=250&&p.matureWidth>0&&p.matureWidth<=250&&(p.treeClearance==null||(Number.isFinite(p.treeClearance)&&p.treeClearance>=0&&p.treeClearance<=150))&&p.crownBase>=0&&p.crownBase<=p.height&&p.density>=0&&p.density<=1&&(p.leafOffDensity==null||(Number.isFinite(p.leafOffDensity)&&p.leafOffDensity>=0&&p.leafOffDensity<=1))&&p.clearance>=0&&p.clearance<=150);
+    (p.trunkDiameter==null||Number.isFinite(p.trunkDiameter)&&p.trunkDiameter>=0&&p.trunkDiameter<=250)&&p.height>=0&&p.height<=250&&p.width>0&&p.width<=250&&p.matureWidth>0&&p.matureWidth<=250&&(p.treeClearance==null||(Number.isFinite(p.treeClearance)&&p.treeClearance>=0&&p.treeClearance<=150))&&p.crownBase>=0&&p.crownBase<=p.height&&p.density>=0&&p.density<=1&&(p.leafOffDensity==null||(Number.isFinite(p.leafOffDensity)&&p.leafOffDensity>=0&&p.leafOffDensity<=1))&&p.clearance>=0&&p.clearance<=150);
 function validProject(value){
   if(value?.version!==2||!validPlants(value.plants)||!validSiteChanges(value.siteChanges))return false;
   if(value.inventoryEdits!==undefined&&(!value.inventoryEdits||Array.isArray(value.inventoryEdits)||typeof value.inventoryEdits!=='object'||
@@ -386,7 +386,7 @@ function syncMobileLayout(){
     $('panelLauncher').prepend($('gardenReturn'));
     masthead.append(projectActions);
     setSheet(null);
-    movingPlant=null;
+    if(movingPlant){movingPlant=null;updateClearanceControls();}
   }
   updateMapActions();
   syncPanelVisibility();
@@ -470,6 +470,7 @@ $('movePlant').onclick=()=>{
   cancelMapAction();
   setTool('select');
   movingPlant=selected;
+  updateClearanceControls();draw();
   if(gardenView)closeGardenPanel();
   setSheet(null);
   updateMapActions();
@@ -797,7 +798,7 @@ function plantSymbol(p){
   const emphasized=!gardenView&&(selectedPlant||highlighted);
   if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
-  if(p.kind==='tree'&&(!$('treeCanopies').checked||(gardenView&&mode==='study'))){
+  if(p.kind==='tree'&&($('setbacks').checked||!$('treeCanopies').checked||(gardenView&&mode==='study'))){
     ctx.fillStyle=emphasized?'#ae581e':'#4c6a51';
     ctx.strokeStyle='#fffdf7';ctx.lineWidth=.9/frame.k;
     circle(p.x,p.y,(emphasized?5:2.4)/frame.k);ctx.fill();ctx.stroke();
@@ -1085,16 +1086,6 @@ function draw(){
     ctx.drawImage(heat,rect.x,rect.y,gridW*cell,gridH*cell);
     ctx.imageSmoothingEnabled=true;ctx.restore();
   }
-  if($('setbacks').checked){
-    ctx.save();path(ctx,lot);ctx.clip();
-    const treeMode=$('clearanceKind').value==='tree';
-    for(const p of plants.filter(p=>p.kind==='tree' && ($('neighbors').checked||!p.neighbor))){
-      ctx.fillStyle='#bd774330';ctx.strokeStyle='#985b39';ctx.lineWidth=.8/k;ctx.setLineDash([2,1.2]);
-      const radius=treeMode?treePlantingClearance(p):p.clearance;
-      if(radius>0){circle(p.x,p.y,radius);ctx.fill();ctx.stroke();}
-    }
-    ctx.restore();
-  }
   ctx.save();ctx.setLineDash([3,1.4]);fill(lot,null,'#3b5245');ctx.restore();
   for(const b of buildings.filter(b=>b.offsite&&(!gardenView||shadowVisible&&!useReference))){
     if(gardenView)fill(b.points,'#d4dbc9','#b2bca8');
@@ -1125,6 +1116,7 @@ function draw(){
     ctx.strokeText(b.name,0,0);ctx.fillText(b.name,0,0);ctx.restore();
   }
   [...visibleDraftPlants()].sort((a,b)=>b.width-a.width).forEach(draftSymbol);
+  if($('setbacks').checked)drawSetbacks(k);
   if(gardenView&&mode==='edit'&&highlightedPlants.size)drawGardenPlantMarkers();
   if(mode==='site')drawSiteEdit();
   else if(mode==='study'&&traceId)drawTrace(pos);
@@ -1466,14 +1458,24 @@ function renderEditor(){
    `<div class="row">${selectField('Symbol','kind',['tree','shrub','mass','grass','fern','perennial'])}${isDraft?'':selectField('Status','status',['existing','proposed'])}
    ${createField('Height (ft)','height','number','.1')}${createField('Width (ft)','width','number','.1','.1')}
    ${createField('Canopy starts (ft)','crownBase','number','.1')}${createField('Mature width (ft)','matureWidth','number','.1','.1')}
-   ${createField('Leaf-on density (%)','density','number','1','0','100')}${createField('Leaf-off density (%)','leafOffDensity','number','1','0','100')}${createField('Shrub clearance (ft)','clearance','number','.1','0','150')}${createField('Tree clearance override (ft)','treeClearance','number','.1','0','150')}</div>
+   ${createField('Leaf-on density (%)','density','number','1','0','100')}${createField('Leaf-off density (%)','leafOffDensity','number','1','0','100')}${createField('Trunk diameter (in)','trunkDiameter','number','.1','0','250')}${createField('Shrub override (ft)','clearance','number','.1','0','150')}${createField('Tree clearance override (ft)','treeClearance','number','.1','0','150')}</div>
    <div class="checks"><label><input name="evergreen" type="checkbox"> Evergreen</label><label><input name="groundCrown" type="checkbox"> Broad, low foliage</label><label><input name="neighbor" type="checkbox"> Off lot / street</label><label><input name="estimated" type="checkbox"> Estimated dimensions</label></div>
    <label class="field">Notes<textarea name="note" rows="2"></textarea></label>
    <div class="actions"><button class="primary" type="submit">Save changes</button><button type="button" class="danger" id="deletePlant">Remove</button></div>`;
+  const treeFields=['trunkDiameter','clearance','treeClearance'];
+  const updateTreeFields=()=>{for(const key of treeFields)f.elements[key].closest('label').hidden=f.elements.kind.value!=='tree';};
+  f.elements.kind.onchange=updateTreeFields;
+  f.elements.trunkDiameter.required=false;
+  f.elements.trunkDiameter.placeholder='Optional';
+  f.elements.trunkDiameter.value=p.trunkDiameter??'';
+  f.elements.clearance.required=false;
+  f.elements.clearance.placeholder='Automatic';
+  f.elements.clearance.value=hasShrubClearanceOverride(p)?p.clearance:'';
   f.elements.treeClearance.required=false;
   f.elements.treeClearance.placeholder='Automatic';
   f.elements.treeClearance.value=hasTreeClearanceOverride(p)?p.treeClearance:'';
-  for(const key of ['name','botanical','location','kind','status','height','width','crownBase','matureWidth','clearance','note'])if(f.elements[key])f.elements[key].value=p[key]??'';
+  for(const key of ['name','botanical','location','kind','status','height','width','crownBase','matureWidth','note'])if(f.elements[key])f.elements[key].value=p[key]??'';
+  updateTreeFields();
   f.elements.density.value=Math.round(p.density*100);
   f.elements.leafOffDensity.value=Math.round((p.leafOffDensity??p.density*.17)*100);
   for(const key of ['evergreen','groundCrown','neighbor','estimated'])f.elements[key].checked=!!p[key];
@@ -1489,7 +1491,7 @@ function renderEditor(){
     summary.textContent='More plant details';
     extra.append(summary);
     const checks=f.querySelector('.checks');
-    for(const key of ['kind','status','matureWidth','crownBase','density','leafOffDensity','clearance','treeClearance']){
+    for(const key of ['kind','status','matureWidth','crownBase','density','leafOffDensity','trunkDiameter','clearance','treeClearance']){
       extra.append(f.elements[key].closest('label'));
     }
     extra.append(checks);
@@ -1517,7 +1519,13 @@ function savePlantDetails(form,planted=false){
   const formerName=p.name,formerBotanical=p.botanical??'';
   for(const k of ['name','botanical','location','kind','status','note'])if(f[k])p[k]=f[k].value.trim();
   p.name||='Unnamed plant';
-  for(const k of ['height','width','crownBase','matureWidth','clearance'])p[k]=f[k].valueAsNumber;
+  if(f.matureWidth.valueAsNumber!==p.matureWidth)p.matureWidthManual=true;
+  for(const k of ['height','width','crownBase','matureWidth'])p[k]=f[k].valueAsNumber;
+  p.trunkDiameterCleared=f.trunkDiameter.value==='';
+  if(p.trunkDiameterCleared)delete p.trunkDiameter;
+  else p.trunkDiameter=f.trunkDiameter.valueAsNumber;
+  p.shrubClearanceManual=f.clearance.value!=='';
+  p.clearance=p.shrubClearanceManual?f.clearance.valueAsNumber:p.kind==='tree'?4:0;
   if(f.treeClearance.value===''){
     delete p.treeClearance;delete p.treeClearanceManual;
   }else{
@@ -1618,49 +1626,194 @@ function startPlant(values,{keepHighlight=false}={}){
   setTool('select');movingPlant=null;pending=values;
   updateClearanceControls();
   if(mobileQuery.matches)setSheet(null);
-  updateMapActions();
+  updateMapActions();draw();
   $('placement').textContent=`Click the map to place ${values.name}, or drag a catalog result onto the map.`;
 }
 function catalogPlant([name,botanical,height,width,kind,evergreen]){
-  return {name,botanical,height,width,matureWidth:width,kind,evergreen,status:'proposed',crownBase:kind==='tree'?Math.round(height*.36):0,density:.65,clearance:kind==='tree'?4:0,treeClearance:kind==='tree'?12:0,neighbor:false,estimated:true,note:'Starter estimate. Check the species and cultivar before planting.'};
+  return {name,botanical,height,width,matureWidth:width,spacingFromLibrary:true,kind,evergreen,status:'proposed',crownBase:kind==='tree'?Math.round(height*.36):0,density:.65,clearance:kind==='tree'?4:0,treeClearance:kind==='tree'?12:0,neighbor:false,estimated:true,note:'Starter estimate. Check the species and cultivar before planting.'};
 }
-function hasTreeClearanceOverride(plant){
-  return Number.isFinite(plant.treeClearance)&&(plant.treeClearanceManual||plant.treeClearance!==12);
-}
-function knownTreeSpread(plant){
-  if(plant.matureWidth>0&&(plant.matureWidth!==plant.width||!plant.estimated)){
-    return Math.max(plant.width,plant.matureWidth);
+const spacingDefaults={
+  perennial:['Flower',2],fern:['Fern',2],grass:['Grass',2],mass:['Ground cover',1],
+  shrub:['Shrub',5],tree:['Small tree',18]
+};
+const spacingChoices=new Map();
+const spacingFeet=value=>Number(value.toFixed(1))+' ft';
+const spacingLabel=p=>p.name+' · '+spacingFeet(p.width);
+const spacingFor=p=>spacingProfile(p,careForGardenPlant(p));
+function populateClearanceChoices(){
+  const kind=$('clearanceKind').value,list=$('clearanceTree'),previous=list.value;
+  const [name,width]=spacingDefaults[kind];
+  const defaults=[{kind,name,width}];
+  if(kind==='tree')defaults.push({kind,name:'Medium tree',width:35},{kind,name:'Large tree',width:50});
+  const names=new Map();
+  function include(profile){
+    if(profile.kind===kind)names.set(plantKey(profile.name),profile);
   }
-  const published=referenceTreeSpreads[careForGardenPlant(plant)?.profile.slug];
-  const library=catalog.find(([name,botanical,,,kind])=>kind==='tree'&&
-    (plantKey(botanical)===plantKey(plant.botanical)||plantIdentity({name})===plantIdentity(plant)));
-  const known=published||library?.[3];
-  return known?Math.max(plant.width,known):0;
+  if(kind==='tree'){
+    for(const {name,care} of plantCareChoices()){
+      const width=referenceTreeSpreads[care.profile.slug];
+      if(width)include(spacingProfile({name,kind,width},care));
+    }
+  }
+  for(const entry of myPlantEntries()){
+    if(entry.plant.kind!==kind)continue;
+    const example=matchingPlants(entry)[0];
+    include(spacingFor(example??inventoryPlant(entry,entry.stock[0])));
+  }
+  for(const row of catalog)if(row[4]===kind)include(spacingFor(catalogPlant(row)));
+  spacingChoices.clear();
+  const choices=[...defaults,...[...names.values()].sort((a,b)=>a.name.localeCompare(b.name))];
+  list.replaceChildren(...choices.map(p=>{
+    const key=kind+'-'+plantKey(p.name);
+    spacingChoices.set(key,p);
+    return new Option(spacingLabel(p),key);
+  }));
+  if(spacingChoices.has(previous))list.value=previous;
 }
-function treePlantingClearance(plant){
-  if(hasTreeClearanceOverride(plant))return plant.treeClearance;
-  const existing=knownTreeSpread(plant);
-  if(!existing)return plant.treeClearance??Math.max(12,plant.clearance);
-  const candidate=pending?.kind==='tree'?knownTreeSpread(pending):Number($('clearanceTree').value);
-  return (existing+candidate)/2;
+function movingForSpacing(){
+  return movingPlant?editablePlants().find(p=>p.id===movingPlant):
+    move?.active&&!move.forcePan?move.target:null;
+}
+function clearanceCandidate(){
+  const target=pending||movingForSpacing();
+  return target?spacingFor(target):spacingChoices.get($('clearanceTree').value);
 }
 function updateClearanceControls(){
-  const on=$('setbacks').checked;
-  const trees=$('clearanceKind').value==='tree';
-  $('clearanceField').hidden=!on;
-  $('clearanceTreeField').hidden=!on||!trees;
-  $('clearanceTree').disabled=pending?.kind==='tree';
-  $('clearanceTip').textContent=pending?.kind==='tree'
-    ?'Spacing for '+pending.name+'. Unidentified trees use the default distance.'
-    :'Mature canopy spacing. Unidentified trees use the default distance.';
+  $('treeCanopies').disabled=$('setbacks').checked;
+  const field=$('clearanceField');
+  field.hidden=!$('setbacks').checked;
+  if(field.hidden)return;
+  const candidate=clearanceCandidate();
+  const active=!!(pending||movingForSpacing());
+  for(const label of field.querySelectorAll('label'))label.hidden=active;
+  const tip=candidate.kind==='tree'
+    ?'Tap a trunk in Garden to see the suggested distance for this tree.'
+    :spacingFeet(4+candidate.width/2)+' plus the trunk radius where measured. Check low branches and roots.';
+  $('clearanceTip').textContent=(active?spacingLabel(candidate)+' · ':'')+tip;
+}
+function setbackTrees(exclude){
+  return [...plants,...visibleDraftPlants()].filter(p=>p!==exclude&&p.kind==='tree'&&(!p.neighbor||showMappedNeighbor(p)));
+}
+function traceSetbackEdge(ring,rings){
+  const {x,y,radius:r}=ring,turn=2*Math.PI;
+  let arcs=[[0,turn]];
+  for(const other of rings){
+    if(other===ring)continue;
+    const dx=other.x-x,dy=other.y-y,d=Math.hypot(dx,dy),R=other.radius;
+    if(d===0&&r===R){if(other.id<ring.id)return;continue;}
+    if(d+r<=R)return;
+    if(d>=r+R||d+R<=r)continue;
+    const half=Math.acos(clamp((d*d+r*r-R*R)/(2*d*r),-1,1));
+    const start=(Math.atan2(dy,dx)-half+turn)%turn;
+    const end=start+2*half;
+    for(const [lo,hi] of end>turn?[[start,turn],[0,end-turn]]:[[start,end]]){
+      const next=[];
+      for(const [a,b] of arcs){
+        if(a<lo)next.push([a,Math.min(b,lo)]);
+        if(b>hi)next.push([Math.max(a,hi),b]);
+      }
+      arcs=next;
+      if(!arcs.length)return;
+    }
+  }
+  for(const [a,b] of arcs){
+    ctx.moveTo(x+r*Math.cos(a),y+r*Math.sin(a));ctx.arc(x,y,r,a,b);
+  }
+}
+function drawSetbacks(k){
+  const candidate=clearanceCandidate();
+  if(!candidate)return;
+  ctx.save();path(ctx,lot);ctx.clip();
+  const rings=[];
+  // Fill once so overlapping trees don't artificially darken the garden.
+  ctx.beginPath();
+  for(const tree of setbackTrees(movingForSpacing())){
+    const {radius}=plantingSetback(tree,candidate,spacingFor(tree));
+    if(radius<=0)continue;
+    rings.push({x:tree.x,y:tree.y,radius,id:tree.id});
+    ctx.moveTo(tree.x+radius,tree.y);
+    ctx.arc(tree.x,tree.y,radius,0,Math.PI*2);
+  }
+  ctx.fillStyle='#ec843531';ctx.fill();
+  // Stroke the exposed arcs of the union, plus the selected trunk's ring.
+  ctx.beginPath();
+  for(const ring of rings)traceSetbackEdge(ring,rings);
+  ctx.lineWidth=2.5/k;ctx.strokeStyle='#fff9e8b8';ctx.stroke();
+  ctx.setLineDash([4/k,3/k]);ctx.lineWidth=1.55/k;ctx.strokeStyle='#a0451b';ctx.stroke();
+  const focus=rings.find(r=>r.id===selected);
+  if(focus){
+    ctx.setLineDash([]);circle(focus.x,focus.y,focus.radius);
+    ctx.fillStyle='#df602327';ctx.fill();ctx.strokeStyle='#8c3012';ctx.lineWidth=2/k;ctx.stroke();
+  }
+  ctx.restore();
+  if(gardenView)updateSpacingReadout();
+}
+function spacingAt([x,y],candidate,exclude){
+  let limiting=null;
+  for(const tree of setbackTrees(exclude)){
+    const {radius}=plantingSetback(tree,candidate,spacingFor(tree));
+    if(!radius)continue;
+    const distance=Math.hypot(tree.x-x,tree.y-y),margin=distance-radius;
+    if(!limiting||margin<limiting.margin)limiting={tree,radius,distance,margin};
+  }
+  if(!limiting)return '';
+  const {tree,radius,distance,margin}=limiting;
+  const low=tree.crownBase<=1&&distance<(tree.width+candidate.width)/2;
+  const check=margin<0?'Inside ring · ':low?'Check low branches · ':'';
+  return check+spacingFeet(distance)+' from '+tree.name+' · aim for '+spacingFeet(radius);
+}
+function finishSetbackPlacement(plant){
+  if(!$('setbacks').checked)return false;
+  const candidate=spacingFor(plant);
+  $('clearanceKind').value=plant.kind;
+  populateClearanceChoices();
+  const key=plant.kind+'-'+plantKey(candidate.name);
+  const list=$('clearanceTree');
+  if(!spacingChoices.has(key))list.add(new Option(spacingLabel(candidate),key));
+  spacingChoices.set(key,candidate);
+  list.value=key;list.selectedOptions[0].textContent=spacingLabel(candidate);
+  updateClearanceControls();
+  const advice=spacingAt([plant.x,plant.y],candidate,plant);
+  if(advice)toast(advice);
+  draw();
+  return !!advice;
+}
+function updateSpacingReadout(){
+  const output=$('spacingReadout');
+  let text='';
+  if($('setbacks').checked&&tool!=='measure'){
+    const candidate=clearanceCandidate();
+    const picked=editablePlants().find(p=>p.id===selected);
+    const tree=picked?.kind==='tree'?picked:null;
+    if(pending||movingPlant)text=candidate.kind==='tree'
+      ?spacingFeet(candidate.width)+' mature spread · follow the shaded boundary'
+      :'Allow '+spacingFeet(4+candidate.width/2)+' plus measured trunk radius';
+    else if(mode==='study'&&spot)text=spacingAt(spot,candidate);
+    else if(tree){
+      const {radius,reason}=plantingSetback(tree,candidate,spacingFor(tree));
+      text=spacingFeet(radius)+' for '+candidate.name+' · '+reason;
+      if(candidate.kind!=='tree'&&tree.crownBase<=1)text+=' · Check low branches';
+    }else if(picked){
+      text=spacingAt([picked.x,picked.y],spacingFor(picked),picked);
+    }
+  }
+  if(output.textContent!==text)output.textContent=text;
+  output.hidden=!text;
 }
 function add(point,entry=pending){
   if(!entry)return;
   const [x,y]=point;
   const id=newId();
   const plant={...entry,id,x,y,neighbor:!inside(x,y,lot)};
+  // A copy shares its variety, never trunk measurements or site overrides.
+  if(entry.id){
+    delete plant.trunkDiameter;delete plant.trunkDiameterCleared;
+    delete plant.treeClearance;delete plant.treeClearanceManual;
+    delete plant.shrubClearanceManual;plant.clearance=plant.kind==='tree'?4:0;
+  }
   if(mode==='plan')plant.status='proposed';
   editablePlants().push(plant);
+  finishSetbackPlacement(plant);
   pending=null;$('placement').textContent='';
   updateClearanceControls();
   if(gardenView)plantHighlight=plantEntryFor(plant);
@@ -1669,7 +1822,7 @@ function add(point,entry=pending){
     if(plant.name==='Custom plant')showGardenPanel('editor','Name your plant');
     return;
   }
-  toast(mode==='plan'?'Added to '+activeDraft().name:'Plant added');
+  if(!$('setbacks').checked)toast(mode==='plan'?'Added to '+activeDraft().name:'Plant added');
 }
 function matchingPlants(entry){
   if(gardenView)return plants.filter(p=>!p.neighbor&&mappedPlantKey(p)===entry.key);
@@ -1726,7 +1879,7 @@ function gardenPlantRow(plant,button,returnPanel,place){
 }
 function inventoryPlant(entry,stock){
   return {...catalogPlant([entry.plant.name,stock.botanical,stock.height,stock.width,stock.kind,stock.evergreen]),
-    inventoryKey:stock.key,location:stock.location??'',status:'existing',
+    spacingFromLibrary:false,inventoryKey:stock.key,location:stock.location??'',status:'existing',
     sunNeed:stock.sunNeed||undefined,waterNeed:stock.waterNeed||undefined,
     note:'From Outdoor Plant Listing. Dimensions are editable estimates.'};
 }
@@ -2184,7 +2337,7 @@ function plantAt([x,y],hitRadius=7){
   const nearest=candidates.reduce((best,item)=>!best||item.distance<best.distance?item:best,null);
   const marker=nearest&&nearest.distance<=Math.max(gardenView?7:hitRadius,mode==='plan'?9:0)/frame.k?nearest:null;
   if(marker)return marker.p;
-  const canopy=(!gardenView||$('canopies').checked)&&candidates.filter(({p,distance})=>distance<p.width/2&&(p.kind!=='tree'||$('treeCanopies').checked))
+  const canopy=(!gardenView||$('canopies').checked)&&candidates.filter(({p,distance})=>distance<p.width/2&&(p.kind!=='tree'||$('treeCanopies').checked&&!$('setbacks').checked))
     .sort((a,b)=>a.p.width-b.p.width||a.distance-b.distance)[0]?.p;
   return canopy||(nearest&&nearest.distance<=hitRadius/frame.k?nearest.p:null);
 }
@@ -2323,7 +2476,7 @@ map.addEventListener('pointerup',e=>{
   if(action.active){
     if(action.target){
       if(mode==='plan')action.target.neighbor=!inside(action.target.x,action.target.y,lot);
-      selected=action.target.id;save();renderEditor();
+      selected=action.target.id;save();renderEditor();finishSetbackPlacement(action.target);
     }
     return;
   }
@@ -2344,7 +2497,7 @@ function activatePoint(point,touch=false){
       if(!plant)return;
       [plant.x,plant.y]=point;
       plant.neighbor=!inside(...point,lot);
-      save();renderEditor();toast('Plant moved');
+      save();renderEditor();if(!finishSetbackPlacement(plant))toast('Plant moved');
     }else if(pending)add(point);
     else choose(plantAt(point,touch?12:7)?.id??null);
   }else{
@@ -2409,7 +2562,7 @@ for(const id of ['aerial','survey','canopies','treeCanopies','neighbors','setbac
     if(id==='proposed'||id==='mature'){refreshHeat();renderSpot();}
     if(id==='survey'&&$('survey').checked)$('aerial').checked=false;
     if(id==='aerial'&&$('aerial').checked)$('survey').checked=false;
-    if(id==='setbacks')updateClearanceControls();
+    if(id==='setbacks'){updateClearanceControls();if(gardenView)updateGardenCard();}
     if(id==='dapple'){legend();paintHeat();}
     draw();
   };
@@ -2507,22 +2660,10 @@ document.addEventListener('keydown',e=>{
   const next={v:'select',h:'pan',m:'measure'}[e.key.toLowerCase()];
   if(next&&!inspector.dataset.sheet)setTool(next);
 });
-$('clearanceKind').onchange=()=>{updateClearanceControls();draw();};
-$('clearanceTree').onchange=draw;
-{
-  const options=new Map();
-  for(const row of catalog.filter(row=>row[4]==='tree')){
-    const plant=catalogPlant(row);
-    options.set(plant.name,knownTreeSpread(plant));
-  }
-  for(const choice of plantCareChoices()){
-    const spread=referenceTreeSpreads[choice.care.profile.slug];
-    if(spread)options.set(choice.name,spread);
-  }
-  $('clearanceTree').append(...[...options].sort(([a],[b])=>a.localeCompare(b))
-    .map(([name,spread])=>new Option(name+' · '+spread+' ft spread',spread)));
-  updateClearanceControls();
-}
+$('clearanceKind').onchange=()=>{populateClearanceChoices();updateClearanceControls();draw();};
+$('clearanceTree').onchange=()=>{updateClearanceControls();draw();};
+populateClearanceChoices();
+updateClearanceControls();
 function renderStructures(){
   const list=$('structureList'),choice=list.value;
   list.replaceChildren(...buildings.map(b=>new Option(b.name,b.id)));
@@ -2792,6 +2933,8 @@ function showGardenPanel(id,title){
   closeGardenPanel();
   const section=$(id),marker=document.createComment('Garden panel');
   if(id==='layersPanel'){
+    populateClearanceChoices();updateClearanceControls();
+    if($('setbacks').checked)draw();
     $('gardenLayers').setAttribute('aria-expanded','true');
     $('gardenDraftField').hidden=!activeDraft();
     $('gardenShowDraft').checked=draftVisible;
@@ -2906,6 +3049,7 @@ function showVarietyPicker(plant,fromEditor=false){
   if(!mobileQuery.matches)search.focus();
 }
 function applyPlantVariety(plant,choice){
+  delete plant.spacingFromLibrary;
   plant.name=plant.varietyName=choice.name;
   plant.botanical=choice.botanical??'';
   plant.identificationStatus='user';
@@ -3067,6 +3211,7 @@ function showGardenCard(title,subtitle,action,callback){
   $('gardenAction').textContent=action;
   $('gardenAction').onclick=callback;
   $('gardenCard').hidden=false;
+  updateSpacingReadout();
   requestAnimationFrame(keepSelectionVisible);
 }
 function drawGardenPlantMarkers(){
