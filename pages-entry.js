@@ -129,7 +129,7 @@ form.addEventListener('submit',async event=>{
   status.textContent='Opening your garden…';
   try{
     const config={salt:'046ce27db233d6ad7335ec1ea10a12c7'};
-    const file=await fetch('./garden.bin?v=86a82eeaf931');
+    const file=await fetch('./garden.bin?v=dafdf34ce864');
     if(!file.ok)throw new Error('Missing data');
     const raw=await window.scrypt.scrypt(encoder.encode(password),encoder.encode(config.salt),16384,8,1,32);
     const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);
@@ -138,7 +138,7 @@ form.addEventListener('submit',async event=>{
     const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
     usePagesGarden(await runtime(key,seed));
     document.body.classList.remove('pages-locked');
-    await import('./app.js?v=432713f93042');
+    await import('./app.js?v=9dd7f0584e41');
     form.remove();
   }catch(e){
     document.body.classList.add('pages-locked');

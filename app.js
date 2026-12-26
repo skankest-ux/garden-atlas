@@ -1689,8 +1689,8 @@ function startPlant(values,{keepHighlight=false}={}){
   updateMapActions();draw();
   $('placement').textContent=`Click the map to place ${values.name}, or drag a catalog result onto the map.`;
 }
-function catalogPlant([name,botanical,height,width,kind,evergreen]){
-  return {name,botanical,height,width,matureWidth:width,spacingFromLibrary:true,kind,evergreen,status:'proposed',crownBase:kind==='tree'?Math.round(height*.36):0,density:.65,clearance:kind==='tree'?4:0,treeClearance:kind==='tree'?12:0,neighbor:false,estimated:true,note:'Starter estimate. Check the species and cultivar before planting.'};
+function catalogPlant([name,botanical,height,width,kind,evergreen,sunNeed,waterNeed,nurseryUrl]){
+  return {name,botanical,height,width,matureWidth:width,spacingFromLibrary:true,kind,evergreen,status:'proposed',crownBase:kind==='tree'?Math.round(height*.36):0,density:.65,clearance:kind==='tree'?4:0,treeClearance:kind==='tree'?12:0,neighbor:false,estimated:true,sunNeed,waterNeed,note:nurseryUrl?'Mature dimensions from ServeScape. '+nurseryUrl:'Starter estimate. Check the species and cultivar before planting.'};
 }
 const spacingDefaults={
   perennial:['Flower',4],fern:['Fern',6],grass:['Grass',6],mass:['Ground cover',3],
@@ -2144,7 +2144,7 @@ function search(){
     const p=catalogPlant(entry);
     const group={key:plantIdentity(p),plant:p,stock:[]};
     const count=matchingPlants(group).length;
-    const light=gardenView?plantCareFor(p)?.profile.light.join(' / '):null;
+    const light=p.sunNeed||(gardenView?plantCareFor(p)?.profile.light.join(' / '):null);
     const button=plantListButton(p,`${p.botanical} · ${p.width} ft spread${light?' · '+light:''}${count?' · '+count+' mapped':''}`);
     button.draggable=!gardenView;
     const prepare=()=>{plantHighlight=null;renderMyPlants();startPlant(p);draw();};
@@ -2155,7 +2155,9 @@ function search(){
       }else prepare();
     };
     button.ondragstart=e=>{prepare();e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain',p.name);};
-    return gardenPlantRow(p,button,'palette',prepare);
+    const row=gardenPlantRow(p,button,'palette',prepare);
+    if(gardenView&&entry[8])row.append(plantSourceLink(entry[8],'ServeScape ↗'));
+    return row;
   }));
   if(!entries.length){
     const results=$('results');
