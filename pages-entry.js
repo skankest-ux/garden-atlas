@@ -140,7 +140,7 @@ form.addEventListener('submit',async event=>{
     const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
     usePagesGarden(await runtime(key,seed));
     document.body.classList.remove('pages-locked');
-    await import('./app.js?v=c0380f39096b');
+    await import('./app.js?v=2b59ec0fed8a');
     form.remove();
   }catch(e){
     document.body.classList.add('pages-locked');

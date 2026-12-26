@@ -1,14 +1,16 @@
 import {aerial,catalog,survey} from './site.js';
 const fieldPhotoRoot='photos/';
 expandPlantCatalog(catalog);
+import {} from './botanical.js?v=7cd9f529d6e5';
+import {} from './plant-recipes.js?v=87a82064b855';
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js';
-import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=ebad852495c6';
+import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=4f28128dbb98';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=829de0ef8fea';
+import {expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=87ac9d09b17b';
 import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
@@ -785,12 +787,19 @@ function surface(face,outlined=false,linesOnly=false){
     ctx.stroke();
     return;
   }
+  // At high zoom keep small texture marks crisp without changing actual site geometry.
+  function texture(){
+    const pattern=groundTexture(ctx,face.kind);
+    const density=face.kind==='deck'?12:Math.max(12,frame.k*.65);
+    pattern.setTransform(new DOMMatrix().scale(1/density));
+    return pattern;
+  }
   if(color&&!outlined){
-    ctx.fillStyle=groundPaint[face.kind]?groundTexture(ctx,face.kind):color;
+    ctx.fillStyle=groundPaint[face.kind]?texture():color;
     ctx.fill('evenodd');
   }
   if(outlined&&groundKinds.has(face.kind)){
-    ctx.save();ctx.globalAlpha=.57;ctx.fillStyle=groundTexture(ctx,face.kind);ctx.fill('evenodd');ctx.restore();
+    ctx.save();ctx.globalAlpha=.57;ctx.fillStyle=texture();ctx.fill('evenodd');ctx.restore();
   }
   if(face.kind==='roof'&&!outlined){
     const vertices=face.paths[0], l=Math.min(...vertices.map(p=>p[0])), r=Math.max(...vertices.map(p=>p[0]));
@@ -809,6 +818,138 @@ function surface(face,outlined=false,linesOnly=false){
   }
   if(edge){ctx.strokeStyle=edge;ctx.lineWidth=(face.kind==='roof'?.85:.5)/frame.k;ctx.stroke();}
 }
+// Display-only plant styling. Never mutate the garden, study model or schedule.
+const plantSeason=$('plantSeason'), bedButton=$('bedFocus'), plantPreview=$('plantPreview');
+const speciesStyles=new Map();
+const seasonKey='garden-atlas-season', habitKey='garden-atlas-winter-overrides';
+let localHabits=new Map(), pickingBed=false;
+try{
+  const savedSeason=localStorage.getItem(seasonKey);
+  if(['spring','summer','fall','winter'].includes(savedSeason))plantSeason.value=savedSeason;
+  localHabits=new Map(JSON.parse(localStorage.getItem(habitKey)||'[]'));
+}catch{}
+function plantMapActive(){return gardenView&&mode==='edit'&&!spacingView();}
+function plantStyle(p){
+  const key=[p.kind,p.name,p.varietyName,p.botanical,p.careProfileKey,p.inventoryKey,p.evergreen].join('|');
+  if(!speciesStyles.has(key)){
+    if(speciesStyles.size>=2048)speciesStyles.clear();
+    speciesStyles.set(key,globalThis.GardenRecipe(p,careForGardenPlant(p)?.profile));
+  }
+  const recipe=speciesStyles.get(key);
+  const custom=localHabits.get(p.id);
+  return custom?{...recipe,habit:custom}:recipe;
+}
+function winterDot(p){
+  return plantMapActive()&&plantSeason.value==='winter'&&plantStyle(p).habit==='dormant';
+}
+function plantMarker(p,r,fill){
+  circle(p.x,p.y,r/frame.k);
+  ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#fffdf4';ctx.lineWidth=1.35/frame.k;ctx.stroke();
+}
+function drawSeasonalPlant(p,radius){
+  const {k,bounds:[l,t,r,b]}=frame;
+  const pad=radius*1.1+9/k;
+  if(p.x<l-pad||p.x>r+pad||p.y<t-pad||p.y>b+pad)return;
+  const tree=p.kind==='tree', style=plantStyle(p);
+  ctx.save();
+  // Fade upper canopies when the viewport is smaller than the tree.
+  const coverage=radius*k/Math.min(frame.width,frame.height);
+  ctx.globalAlpha=p.neighbor?.29:tree?clamp(.68-coverage*.86,.14,.63):.96;
+  if(!tree||coverage<2)
+    globalThis.GardenArt.draw(ctx,style,p.x,p.y,radius,radius*k,p.id,plantSeason.value);
+  if(p.status==='proposed'){
+    circle(p.x,p.y,radius);ctx.setLineDash([3/k,2/k]);ctx.strokeStyle='#584327';
+    ctx.lineWidth=1.2/k;ctx.stroke();ctx.setLineDash([]);
+  }
+  if(tree){ctx.globalAlpha=p.neighbor?.45:1;plantMarker(p,3.2,'#244e3f');}
+  ctx.restore();
+}
+function seasonalSelection(){
+  if(!$('canopies').checked)return;
+  ctx.save();
+  if(plantSeason.value==='winter'){
+    for(const p of plants){
+      if((p.neighbor&&!showMappedNeighbor(p))||!winterDot(p))continue;
+      const [x,y]=screenPoint(p.x,p.y);
+      if(x>=-7&&y>=-7&&x<=frame.width+7&&y<=frame.height+7)
+        plantMarker(p,clamp(2*frame.k,3.5,5),'#6d5147');
+    }
+  }
+  const selectedPlant=plants.find(p=>p.id===selected);
+  if(selectedPlant){
+    const p=shown(selectedPlant), k=frame.k;
+    const point= winterDot(p)||p.kind==='tree'&&!$('treeCanopies').checked;
+    const radius=point?10/k:Math.max(9/k,p.width/2);
+    circle(p.x,p.y,radius);ctx.lineWidth=4/k;ctx.strokeStyle='#fffef5';ctx.stroke();
+    ctx.lineWidth=2/k;ctx.strokeStyle='#184838';ctx.stroke();
+  }
+  ctx.restore();
+}
+function updateBotanicalControls(){
+  const controls=$('plantLens');
+  const hide=!plantMapActive()||!!pending||!!movingPlant||tool==='measure'||!$('canopies').checked;
+  if(controls.hidden!==hide)controls.hidden=hide;
+  if(hide||zoom>2)pickingBed=false;
+  const label=pickingBed?'Cancel':zoom>2?'Whole yard':'Bed view';
+  if(bedButton.textContent!==label)bedButton.textContent=label;
+  $('bedPrompt').hidden=!pickingBed;
+  const note=$('winterNote');
+  const noNote=plantSeason.value!=='winter'||hide||!!selected||pickingBed;
+  if(note.hidden!==noNote)note.hidden=noNote;
+  plantPreview.hidden=true;
+}
+function focusBed(x,y){
+  pickingBed=false;
+  // A phone sees about 9 feet across. A larger window provides surrounding context.
+  const [px,py]=screenPoint(x,y);
+  const old=zoom;
+  zoom=clamp(frame.width/(frame.width<600?9:17)/frame.k*zoom,3,128);
+  const ratio=zoom/old;
+  panX=(panX+frame.centerX-px)*ratio;
+  panY=(panY+frame.centerY-py)*ratio-frame.height*.055;
+  draw();
+}
+bedButton.onclick=()=>{
+  if(zoom>2){pickingBed=false;$('resetView').click();return;}
+  const p=plants.find(p=>p.id===selected);
+  if(p){focusBed(p.x,p.y);return;}
+  pickingBed=!pickingBed;updateBotanicalControls();
+};
+plantSeason.onchange=()=>{
+  try{localStorage.setItem(seasonKey,plantSeason.value);}catch{}
+  updateGardenCard();draw();
+};
+function showWinterChoice(panel,p){
+  if(!plants.some(item=>item.id===p.id))return;
+  const label=document.createElement('label'), select=document.createElement('select');
+  label.className='winterChoice';label.textContent='Winter map · this device';
+  const initial=globalThis.GardenRecipe(p,careForGardenPlant(p)?.profile).habit;
+  const automatic=({dormant:'dot',deciduous:'branches'})[initial]||'foliage';
+  for(const [value,name] of [['','Auto · '+automatic],['dormant','Dormant dot'],['evergreen','Keep foliage'],['deciduous','Bare branches']]){
+    select.add(new Option(name,value));
+  }
+  select.value=localHabits.get(p.id)||'';
+  select.onchange=()=>{
+    if(select.value)localHabits.set(p.id,select.value);else localHabits.delete(p.id);
+    try{localStorage.setItem(habitKey,JSON.stringify([...localHabits]));}catch{toast('Winter choice kept for this session only.');}
+    updateGardenCard();draw();
+  };
+  label.append(select);panel.append(label);
+}
+function hoverPlant(e){
+  plantPreview.hidden=true;
+  if(!plantMapActive()||move||pending||movingPlant||tool!=='select'||pickingBed||e.pointerType!=='mouse'||!$('gardenReveal').hidden)return;
+  const p=plantAt(world(e),8);
+  if(!p)return;
+  plantPreview.textContent=(p.varietyName||p.name)+(winterDot(p)?' · Dormant':'');
+  plantPreview.hidden=false;
+  plantPreview.style.left=clamp(e.clientX+14,8,window.innerWidth-plantPreview.offsetWidth-8)+'px';
+  plantPreview.style.top=Math.max(6,e.clientY-plantPreview.offsetHeight-12)+'px';
+}
+map.addEventListener('pointermove',hoverPlant);
+map.addEventListener('pointerleave',()=>plantPreview.hidden=true);
+map.addEventListener('pointerdown',()=>plantPreview.hidden=true);
+
 function canopyPath(target,p,r){
   const lobes=p.kind==='fern'?7:p.kind==='grass'?9:p.kind==='tree'?13:p.kind==='mass'?8:6;
   const wave=p.kind==='tree'?.064:.17;
@@ -828,6 +969,7 @@ function plantSymbol(p){
   const emphasized=!gardenView&&(selectedPlant||highlighted);
   if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
+  if(winterDot(p))return; // Dots are painted last above surrounding foliage.
   if(p.kind==='tree'&&(spacingView()||!$('treeCanopies').checked||(gardenView&&(mode==='water'||mode==='study')))){
     ctx.save();ctx.translate(p.x,p.y);
     const unit=(p.neighbor?.73:1)*clamp(frame.k*.09+.68,.76,1.14)/frame.k;
@@ -842,6 +984,7 @@ function plantSymbol(p){
     if(emphasized&&!gardenView)labelPlant(p,8/frame.k);
     return;
   }
+  if(plantMapActive()){drawSeasonalPlant(p,radius);return;}
   const art=plantArt(p);
   ctx.save();
   ctx.lineWidth=(emphasized?1.8:p.kind==='tree'?.85:.7)/frame.k;
@@ -1062,6 +1205,7 @@ function drawLive(pos){
 
 function draw(){
   layout();
+  updateBotanicalControls();
   const {dpr,width,height,k,x,y,cos,sin,angle}=frame;
   if(!k)return;
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1208,6 +1352,7 @@ function draw(){
     updateSpacingReadout();
   }
   if(!heatMode&&gardenView&&mode==='edit'&&highlightedPlants.size&&!(rootView()&&selected))drawGardenPlantMarkers();
+  if(plantMapActive())seasonalSelection();
   if(mode==='site')drawSiteEdit();
   else if(mode==='study'&&traceId)drawTrace(pos);
   for(const o of observations){
@@ -1240,7 +1385,7 @@ function draw(){
     ctx.strokeStyle='#fff';ctx.lineWidth=3/k;circle(...spot,5/k);ctx.stroke();
     ctx.strokeStyle='#304c37';ctx.lineWidth=1.5/k;ctx.stroke();
   }
-  const scaleFeet=k*50>120?25:k*25<40?50:25;
+  const scaleFeet=[50,25,10,5,2,1,.5,.25,.1].find(ft=>ft*k<=112)??.1;
   const scale=$('mapScale');
   scale.textContent=scaleFeet+' ft';
   scale.parentElement.style.setProperty('--scale-width',scaleFeet*k+'px');
@@ -2619,7 +2764,8 @@ function plantAt([x,y],hitRadius=7){
   const nearest=candidates.reduce((best,item)=>!best||item.distance<best.distance?item:best,null);
   const marker=nearest&&nearest.distance<=Math.max(gardenView?7:hitRadius,mode==='plan'?9:0)/frame.k?nearest:null;
   if(marker)return marker.p;
-  const canopy=(!gardenView||$('canopies').checked)&&candidates.filter(({p,distance})=>distance<p.width/2&&(p.kind!=='tree'||$('treeCanopies').checked&&!spacingView()))
+  if(nearest&&nearest.distance<=hitRadius/frame.k&&winterDot(nearest.p))return nearest.p;
+  const canopy=(!gardenView||$('canopies').checked)&&candidates.filter(({p,distance})=>!winterDot(p)&&distance<p.width/2&&(p.kind!=='tree'||$('treeCanopies').checked&&!spacingView()))
     .sort((a,b)=>a.p.width-b.p.width||a.distance-b.distance)[0]?.p;
   return canopy||(nearest&&nearest.distance<=hitRadius/frame.k?nearest.p:null);
 }
@@ -2683,7 +2829,7 @@ function dragTouch(e){
   if(!gesture.moved&&Math.hypot(dx,dy)<8)return;
   gesture.moved=true;
   if(touchPoints.size===2){
-    const next=clamp(gesture.zoom*center.distance/Math.max(1,gesture.start.distance),.55,5);
+    const next=clamp(gesture.zoom*center.distance/Math.max(1,gesture.start.distance),.55,128);
     const bounds=map.getBoundingClientRect(),ratio=next/gesture.zoom;
     panX=gesture.panX+dx+(gesture.start.clientX-bounds.left-frame.centerX-gesture.panX)*(1-ratio);
     panY=gesture.panY+dy+(gesture.start.clientY-bounds.top-frame.centerY-gesture.panY)*(1-ratio);
@@ -2766,6 +2912,7 @@ map.addEventListener('pointerup',e=>{
   activatePoint(world(e));
 });
 function activatePoint(point,touch=false){
+  if(pickingBed&&plantMapActive()){focusBed(...point);return;}
   if(gardenView&&(pending||movingPlant)&&!inside(...point,gardenLot)){
     toast('Choose a spot inside the garden.');
     return;
@@ -2793,7 +2940,7 @@ function activatePoint(point,touch=false){
       const reach=(touch?10:6)/frame.k;
       if(!inGuide()&&closest&&closest.d<=reach)choose(closest.p.id);
       else{rootPoint=inside(x,y,gardenLot)&&!roofs.some(r=>inside(x,y,r.points))?point:null;choose(null);}
-    }else choose(plantAt(point,touch?12:7)?.id??null);
+    }else choose(plantAt(point,touch&&plantMapActive()?18:touch?12:7)?.id??null);
   }else{
     traceId=null;
     $('traceTree').value='';
@@ -2814,14 +2961,23 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')keyPan=false;});
 window.addEventListener('blur',()=>{keyPan=false;});
 map.addEventListener('wheel',e=>{
   e.preventDefault();
-  const next=clamp(zoom*(e.deltaY<0?1.12:.89),.55,5);
+  const next=clamp(zoom*(e.deltaY<0?1.12:.89),.55,128);
   const box=map.getBoundingClientRect();
   panX+=(e.clientX-box.left-frame.centerX-panX)*(1-next/zoom);
   panY+=(e.clientY-box.top-frame.centerY-panY)*(1-next/zoom);
   zoom=next;draw();
 },{passive:false});
-$('zoomIn').onclick=()=>{zoom=clamp(zoom*1.25,.55,5);draw();};
-$('zoomOut').onclick=()=>{zoom=clamp(zoom/1.25,.55,5);draw();};
+function stepZoom(factor){
+  const next=clamp(zoom*factor,.55,128),ratio=next/zoom;
+  const plant=plantMapActive()&&plants.find(p=>p.id===selected);
+  const [x,y]=plant?screenPoint(plant.x,plant.y):[frame.centerX,frame.centerY];
+  const onMap=x>0&&x<frame.width&&y>0&&y<frame.height;
+  panX+=(onMap?x-frame.centerX-panX:-panX)*(1-ratio);
+  panY+=(onMap?y-frame.centerY-panY:-panY)*(1-ratio);
+  zoom=next;draw();
+}
+$('zoomIn').onclick=()=>stepZoom(1.25);
+$('zoomOut').onclick=()=>stepZoom(.8);
 $('resetView').onclick=()=>{showContext=false;$('fitContext').setAttribute('aria-pressed','false');zoom=1;panX=panY=0;draw();};
 $('fitContext').onclick=()=>{
   showContext=!showContext;zoom=1;panX=panY=0;
@@ -3756,6 +3912,7 @@ function showPlantCare(plant,returnPanel,place){
   }
   if(pictures)panel.append(links);
   if(actions.children.length)panel.insertBefore(actions,panel.querySelector('.photo-container,.care-links,.care-facts'));
+  showWinterChoice(panel,plant);
   showGardenPanel('gardenCarePanel',plant.name);
 }
 gardenDialog.oncancel=e=>{e.preventDefault();closeGardenPanel();};
@@ -3782,9 +3939,11 @@ function keepSelectionVisible(){
   const [x,y]=screenPoint(...point);
   const card=$('gardenBottom').getBoundingClientRect();
   const controls=$('gardenTopTools').getBoundingClientRect();
+  const lens=$('plantLens').getBoundingClientRect();
   let top=16,bottom=frame.height-15;
   if(x>=card.left-14&&x<=card.right+14)bottom=card.top-24;
   if(x>=controls.left-14&&x<=controls.right+14)top=controls.bottom+24;
+  if(x>=lens.left-14&&x<=lens.right+14)top=Math.max(top,lens.bottom+18);
   if(top>=bottom||y<0||y>frame.height||x<0||x>frame.width)return;
   const shift=clamp(y,top,bottom)-y;
   if(shift){panY+=shift;draw();}
@@ -3954,9 +4113,10 @@ function updateGardenCard(){
     $('gardenSunHere').hidden=!canInspectPlantLight(plant);
     const unnamed=!plant.varietyName&&!plantCareSearch(plant);
     $('gardenAddAnother').hidden=!plantHighlight||unnamed;
-    const dimensions=plant.height+' ft tall · '+plant.width+' ft wide';
+    const feet=value=>Number.isFinite(+value)?Number((+value).toFixed(2)):value;
+    const dimensions=feet(plant.height)+' ft tall · '+feet(plant.width)+' ft wide';
     const matches=highlightedPlants.size;
-    const detail=dimensions+(matches>1?' · '+matches+' on the map':'');
+    const detail=(winterDot(plant)?'Dormant · ':'')+dimensions+(matches>1?' · '+matches+' on the map':'');
     showGardenCard(plant.name,detail,unnamed?'Link variety':'Change ID',()=>showVarietyPicker(plant));
   }else if(plantHighlight){
     offerPlantCare(plantHighlight.plant);
@@ -4109,6 +4269,7 @@ function toggleOptions(open){
   $('gardenOptions').hidden=!open;
   $('gardenSettings').setAttribute('aria-expanded',String(open));
   if(open){
+    pickingBed=false;updateBotanicalControls();
     toggleGardenMenu(false);
     $('gardenOptions').scrollTop=0;
     updateClearanceControls();updateDock();
@@ -4138,6 +4299,7 @@ document.addEventListener('pointerdown',event=>{
 
 let lastPlantView='plants';
 function setGardenTask(task){
+  pickingBed=false;
   toggleOptions(false);
   if(mode==='edit')lastPlantView=rootView()?'roots':$('setbacks').checked?'space':'plants';
   if(task!=='edit'){
@@ -4318,6 +4480,7 @@ $('gardenRight').onclick=()=>changeRotation(rotation+90);
 $('gardenRotationDone').onclick=closeGardenPanel;
 updateRotationControls();
 $('gardenHide').onclick=()=>{
+  pickingBed=false;updateBotanicalControls();
   $('gardenUI').classList.add('garden-hidden');$('gardenReveal').hidden=false;
 };
 $('gardenReveal').onclick=()=>{
@@ -4329,6 +4492,7 @@ document.addEventListener('keydown',e=>{
 });
 // Keep a browser history entry while there is an in-app action to back out of.
 function gardenBackAction(){
+  if(pickingBed)return ()=>{pickingBed=false;updateBotanicalControls();};
   const photoViewer=document.querySelector('.photo-viewer[open]');
   if(photoViewer)return ()=>photoViewer.close();
   if(scheduleImportDialog.open)return ()=>scheduleImportDialog.close();

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=a4c4212f019d">
+<link rel="stylesheet" href="style.css?v=4cc4308c7941">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -20,6 +20,16 @@
 <div id="gardenUI">
   <div id="gardenLibrary" class="garden-paper"><button id="gardenPlants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
       <button id="gardenAdd" aria-label="Add plant" title="Add plant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></div>
+  <div id="plantLens" class="garden-paper" hidden>
+    <select id="plantSeason" aria-label="Plant season">
+      <option value="spring">Spring</option><option value="summer" selected>Summer</option>
+      <option value="fall">Fall</option><option value="winter">Winter</option>
+    </select>
+    <button type="button" id="bedFocus">Bed view</button>
+    <small id="winterNote" hidden>Brown dots · dormant</small>
+  </div>
+  <div id="bedPrompt" role="status" hidden>Tap a bed to zoom in</div>
+  <div id="plantPreview" role="tooltip" hidden></div>
   <div id="gardenTopTools">
     <button id="gardenNorth" class="garden-paper" aria-label="Reset to north" title="Reset to north"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="gardenNorthArrow"><path d="M12 1 19 16 12 13 5 16Z"/><path d="M12 13 16 21 12 19 8 21Z"/></g></svg></button>
     <button id="gardenLayers" class="garden-paper" aria-label="Map layers" title="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="gardenDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></svg></button>
@@ -359,6 +369,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=770ff6ce751b"></script>
+<script type="module" src="pages-entry.js?v=4275e42f7795"></script>
 </body>
 </html>

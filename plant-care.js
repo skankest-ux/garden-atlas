@@ -1,6 +1,6 @@
 import {plantKey,plantGroupName} from './plant-tools.js';
 
-import {regionalPlants,referenceGalleries} from './flora.js?v=f652a2bb7d05';
+import {regionalPlants,referenceGalleries} from './flora.js?v=0c58ca934932';
 // Growing conditions summarized from linked Extension and cultivar profiles.
 // Use exact, reviewed aliases. A * marks a cultivar using parent guidance.
 const plantCareProfiles = [

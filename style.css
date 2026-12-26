@@ -1176,33 +1176,33 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #gardenBody #gardenCarePanel .actions button {padding:6px 7px}
 #gardenUI #gardenBody .plant-row-care {min-height:40px}
 #gardenCarePanel .care-facts div {grid-template-columns:6.6em 1fr}
-body.pages-locked {
-  display:grid;
-  place-items:center;
-  min-height:100dvh;
-  background:radial-gradient(ellipse at 35% 26%,#edf2de,#d4e1cb 75%);
-  padding:18px;
+
+/* A seasonal plant plan, independent from analysis layers. */
+#gardenUI #plantLens {
+ position:fixed;z-index:4;top:calc(var(--safe-top) + 55px);left:var(--safe-left);
+ display:flex;align-items:center;border-radius:24px;padding:1px 4px;
 }
-body.pages-locked > :not(#pagesSignin) {display:none!important}
-#pagesSignin {
-  width:min(100%,390px);
-  border-radius:24px;
-  padding:28px;
-  color:#244438;
-  background:#fffef7;
-  box-shadow:0 18px 54px #20362b29;
+#gardenUI #plantLens[hidden],#gardenUI.garden-hidden #plantLens,
+#gardenUI:has(#gardenMenu:not([hidden])) #plantLens {display:none}
+#gardenUI #plantLens select,#gardenUI #bedFocus {
+ background:transparent;color:#234836;font:600 14px/1.25 system-ui;
+ padding:0 9px;min-height:42px;border:0;cursor:pointer;border-radius:20px;
 }
-#pagesSignin h1 {margin:0 0 24px;font:400 31px Georgia,serif}
-#pagesSignin label {display:grid;gap:6px;margin:0 0 14px;font-size:14px}
-#pagesSignin input {min-height:45px;font-size:16px;background:#f7f9f1}
-#pagesSignin button {min-height:46px;width:100%;margin-top:4px}
-#pagesSignin [role=status] {font-size:14px;line-height:1.4;margin:12px 0 0}
-#pagesSignin [role=status]:empty {display:none}
-#githubSettings {padding:12px 0;line-height:1.5;font-size:14px}
-#githubSettings details {margin-top:12px}
-#githubSettings summary {cursor:pointer;font-weight:600}
-#githubSettings input {width:100%;display:block;margin:6px 0}
-#githubSettings button {background:#ebf2e6;padding:8px 12px;margin-bottom:5px}
+#gardenUI #plantLens select{max-width:108px}
+#gardenUI #bedFocus{background:#e8efdf;padding:0 13px;min-height:40px}
+#gardenUI #bedFocus:hover{background:#dcead7}
+#plantPreview,#bedPrompt{
+ position:fixed;z-index:6;max-width:min(265px,85vw);background:#1e493d;color:#fffef7;
+ padding:7px 12px;border-radius:12px;font:550 14px/1.3 system-ui;
+ overflow-wrap:anywhere;pointer-events:none;box-shadow:0 2px 7px #17362c30;
+}
+#bedPrompt{left:50%;transform:translateX(-50%);bottom:calc(var(--safe-bottom) + 72px);width:max-content}
+#gardenCarePanel .winterChoice{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#eef2e7;border-radius:14px;padding:10px 12px;margin:14px 0}
+#gardenCarePanel .winterChoice select{color:#204337;padding:8px 10px;min-height:44px;max-width:100%;font-size:16px;background:#fffef8;border-radius:12px}
+@media(max-height:530px){
+ #gardenUI #plantLens{top:calc(var(--safe-top) + 49px)}
+ #gardenUI:has(#gardenOptions:not([hidden])) #plantLens{display:none}
+}
 
 /* Photo gallery. Let the browser handle touch panning, inertia and snap. */
 .photo-container,.field-figure,.photo-stage,.photo-rail {min-width:0;max-width:100%}
@@ -1246,9 +1246,42 @@ body.pages-locked > :not(#pagesSignin) {display:none!important}
 }
 
 
+
 .photo-viewer .field-figure .photo-rail,.photo-viewer .field-figure .photo-slide,.photo-viewer .field-figure .photo-slide img {background:#0d1712!important}
+
+#gardenUI #winterNote{position:absolute;top:calc(100% + 4px);left:1px;white-space:nowrap;pointer-events:none;
+ font:550 12px/1.3 system-ui;background:#fffef8ed;color:#563c30;padding:4px 10px;border-radius:16px}
+#gardenUI #winterNote:before{content:'';display:inline-block;background:#6d5147;border-radius:50%;width:7px;height:7px;margin-right:5px}
+@media(max-height:530px){#gardenUI #winterNote{display:none}}
 
 .photo-viewer .photo-head {gap:8px;justify-content:space-between}
 .photo-viewer .photo-zoom {flex:none;background:#ffffff21;border-radius:50%;width:42px;height:42px;font-size:15px}
 .photo-pan:not([hidden]) {position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;display:flex;background:#0d1712;cursor:zoom-out}
 .photo-pan .photo-detail {margin:auto;flex:none;max-width:none;max-height:none}
+body.pages-locked {
+  display:grid;
+  place-items:center;
+  min-height:100dvh;
+  background:radial-gradient(ellipse at 35% 26%,#edf2de,#d4e1cb 75%);
+  padding:18px;
+}
+body.pages-locked > :not(#pagesSignin) {display:none!important}
+#pagesSignin {
+  width:min(100%,390px);
+  border-radius:24px;
+  padding:28px;
+  color:#244438;
+  background:#fffef7;
+  box-shadow:0 18px 54px #20362b29;
+}
+#pagesSignin h1 {margin:0 0 24px;font:400 31px Georgia,serif}
+#pagesSignin label {display:grid;gap:6px;margin:0 0 14px;font-size:14px}
+#pagesSignin input {min-height:45px;font-size:16px;background:#f7f9f1}
+#pagesSignin button {min-height:46px;width:100%;margin-top:4px}
+#pagesSignin [role=status] {font-size:14px;line-height:1.4;margin:12px 0 0}
+#pagesSignin [role=status]:empty {display:none}
+#githubSettings {padding:12px 0;line-height:1.5;font-size:14px}
+#githubSettings details {margin-top:12px}
+#githubSettings summary {cursor:pointer;font-weight:600}
+#githubSettings input {width:100%;display:block;margin:6px 0}
+#githubSettings button {background:#ebf2e6;padding:8px 12px;margin-bottom:5px}
