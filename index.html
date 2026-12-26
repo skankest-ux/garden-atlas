@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=ab542db7d419">
+<link rel="stylesheet" href="style.css?v=089e1222e4b8">
+<script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://stating-last-desert-gui.trycloudflare.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
 <body class="pages-locked">
 <form id="pagesSignin">
@@ -20,6 +21,7 @@
   <div id="gardenLibrary" class="garden-paper"><button id="gardenPlants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
       <button id="gardenAdd" aria-label="Add plant" title="Add plant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></div>
   <div id="gardenTopTools">
+    <button id="gardenNorth" class="garden-paper" aria-label="Reset to north" title="Reset to north"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="gardenNorthArrow"><path d="M12 1 19 16 12 13 5 16Z"/><path d="M12 13 16 21 12 19 8 21Z"/></g></svg></button>
     <button id="gardenLayers" class="garden-paper" aria-label="Map layers" title="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="gardenDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></svg></button>
     <button id="gardenMore" class="garden-paper" aria-label="More tools" title="More tools" aria-expanded="false" aria-controls="gardenMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </div>
@@ -36,10 +38,9 @@
     <button id="gardenHide">Hide controls</button>
   </div>
   <div class="garden-paper" id="gardenZoom">
-    <button id="gardenNorth" aria-label="Reset to north" title="Reset to north"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="gardenNorthArrow"><path d="M12 1 19 16 12 13 5 16Z"/><path d="M12 13 16 21 12 19 8 21Z"/></g></svg></button>
     <button id="gardenRotate" aria-label="Rotate and zoom" title="Rotate and zoom" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 3 7m-3-7V5m0 6h6"/></svg></button>
     <button id="gardenZoomIn" aria-label="Zoom in">+</button>
-    <button id="gardenFit" aria-label="Fit garden" title="Fit garden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="gardenFit" aria-label="Fit to screen" title="Fit to screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button id="gardenZoomOut" aria-label="Zoom out">−</button>
   </div>
   <div id="gardenBottom">
@@ -52,14 +53,21 @@
       <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
       <button id="gardenDismiss" aria-label="Dismiss">×</button>
     </div>
-    <button type="button" class="garden-paper" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="guideTools" class="garden-paper" hidden>
+    <button type="button" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="guideLayers" role="group" aria-label="Planting Guide layers">
+      <button id="guideSun" aria-pressed="false" title="Atlanta summer exposure">Sun</button>
+      <button id="guideWater" aria-pressed="false" title="Runoff concentration">Water</button>
+      <button id="guideRoots" aria-pressed="false" title="Root competition">Roots</button>
+      <button id="guideRings" aria-pressed="true" title="Planting caution rings">Spacing</button>
+    </div></div>
     <div id="gardenOptions" class="garden-paper" hidden>
       <div class="garden-flex"><strong id="optionsTitle">Plant views</strong><button id="optionsDone">Done</button></div>
   <section id="gardenViews" aria-label="Garden views" hidden>
     <div id="gardenViewTabs" class="view-switch" role="group" aria-label="Garden view">
       <button type="button" id="plantsView" data-garden-view="plants" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V10m0 4Q3 14 3 6q9 0 9 8Zm0-4q0-8 9-8 0 8-9 8Z"/></svg>Plant map</button>
       <button type="button" id="rootsView" data-garden-view="roots" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M12 3v11l-3 6m3-6 3 6M12 8l-6 5-3 1m3-1-1 5m7-8 6 3 3 4m-3-4v6"/></svg>Root competition</button>
-      <button type="button" id="spaceView" data-garden-view="space" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8m-4-4v8"/></svg>Planting space</button>
+      <button type="button" id="spaceView" data-garden-view="space" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8 12h8m-4-4v8"/></svg>Planting Guide</button>
     </div>
     <label id="showCrowns"><input type="checkbox" id="viewCrowns"> Tree canopy outlines</label>
     <button id="setSpace" hidden>Choose what to plant →</button>
@@ -115,14 +123,21 @@
   <section id="gardenToolList" hidden></section><section id="gardenCarePanel" hidden></section>
   <section id="gardenSharedPanel" hidden>
     <p id="gardenSyncStatus" role="status"></p>
-    <div id="gardenSyncConflict" hidden>
+    <div id="githubSettings">
+<button id="gardenRefresh" type="button">Check for updates</button>
+<details><summary>Shared editing on this device</summary>
+<p>Everyone with the garden password sees published edits. To save changes to GitHub, use a <a href="https://github.com/settings/personal-access-tokens/new?name=Garden%20Atlas&amp;contents=write" target="_blank" rel="noopener noreferrer">fine-grained token</a> for only <b>skankest-ux/garden-atlas</b> with Contents read and write. Use only on a trusted device. The token is encrypted in this browser.</p>
+<label>GitHub token<input type="password" id="editorToken" autocomplete="off" autocapitalize="none"></label>
+<button id="enableEditing">Enable shared editing</button><button id="forgetEditor" hidden>Forget token</button>
+</details></div><div id="gardenSyncConflict" hidden>
       <p>Both devices have changes. Export your device’s copy before choosing which version to keep.</p>
-      <div class="actions"><button id="gardenCloudCopy">Use server copy</button><button id="gardenDeviceCopy">Use this device’s copy</button></div>
+      <div class="actions"><button id="gardenCloudCopy">Use GitHub copy</button><button id="gardenDeviceCopy">Use this device’s copy</button></div>
     </div>
-    <div class="actions"><button id="gardenSyncExport">Export this device</button><button id="gardenServerExport">Export server copy</button></div>
+    <div class="actions"><button id="gardenSyncExport">Export this device</button><button id="gardenServerExport">Export GitHub copy</button></div>
   </section>
+  <section id="guideInfo" hidden><p id="guideDetail"></p></section>
   <section id="gardenRotationPanel" hidden>
-    <div class="garden-flex" id="mapSize"><button id="sizeDown" aria-label="Zoom out">−</button><button id="sizeFit">Fit garden</button><button id="sizeUp" aria-label="Zoom in">+</button></div>
+    <div class="garden-flex" id="mapSize"><button id="sizeDown" aria-label="Zoom out">−</button><button id="sizeFit">Fit to screen</button><button id="sizeNorth">True north</button><button id="sizeUp" aria-label="Zoom in">+</button></div>
     <label class="field">Rotation <output id="gardenAngleLabel" for="gardenAngle"></output><input id="gardenAngle" type="range" min="-180" max="180" step="1" value="0"></label>
     <div class="garden-flex"><button id="gardenLeft" type="button" aria-label="Rotate 90 degrees counterclockwise">↶ 90°</button><button id="gardenRight" type="button" aria-label="Rotate 90 degrees clockwise">90° ↷</button><button id="gardenRotationDone" class="primary" type="button">Done</button></div>
   </section>
@@ -264,8 +279,8 @@
 <label class="field" id="heatColorField" hidden>Map metric<select id="heatColor"><option value="relative">Sun + sky · % of open light</option><option value="energy">Sun + sky · kWh/m²</option><option value="beam">Sun equivalent hours</option><option value="dapple">Dappled light · filtered hours</option><option value="hours">Unobstructed sun hours</option><option value="weighted">Afternoon-weighted score</option></select></label>
 <label class="field" id="traceField">Trace a tree shadow<select id="traceTree"></select></label><div id="legend"></div><p class="muted" id="legendNote"></p></div></details>
       <details class="dock-section" id="layersPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Map layers</span></summary><div class="dock-body"><div class="checks"><label id="gardenDraftField" hidden><input type="checkbox" id="gardenShowDraft"> Show draft <span id="gardenDraftName"></span></label><label><input type="checkbox" id="aerial"> Aerial reference</label><label><input type="checkbox" id="survey"> Official survey underlay</label><label><input type="checkbox" id="canopies" checked> Plant symbols</label><label><input type="checkbox" id="treeCanopies" checked> Tree canopy outlines</label><label id="gardenNearNeighborsField"><input type="checkbox" id="gardenNearNeighbors"> Nearby off-site trees</label><label><input type="checkbox" id="neighbors" checked> Neighbor vegetation</label><label><input type="checkbox" id="rootMap"> Root competition heat map</label>
-<div id="rootHelp" hidden>In Garden, tap soil to compare nearby trees. Tap a trunk to preview its removal. The map estimates competition from trunk size and distance. It cannot locate individual roots or measure soil moisture. Nearby off-site trees count when enabled. A hollow dot means the tree is omitted from this preview. Switch the heat map off to reset.</div>
-<label><input type="checkbox" id="setbacks"> Planting clearance</label><div id="clearanceField" hidden>
+<div id="rootHelp" hidden>In Garden, tap soil to compare nearby plants. Tap a trunk to preview its removal. The map estimates competition from plant size, type and distance. It cannot locate individual roots or measure soil moisture. Nearby off-site trees count when enabled. A hollow dot means the tree is omitted from this preview. Switch the heat map off to reset.</div>
+<label><input type="checkbox" id="setbacks"> Planting Guide</label><div id="clearanceField" hidden>
   <div class="plant-type-picker"><strong>What are you planting?</strong><div id="plantTypes" role="group" aria-label="What are you planting?"></div></div>
   <label class="field">What are you planting?
     <select id="clearanceKind">
@@ -296,7 +311,7 @@
 <dt>Grade</dt><dd>The official survey shows terrain trending downslope toward the street. Turn on Official survey underlay for the recorded contours.</dd>
 <dt>Plant inventory</dt><dd>The workbook supplies names, quantities and any recorded locations. Use the palette to place those plants where they actually grow. Symbol sizes are editable estimates.</dd></dl>
 </div></details>
-<details class="dock-section notes"><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10h.01"/></svg><span>About this model</span></summary><div class="dock-body"><p><a href="https://site.extension.uga.edu/paulding/2023/04/do-you-find-sunlight-terminology-for-plants-confusing/" target="_blank" rel="noreferrer">UGA Extension guide to sun and shade labels</a></p><p>Plan surfaces and editable plants were extracted from the SketchUp file. County parcel corners anchor the north orientation. The garden includes the planting strip up to the edge of the modeled street. The survey underlay retains the parcel line. On-site roof footprints are from the plan. Neighboring building outlines use DeKalb County and City of Atlanta footprint layers, checked against the 2025 aerial. A 2018 USGS lidar survey helps estimate the house height, overall grade, and neighboring canopy. The fences use the owner’s marked alignment and cast opaque 8 ft shadows. Rear woodland crown volumes use 2018 vegetation returns and current owner observations. Roof forms, foliage density, and changes since the lidar flight require field checks.</p><p><a href="https://gml.noaa.gov/grad/solcalc/calcdetails.html" target="_blank" rel="noreferrer">Solar geometry</a> uses Atlanta civil time. A clear-sky beam passes through modeled <a href="https://doi.org/10.1029/2025JG009386" target="_blank" rel="noreferrer">ellipsoidal crowns</a> or dense cylinders. Beam transmission decreases exponentially with the distance through foliage. Sun + sky adds diffuse light from 384 directions across a uniform sky, weighted for a horizontal surface. It uses the <a href="https://www.shc2013.iea-shc.org/Data/Sites/1/publications/t22brep.pdf#page=17" target="_blank" rel="noreferrer">ASHRAE clear-sky model</a>. The percentage compares with open ground during the same window. Short winter days can admit a higher share of a smaller total. Clouds, reflected light and local weather are excluded. Hours and exposure scores only use the direct beam. The map samples every five minutes on a 1.25 ft grid. Seasonal and annual means use four dates per month weighted by month length, within the current calendar year. A selected spot reports its nearest grid sample. Crown sizes, seasonal changes and density require field checks. Planting clearance is a planning guide. Choose a variety in Planting space to see digging caution rings. Root competition estimates pressure separately.</p><p><a href="https://dcgis.dekalbcountyga.gov/geoanalytics/rest/services/Imagery/Imagery2025/ImageServer" target="_blank" rel="noreferrer">DeKalb County aerial imagery, 2025</a> · <a href="https://dcgis.dekalbcountyga.gov/mapping/rest/services/TaxParcels/MapServer/0" target="_blank" rel="noreferrer">County parcel geometry</a> · <a href="https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/Building_Footprints/FeatureServer/0" target="_blank" rel="noreferrer">County building footprints</a> · <a href="https://dcgis.dekalbcountyga.gov/hosted/rest/services/Road_Centerlines/FeatureServer/0" target="_blank" rel="noreferrer">County road centerlines</a> · <a href="https://services2.arcgis.com/I9cUOJUZvdGAJncI/ArcGIS/rest/services/BuildingsATL/FeatureServer/0" target="_blank" rel="noreferrer">City roof footprints</a> · <a href="https://www.usgs.gov/tools/lidarexplorer" target="_blank" rel="noreferrer">USGS 3DEP lidar</a></p></div></details>
+<details class="dock-section notes"><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10h.01"/></svg><span>About this model</span></summary><div class="dock-body"><p><a href="https://site.extension.uga.edu/paulding/2023/04/do-you-find-sunlight-terminology-for-plants-confusing/" target="_blank" rel="noreferrer">UGA Extension guide to sun and shade labels</a></p><p>Plan surfaces and editable plants were extracted from the SketchUp file. County parcel corners anchor the north orientation. The garden includes the planting strip up to the edge of the modeled street. The survey underlay retains the parcel line. On-site roof footprints are from the plan. Neighboring building outlines use DeKalb County and City of Atlanta footprint layers, checked against the 2025 aerial. A 2018 USGS lidar survey helps estimate the house height, overall grade, and neighboring canopy. The fences use the owner’s marked alignment and cast opaque 8 ft shadows. Rear woodland crown volumes use 2018 vegetation returns and current owner observations. Roof forms, foliage density, and changes since the lidar flight require field checks.</p><p><a href="https://gml.noaa.gov/grad/solcalc/calcdetails.html" target="_blank" rel="noreferrer">Solar geometry</a> uses Atlanta civil time. A clear-sky beam passes through modeled <a href="https://doi.org/10.1029/2025JG009386" target="_blank" rel="noreferrer">ellipsoidal crowns</a> or dense cylinders. Beam transmission decreases exponentially with the distance through foliage. Sun + sky adds diffuse light from 384 directions across a uniform sky, weighted for a horizontal surface. It uses the <a href="https://www.shc2013.iea-shc.org/Data/Sites/1/publications/t22brep.pdf#page=17" target="_blank" rel="noreferrer">ASHRAE clear-sky model</a>. The percentage compares with open ground during the same window. Short winter days can admit a higher share of a smaller total. Clouds, reflected light and local weather are excluded. Hours and exposure scores only use the direct beam. The map samples every five minutes on a 1.25 ft grid. Seasonal and annual means use four dates per month weighted by month length, within the current calendar year. A selected spot reports its nearest grid sample. Crown sizes, seasonal changes and density require field checks. Planting Guide is a planning guide. Choose a variety in Planting Guide to see digging caution rings. Root competition estimates pressure separately.</p><p><a href="https://dcgis.dekalbcountyga.gov/geoanalytics/rest/services/Imagery/Imagery2025/ImageServer" target="_blank" rel="noreferrer">DeKalb County aerial imagery, 2025</a> · <a href="https://dcgis.dekalbcountyga.gov/mapping/rest/services/TaxParcels/MapServer/0" target="_blank" rel="noreferrer">County parcel geometry</a> · <a href="https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/Building_Footprints/FeatureServer/0" target="_blank" rel="noreferrer">County building footprints</a> · <a href="https://dcgis.dekalbcountyga.gov/hosted/rest/services/Road_Centerlines/FeatureServer/0" target="_blank" rel="noreferrer">County road centerlines</a> · <a href="https://services2.arcgis.com/I9cUOJUZvdGAJncI/ArcGIS/rest/services/BuildingsATL/FeatureServer/0" target="_blank" rel="noreferrer">City roof footprints</a> · <a href="https://www.usgs.gov/tools/lidarexplorer" target="_blank" rel="noreferrer">USGS 3DEP lidar</a></p></div></details>
 
     </div>
   </aside>
@@ -333,6 +348,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=076c0015bc30"></script>
+<script type="module" src="pages-entry.js?v=c973ef94155c"></script>
 </body>
 </html>

@@ -43,7 +43,7 @@ export async function writeSharedStudy(key,fields){
 }
 
 function openStudyDatabase(){
-  if(pagesGarden)return Promise.resolve(null);
+
   if(studyDatabase)return studyDatabase;
   studyDatabase=new Promise(resolve=>{
     try{

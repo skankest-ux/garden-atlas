@@ -1,40 +1,147 @@
 import {usePagesGarden} from './pages-bridge.js';
-
-const form=document.querySelector('#pagesSignin');
-const button=form.querySelector('button');
-const status=form.querySelector('[role=status]');
-
+const form=document.querySelector('#pagesSignin'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
+const encoder=new TextEncoder();
+const api='https://api.github.com/repos/skankest-ux/garden-atlas/contents/garden.enc';
+function encode64(bytes){
+  let s='';
+  for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));
+  return btoa(s);
+}
+const decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unpack(key,bytes,context){
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:encoder.encode(context)},key,bytes.slice(12));
+  return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+async function pack(key,data,context){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const bytes=await new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(context)},key,bytes);
+  const result=new Uint8Array(12+ct.byteLength);result.set(iv);result.set(new Uint8Array(ct),12);
+  return encode64(result);
+}
+const localKey='garden-atlas.encrypted.v1',authKey=localKey+'.editor';
+async function runtime(key,{data,files,state}){
+  const $=id=>document.getElementById(id);
+  const stored=localStorage.getItem(localKey);
+  let local=stored?await unpack(key,decode64(stored),'atlas-device'):{...state,pending:false};
+  let token='';
+  const saved=localStorage.getItem(authKey);
+  if(saved)try{token=await unpack(key,decode64(saved),'atlas-editor');}catch{}
+  let sequence=0,writing=Promise.resolve();
+  function remember(next){
+    local=next;
+    const version=++sequence;
+    writing=writing.then(async()=>{
+      const packed=await pack(key,next,'atlas-device');
+      if(version===sequence)localStorage.setItem(localKey,packed);
+    }).catch(()=>alert('Browser storage is full. Export a garden backup now.'));
+  }
+  function request(path){
+    if(!Object.hasOwn(files,path))return new Response(null,{status:404});
+    return new Response(decode64(files[path]),{headers:{'Content-Type':'image/jpeg'}});
+  }
+  async function connect({getProject,validate,applyProject,canApply,onStatus}){
+    let busy=false,conflict=false,timer,remote=null;
+    const report=label=>onStatus({label,conflict,revision:local.revision});
+    const headers=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})});
+    const error=r=>Object.assign(new Error('GitHub unavailable'),{status:r.status});
+    async function download(){
+      const r=await fetch(api+'?ref=garden-data',{headers:headers(),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+      if(!r.ok)throw error(r);
+      const file=await r.json();
+      if(remote?.sha===file.sha)return remote;
+      const next=await unpack(key,decode64(file.content),'atlas-project');
+      if(!Number.isSafeInteger(next.revision)||next.revision<0||!(next.project===null&&next.revision===0||validate(next.project)))throw new Error('Invalid garden');
+      return remote={...next,sha:file.sha};
+    }
+    function soon(ms=1200){clearTimeout(timer);timer=setTimeout(pump,ms);}
+    async function pump(){
+      if(busy||conflict)return;
+      busy=true;
+      try{
+        const latest=await download();
+        if(local.pending){
+          if(latest.revision!==local.revision){
+            if(JSON.stringify(latest.project)===JSON.stringify(local.project))remember({...latest,pending:false});
+            else{conflict=true;report('Two edits need review');return;}
+          }else if(token){
+            const current=local,revision=current.revision+1;
+            const content=await pack(key,{revision,project:current.project},'atlas-project');
+            if(content.length>1350000){report('Garden too large to sync · export a backup');return;}
+            report('Saving to GitHub…');
+            const response=await fetch(api,{method:'PUT',headers:{...headers(),'Content-Type':'application/json'},redirect:'error',
+              signal:AbortSignal.timeout(18000),body:JSON.stringify({message:'Save garden revision '+revision,content,sha:latest.sha,branch:'garden-data'})});
+            if(!response.ok)throw error(response);
+            const result=await response.json();
+            remote={project:current.project,revision,sha:result.content.sha};
+            remember({revision,project:local.project,pending:current!==local});
+            if(local.pending)soon();
+          }
+        }else if(latest.revision>local.revision&&latest.project){
+          if(!canApply()){report('Update waiting · close open tools to load');soon(5000);return;}
+          applyProject(latest.project);remember({...latest,pending:false});
+        }
+        report(local.pending?(token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish'):
+          'GitHub garden · revision '+local.revision+(token?' · shared editing enabled':' · edits stay on this device'));
+      }catch(e){
+        if(e.status===409){conflict=true;report('Two edits need review');}
+        else report(token&&[401,403,404].includes(e.status)?'Check GitHub editing permission · saved on device':local.pending?'GitHub unavailable · saved on device':'GitHub sync unavailable · using device copy');
+      }finally{busy=false;}
+    }
+    $('enableEditing').onclick=async()=>{
+      if(busy){report('Sync in progress. Try again in a moment.');return;}
+      const input=$('editorToken'),value=input.value.trim();
+      input.value='';
+      if(!value.startsWith('github_pat_')){report('Use a fine-grained GitHub token scoped to garden-atlas.');return;}
+      token=value;
+      localStorage.setItem(authKey,await pack(key,token,'atlas-editor'));
+      $('forgetEditor').hidden=false;report('Checking GitHub…');void pump();
+    };
+    $('forgetEditor').hidden=!token;
+    $('forgetEditor').onclick=()=>{token='';localStorage.removeItem(authKey);$('forgetEditor').hidden=true;report('Editing permission removed from this device');};
+    report('Checking GitHub…');void pump();
+    let lastRead=Date.now();
+    const check=()=>{if(!document.hidden&&Date.now()-lastRead>(token?15000:155000)){lastRead=Date.now();void pump();}};
+    setInterval(check,5000);window.addEventListener('online',pump);window.addEventListener('focus',check);
+    $('gardenRefresh').onclick=()=>{if(!conflict)void pump();};
+    return {download,save(project){
+      remember({...local,project:structuredClone(project),pending:true});
+      report(conflict?'Two edits need review':token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish');
+      if(token)soon();
+    },async resolve(useLocal){
+      if(!conflict||busy)return;
+      busy=true;
+      try{
+        const latest=await download();
+        if(!useLocal&&!latest.project){report('No shared edits yet');return;}
+        if(!useLocal)applyProject(latest.project);
+        remember({revision:latest.revision,project:useLocal?structuredClone(getProject()):latest.project,pending:useLocal});
+        conflict=false;soon(0);
+      }catch{report('Could not retrieve shared copy');}finally{busy=false;}
+    }};
+  }
+  return {data,request,connect,project:local.project};
+}
 form.addEventListener('submit',async event=>{
-  event.preventDefault();
-  button.disabled=true;
-  status.textContent='Opening your garden…';
-  const bytes=new TextEncoder().encode(form.elements.username.value.trim()+':'+form.elements.password.value);
-  const authorization='Basic '+btoa(String.fromCharCode(...bytes));
+  event.preventDefault();button.disabled=true;
+  const username=form.elements.username.value.toLowerCase().trim(),password=form.elements.password.value;
   form.elements.password.value='';
+  status.textContent='Opening your garden…';
   try{
-    const config=await fetch('./backend.json',{cache:'no-store'}).then(response=>response.json());
-    const endpoint=new URL(config.origin);
-    if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password)throw new Error('Invalid server configuration');
-    function request(path,options={}){
-      const url=new URL(path,endpoint);
-      if(url.origin!==endpoint.origin)throw new Error('Invalid server request');
-      const headers=new Headers(options.headers);
-      headers.set('Authorization',authorization);
-      return fetch(url,{...options,headers,redirect:'error'});
-    }
-    const response=await request('api/site',{cache:'no-store',signal:AbortSignal.timeout(12000)});
-    if(response.status===401){
-      status.textContent='Check your Garden Atlas username and password.';
-      form.elements.password.focus();
-      return;
-    }
-    if(!response.ok)throw new Error('Garden server unavailable');
-    usePagesGarden({data:await response.json(),request});
+    const config={salt:'046ce27db233d6ad7335ec1ea10a12c7'};
+    const file=await fetch('./garden.bin?v=86a82eeaf931');
+    if(!file.ok)throw new Error('Missing data');
+    const raw=await window.scrypt.scrypt(encoder.encode(password),encoder.encode(config.salt),16384,8,1,32);
+    const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);
+    raw.fill(0);
+    if(!['jake','randi'].includes(username))throw new DOMException('Invalid username','OperationError');
+    const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
+    usePagesGarden(await runtime(key,seed));
     document.body.classList.remove('pages-locked');
-    await import('./app.js?v=f7fc30591b4a');
+    await import('./app.js?v=432713f93042');
     form.remove();
-  }catch{
+  }catch(e){
     document.body.classList.add('pages-locked');
-    status.textContent='The private garden server could not be reached. Try again in a moment.';
+    status.textContent=e.name==='OperationError'?'Check your Garden Atlas username and password.':'Could not open the garden. Check your connection and browser storage, then reload.';
   }finally{button.disabled=false;}
 });

@@ -6,9 +6,9 @@ import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} fr
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=d98b81f6f7d3';
+import {plantCareChoices,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=0e6f5856a7db';
 import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
-import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js';
+import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
 const initial=includeFrontage(native.plants);
@@ -66,17 +66,19 @@ let rootPoint=null,rootCacheKey='';
 const omittedRoots=new Set(),stockSizes=new Map();
 const rootTexture=document.createElement('canvas');
 const rootView=()=>$('rootMap').checked&&(mode==='edit'||mode==='plan');
+const inGuide=()=>gardenView&&mode==='edit'&&$('setbacks').checked;
+const layerOn=id=>$(id).getAttribute('aria-pressed')==='true';
 const spacingView=()=>$('setbacks').checked||rootView();
 let plants=cloneSeed(), observations=[], tool='select', measurement=[], hover=null, date=reportDate, minute=720, mode='study', view='shadows', selected=null, spot=null, pending=null;
 let touchMeasure=null,measurementTouchUI=false;
 let drafts=[],activeDraftId=null,draftVisible=false;
 let cache=null, request=0, timer=null, toastTimer=null, move=null, keyPan=false;
 let zoom=1, panX=0, panY=0, frame={}, showContext=false, rotation=0;
-let gardenSync=null,hasLocalSave=false,gardenSyncConnecting=false;
+let gardenSync=null,hasLocalSave=false,gardenSyncConnecting=false,deviceNotice=false;
 const rotationStorage='garden-atlas-rotation';
 try{rotation=clamp(Number(localStorage.getItem(rotationStorage))||0,-180,180);}catch{}
 try {
-  const saved=pagesGarden?null:JSON.parse(localStorage.getItem(storage));
+  const saved=pagesGarden?pagesGarden.project:JSON.parse(localStorage.getItem(storage));
   if(validProject(saved)){hasLocalSave=true;plants=upgradePlants(saved);observations=readObservations(saved);inventoryEdits=saved.inventoryEdits??{};restoreSite(saved);loadDrafts(saved);}
 }catch{}
 const photo=new Image();
@@ -692,7 +694,7 @@ function project(){
 }
 function save(sync=true){
   hasLocalSave=true;
-  try{if(!pagesGarden)localStorage.setItem(storage,JSON.stringify(project()));$('saved').textContent=pagesGarden?'Syncing edits…':'Saved on this browser';}
+  try{if(!pagesGarden)localStorage.setItem(storage,JSON.stringify(project()));$('saved').textContent=pagesGarden?'Checking garden…':'Saved on this browser';}
   catch{ $('saved').textContent='Browser storage unavailable';toast('Export a backup to keep these edits.'); }
   traceOptions();
   renderDraftPanel();refreshHeat();renderList();updatePlantPanels();updateMapActions();draw();
@@ -734,7 +736,7 @@ function layout(){
   // Keep a stable map camera as panels open, move, and collapse.
   if(gardenView){
     const top=portrait?65:height<530?12:35;
-    const bottom=(mobile?76:84)+(mode==='water'||mode==='study'||spacingView()?46:0);
+    const bottom=(mobile?76:84)+(inGuide()&&width<=570?85:mode==='water'||mode==='study'||spacingView()?46:0);
     const left=0;
     const availableWidth=width-left;
     const availableHeight=height-top-bottom;
@@ -819,9 +821,16 @@ function plantSymbol(p){
   if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
   if(p.kind==='tree'&&(spacingView()||!$('treeCanopies').checked||(gardenView&&(mode==='water'||mode==='study')))){
-    ctx.fillStyle=emphasized?'#ae581e':'#4c6a51';
-    ctx.strokeStyle='#fffdf7';ctx.lineWidth=.9/frame.k;
-    circle(p.x,p.y,(emphasized?5:2.4)/frame.k);ctx.fill();ctx.stroke();
+    ctx.save();ctx.translate(p.x,p.y);
+    const unit=(p.neighbor?.73:1)*clamp(frame.k*.09+.68,.76,1.14)/frame.k;
+    ctx.scale(unit,unit);circle(0,0,7.8);
+    ctx.fillStyle=selectedPlant||highlighted?'#994b21':p.evergreen?'#164c40':'#38644c';
+    ctx.strokeStyle='#fffdf4';ctx.lineWidth=1.25;ctx.fill();ctx.stroke();
+    ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,1);ctx.lineTo(0,5);ctx.stroke();
+    ctx.beginPath();
+    if(p.evergreen){ctx.moveTo(0,-5.7);ctx.lineTo(4.45,2.6);ctx.lineTo(-4.45,2.6);ctx.closePath();}
+    else{for(const [x,y] of [[-1.9,0],[1.9,0],[0,-2.4]]){ctx.moveTo(x+2.7,y);ctx.arc(x,y,2.7,0,Math.PI*2);}}
+    ctx.fillStyle='#e2f3c9';ctx.fill();ctx.restore();
     if(emphasized&&!gardenView)labelPlant(p,8/frame.k);
     return;
   }
@@ -1108,6 +1117,15 @@ function draw(){
     ctx.imageSmoothingEnabled=true;ctx.restore();
   }
   if(mode==='water')drawWater(k);
+  if(rootView())drawRootMap(k);
+  if(inGuide()){
+    if(layerOn('guideSun')&&guideStudy){
+      ctx.save();path(ctx,gardenLot);ctx.clip();ctx.globalAlpha=.78;
+      ctx.drawImage(guideTexture,rect.x,rect.y,gridW*cell,gridH*cell);ctx.restore();
+    }
+    if(layerOn('guideWater'))drawWater(k,'flow');
+    if(layerOn('guideRoots')){ctx.save();if(layerOn('guideSun')||layerOn('guideWater'))ctx.globalAlpha=.72;drawRootMap(k);ctx.restore();}
+  }
   ctx.save();ctx.setLineDash([3,1.4]);fill(gardenLot,null,'#3b5245');ctx.restore();
   for(const b of buildings.filter(b=>b.offsite&&(!gardenView||shadowVisible&&!useReference))){
     if(gardenView)fill(b.points,'#d4dbc9','#b2bca8');
@@ -1129,7 +1147,8 @@ function draw(){
   if($('canopies').checked||mode==='edit'&&!gardenView){
     ctx.save();
     if(mode==='water')ctx.globalAlpha=.35;
-    plants.map(shown).sort((a,b)=>b.width-a.width).forEach(plantSymbol);
+    const smallTrees=spacingView()||!$('treeCanopies').checked;
+    plants.map(shown).sort((a,b)=>(smallTrees&&Number(a.kind==='tree')-Number(b.kind==='tree'))||b.width-a.width).forEach(plantSymbol);
     ctx.restore();
   }
   for(const b of buildings.filter(b=>b.label&&(!b.offsite||!gardenView&&(showContext||b.localContext)))){
@@ -1141,8 +1160,8 @@ function draw(){
     ctx.strokeText(b.name,0,0);ctx.fillText(b.name,0,0);ctx.restore();
   }
   [...visibleDraftPlants()].sort((a,b)=>b.width-a.width).forEach(draftSymbol);
-  if(rootView())drawRootMap(k);
-  if($('setbacks').checked)drawSetbacks(k);
+
+  if($('setbacks').checked&&(!inGuide()||layerOn('guideRings')))drawSetbacks(k);
   if(gardenView&&spacingView()){
     if(rootPoint&&mode==='edit'){
       ctx.save();circle(...rootPoint,5/k);ctx.fillStyle='#fffaf2';ctx.fill();
@@ -1244,18 +1263,21 @@ function cancelStudy(){
   calculation=null;pendingStudyKey='';
 }
 async function refreshHeat(){
-  if(gardenView&&mode!=='study')return;
+  const guide=inGuide();
+  if(gardenView&&mode!=='study'&&!guide)return;
   const busy=$('busy');
-  if(mode==='site'||(view==='shadows'&&(gardenView||!spot))){
+  if(mode==='site'||(!guide&&view==='shadows'&&(gardenView||!spot))){
     cancelStudy();busy.textContent='';return;
   }
-  const windowMode=activeMode();
-  const samples=datesFor(windowMode,dateControlsEnabled()?date:reportDate);
+  const windowMode=guide?'summer':activeMode();
+  const samples=datesFor(windowMode,guide?reportDate:dateControlsEnabled()?date:reportDate);
   const objects=model(),structures=shadeStructures(),terrain=native.terrain;
   const key=JSON.stringify([studyCacheVersion,gardenLot,samples,rect.x,rect.y,cell,gridW,gridH,terrain,
     objects.map(p=>[p.x,p.y,p.width,p.height,p.crownBase,p.density,p.leafOffDensity,Boolean(p.evergreen),Boolean(p.groundCrown)]),
     structures.map(s=>[s.height,s.points,s.centerline,s.kind,s.thickness])]);
-  if(pendingStudyKey===key)return;
+  if(pendingStudyKey===key&&guide===pendingGuide)return;
+  pendingGuide=guide;
+  if(guide&&guideStudy?.key!==key)guideStudy=null;
   cancelStudy();
   const id=request;
   activeKey=key;
@@ -1267,7 +1289,10 @@ async function refreshHeat(){
     cache=result;cache.key=key;
     studyCache.set(key,cache);
     if(studyCache.size>12)studyCache.delete(studyCache.keys().next().value);
-    busy.textContent='';paintHeat();renderSpot();draw();
+    busy.textContent='';
+    if(guide){prepareGuide(cache);updateGardenCard();}
+    else{paintHeat();renderSpot();}
+    draw();
   }
   if(cache){finish(cache);return;}
   pendingStudyKey=key;
@@ -1676,7 +1701,10 @@ const spacingFeet=value=>Number(value.toFixed(1))+' ft';
 const spacingLabel=p=>p.name;
 const stockKey=p=>p.kind+'-'+plantKey(p.name);
 function actualStock(p){return {...p,stock:stockSizes.get(stockKey(p))??p.stock};}
-const spacingFor=p=>spacingProfile(p,careForGardenPlant(p));
+function spacingFor(p,care=careForGardenPlant(p)){
+  const [sunNeed,waterNeed]=scheduleNeeds(p,inventoryByKey.get(p.inventoryKey));
+  return {...spacingProfile(p,care),sunNeed:sunNeed||care?.profile.light.join(' / '),waterNeed};
+}
 function populateClearanceChoices(){
   const kind=$('clearanceKind').value,list=$('clearanceTree'),previous=list.value;
   const [name,stock]=spacingDefaults[kind];
@@ -1688,7 +1716,7 @@ function populateClearanceChoices(){
   }
   if(kind==='tree'){
     for(const {name,care} of plantCareChoices()){
-      if(treeStockDefaults[care.profile.slug])include(spacingProfile({name,kind},care));
+      if(treeStockDefaults[care.profile.slug])include(spacingFor({name,kind},care));
     }
   }
   for(const entry of myPlantEntries()){
@@ -1723,7 +1751,10 @@ function chooseGardenView(view){
   $('rootMap').checked=view==='roots';
   $('setbacks').checked=view==='space';
   if(view!=='roots')omittedRoots.clear();
-  if(view==='space')populateClearanceChoices();
+  if(view==='space'){
+    populateClearanceChoices();selected=null;plantHighlight=null;highlightedPlants.clear();
+    void refreshHeat();
+  }else if(pendingGuide){cancelStudy();$('busy').textContent='';}
   updateClearanceControls();updateMapActions();draw();
 }
 function updateClearanceControls(){
@@ -1732,15 +1763,16 @@ function updateClearanceControls(){
   for(const button of document.querySelectorAll('[data-garden-view]')){
     button.setAttribute('aria-pressed',String(button.dataset.gardenView===view));
   }
-  $('spaceOptions').hidden=!$('setbacks').checked||mode!=='edit';
+  $('guideTools').hidden=$('spaceOptions').hidden=!$('setbacks').checked||mode!=='edit';
   $('showCrowns').hidden=view!=='plants';
   $('viewCrowns').checked=$('treeCanopies').checked;
   $('setSpace').hidden=view!=='space';
-  $('plantViewHint').textContent=view==='space'?'Tap a trunk to check its caution ring or tap soil to check planting space.':
+  $('plantViewHint').textContent=view==='space'?'Tap the garden for a rating. Choose a variety to match its light and water needs.':
     view==='roots'?'Tap the soil to compare root pressure, or a tree to preview its removal.':'Tap a plant for care and sunlight details.';
   $('treeCanopies').disabled=spacingView();
   $('rootLegend').hidden=!rootView();
   $('rootHelp').hidden=!$('rootMap').checked;
+  $('rootMap').closest('label').hidden=inGuide();
   $('restoreRoots').hidden=!omittedRoots.size;
   $('restoreRoots').textContent=omittedRoots.size+' omitted · Reset';
   const field=$('clearanceField');
@@ -1764,12 +1796,12 @@ function updateClearanceControls(){
     'Hand planting · allow 3 ft from bark to pocket edge';
   $('clearanceTip').textContent=guide+'. Move the hole if you find large roots.';
 }
-function setbackTrees(exclude,baseline=false){
-  return [...plants,...visibleDraftPlants()].filter(p=>p!==exclude&&p.kind==='tree'&&(!p.neighbor||showMappedNeighbor(p))&&
+function setbackPlants(exclude,baseline=false){
+  return [...plants,...visibleDraftPlants()].filter(p=>p!==exclude&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&(!p.neighbor||showMappedNeighbor(p))&&
     (baseline||!rootView()||!omittedRoots.has(p.id)));
 }
 function rootReport([x,y],exclude){
-  const trees=setbackTrees(exclude,true);
+  const trees=setbackPlants(exclude,true);
   const ranked=trees.map(tree=>({tree,weight:rootInfluence(rootSource(tree),x,y)}))
     .sort((a,b)=>b.weight-a.weight);
   const active=ranked.filter(r=>!rootView()||!omittedRoots.has(r.tree.id));
@@ -1781,8 +1813,8 @@ function rootReport([x,y],exclude){
   return rootBand(score)+' competition'+change+(top?' · '+top:'');
 }
 function drawRootMap(k){
-  const sources=setbackTrees(movingForSpacing()).map(rootSource);
-  const key=JSON.stringify(sources.map(p=>[p.x,p.y,p.scale2]));
+  const sources=setbackPlants(movingForSpacing()).map(rootSource);
+  const key=JSON.stringify(sources.map(p=>[p.x,p.y,p.scale2,p.weight]));
   if(key!==rootCacheKey){
     rootTexture.width=gridW;rootTexture.height=gridH;
     const painter=rootTexture.getContext('2d'),image=painter.createImageData(gridW,gridH);
@@ -1805,8 +1837,8 @@ function drawRootMap(k){
   ctx.drawImage(rootTexture,rect.x,rect.y,gridW*cell,gridH*cell);
   ctx.restore();
   ctx.lineWidth=1/k;ctx.strokeStyle='#fff9eb';ctx.fillStyle='#453126';
-  for(const {x,y} of sources){circle(x,y,2.5/k);ctx.fill();ctx.stroke();}
-  for(const tree of setbackTrees(null,true))if(omittedRoots.has(tree.id)){
+  if(inGuide()){ctx.restore();return;}
+  for(const tree of setbackPlants(null,true))if(omittedRoots.has(tree.id)){
     circle(tree.x,tree.y,4/k);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#754531';ctx.stroke();
   }
   const focus=sources.find(p=>p.tree.id===selected);
@@ -1820,7 +1852,7 @@ function traceSetbackEdge(ring,rings){
   const {x,y,radius:r}=ring,turn=2*Math.PI;
   let arcs=[[0,turn]];
   for(const other of rings){
-    if(other===ring)continue;
+    if(other===ring||Math.abs(other.x-x)>r+other.radius||Math.abs(other.y-y)>r+other.radius)continue;
     const dx=other.x-x,dy=other.y-y,d=Math.hypot(dx,dy),R=other.radius;
     if(d===0&&r===R){if(other.id<ring.id)return;continue;}
     if(d+r<=R)return;
@@ -1849,7 +1881,7 @@ function drawSetbacks(k){
   const rings=[];
   // Fill once so overlapping trees don't artificially darken the garden.
   ctx.beginPath();
-  for(const tree of setbackTrees(movingForSpacing())){
+  for(const tree of setbackPlants(movingForSpacing())){
     const {radius}=plantingSetback(tree,candidate);
     if(radius<=0)continue;
     rings.push({x:tree.x,y:tree.y,radius,id:tree.id});
@@ -1869,19 +1901,23 @@ function drawSetbacks(k){
   }
   ctx.restore();
 }
-function spacingAt([x,y],candidate,exclude){
+function spacingLimit([x,y],candidate,exclude){
   let limiting=null;
-  for(const tree of setbackTrees(exclude)){
+  for(const tree of setbackPlants(exclude)){
     const {radius}=plantingSetback(tree,candidate);
     if(!radius)continue;
     const distance=Math.hypot(tree.x-x,tree.y-y),margin=distance-radius;
     if(!limiting||margin<limiting.margin)limiting={tree,radius,distance,margin};
   }
+  return limiting;
+}
+function spacingAt(point,candidate,exclude){
+  const limiting=spacingLimit(point,candidate,exclude);
   if(!limiting)return '';
   const {tree,radius,distance,margin}=limiting;
   const check=margin<0?'Inside by ':'Outside by ';
   return check+spacingFeet(Math.abs(margin))+' · '+tree.name+'\n'+
-    spacingFeet(radius)+' caution ring · '+spacingFeet(distance)+' to trunk center';
+    spacingFeet(radius)+' caution ring · '+spacingFeet(distance)+(tree.kind==='tree'?' to trunk center':' to plant center');
 }
 function finishSetbackPlacement(plant){
   if(!$('setbacks').checked){
@@ -1920,7 +1956,16 @@ function updateSpacingReadout(){
     const candidate=clearanceCandidate();
     if(placing)lines.push(candidate.stock+' in root ball · check the dashed rings before digging');
     else if(mode==='study'&&spot)lines.push(spacingAt(spot,candidate));
-    else if(rootPoint)lines.push(spacingAt(rootPoint,candidate));
+    else if(rootPoint){
+      if(!inGuide())lines.push(spacingAt(rootPoint,candidate));
+      else{
+        const limit=spacingLimit(rootPoint,candidate);
+        if(limit&&limit.margin<0&&limit.tree.kind==='tree'){
+          const {radius,fromBark,reason}=plantingSetback(limit.tree,candidate);
+          lines.push(spacingFeet(radius)+' for '+candidate.name+' from trunk center · '+(fromBark==null?reason:spacingFeet(fromBark)+' from bark'));
+        }
+      }
+    }
     else if(tree&&!(rootView()&&omittedRoots.has(tree.id))){
       const {radius,fromBark,reason}=plantingSetback(tree,candidate);
       lines.push(spacingFeet(radius)+' for '+candidate.name+' from trunk center');
@@ -2640,13 +2685,11 @@ function activatePoint(point,touch=false){
     }else if(pending)add(point);
     else if(spacingView()&&gardenView&&mode==='edit'){
       const [x,y]=point;
-      const closest=setbackTrees(null,true).map(p=>({p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
+      const closest=setbackPlants(null,true).map(p=>({p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
       rootPoint=null;
       // A phone's normal hit area can swallow an entire flower ring at yard scale.
       const reach=(touch?10:6)/frame.k;
-      const hit=closest&&$('setbacks').checked&&!rootView()?
-        Math.min(reach,Math.max(2,plantingSetback(closest.p,clearanceCandidate()).radius*.6)):reach;
-      if(closest&&closest.d<=hit)choose(closest.p.id);
+      if(!inGuide()&&closest&&closest.d<=reach)choose(closest.p.id);
       else{rootPoint=inside(x,y,gardenLot)&&!roofs.some(r=>inside(x,y,r.points))?point:null;choose(null);}
     }else choose(plantAt(point,touch?12:7)?.id??null);
   }else{
@@ -2711,6 +2754,7 @@ for(const id of ['aerial','survey','canopies','treeCanopies','neighbors','setbac
     if(id==='proposed'||id==='mature'){refreshHeat();renderSpot();}
     if(id==='survey'&&$('survey').checked)$('aerial').checked=false;
     if(id==='aerial'&&$('aerial').checked)$('survey').checked=false;
+    if(id==='setbacks'&&gardenView&&mode==='edit'){chooseGardenView($('setbacks').checked?'space':'plants');return;}
     if(id==='setbacks'){if(gardenView&&$('setbacks').checked&&mode!=='edit'){setGardenTask('edit');chooseGardenView('space');return;}if(!spacingView())rootPoint=null;updateClearanceControls();if(gardenView)updateGardenCard();}
     if(id==='dapple'){legend();paintHeat();}
     draw();
@@ -2814,10 +2858,14 @@ $('stockDiameter').oninput=()=>{
   if(field.value==='')stockSizes.delete(key);
   else if(field.validity.valid)stockSizes.set(key,field.valueAsNumber);
   else return;
-  updateClearanceControls();draw();
+  updateClearanceControls();updateGardenCard();draw();
 };
 $('stockDiameter').onblur=()=>updateClearanceControls();
 $('rootMap').onchange=()=>{
+  if(inGuide()){
+    $('guideRoots').setAttribute('aria-pressed',String($('rootMap').checked));
+    $('rootMap').checked=false;draw();return;
+  }
   rootPoint=null;
   if(!$('rootMap').checked)omittedRoots.clear();
   if($('rootMap').checked&&mode!=='edit'&&mode!=='plan'){
@@ -3428,11 +3476,64 @@ function addAnotherGardenPlant(){
   startPlant({...source,name:entry.plant.name,location:'',note},{keepHighlight:true});
   draw();
 }
+let guideStudy=null,pendingGuide=false;
+const guideTexture=document.createElement('canvas');
+for(const button of $('guideLayers').children){
+  button.onclick=()=>{button.setAttribute('aria-pressed',String(!layerOn(button.id)));draw();};
+}
+// Keep physical beam hours separate from the warm-climate planting index.
+const guideLight=(data,i)=>valuesAt(data,i,'both','beam')+.25*valuesAt(data,i,'pm','beam');
+function prepareGuide(data){
+  if(guideStudy===data)return;
+  guideStudy=data;
+  guideTexture.width=gridW;guideTexture.height=gridH;
+  const painter=guideTexture.getContext('2d'),image=painter.createImageData(gridW,gridH);
+  for(let i=0;i<total;i++)if(onLot[i])image.data.set([...heatRGB(guideLight(data,i),'beam'),255],4*i);
+  painter.putImageData(image,0,0);
+}
+function showGuideRating(){
+  const [x,y]=rootPoint,c=clearanceCandidate();
+  const i=clamp(Math.floor((x-rect.x)/cell),0,gridW-1)+gridW*clamp(Math.floor((y-rect.y)/cell),0,gridH-1);
+  const pressure=rootPressure(setbackPlants().map(rootSource),x,y);
+  const limit=spacingLimit(rootPoint,c);
+  const w=waterIndex(x,y),valid=w>=0&&waterBands[w+2]!==255;
+  const flow=valid?waterBands[w]/255:0,dip=valid?waterBands[w+1]/255:0;
+  const water=!valid?'Runoff unknown':(flow>.75?'High':flow>.42?'Moderate':'Low')+' runoff'+(dip>.5?' in a low spot':dip>.17?' in a slight dip':'');
+  const roots=rootBand(pressure).toLowerCase()+' root competition';
+  const hard=geometryAt(rootPoint,orderedAreas.filter(f=>f.kind==='concrete'||f.kind==='deck'),frame.k);
+  const spacing=limit?.margin<0?'Inside '+limit.tree.name+' spacing by '+spacingFeet(-limit.margin):'Outside caution rings';
+  if(!guideStudy){
+    showGardenCard('Checking summer sun…',water+' · '+roots+' · '+spacing,'',null);return;
+  }
+  const band=category(guideLight(guideStudy,i));
+  const need=(c.sunNeed||'').toLowerCase().replace(/partial/g,'part').replace(/dappled light/g,'part shade');
+  const preferred=labels.map((l,n)=>[l.toLowerCase(),n]).filter(([l])=>l==='shade'?/(^|[/, ])(full )?shade\b/.test(need.replace(/(deep|part) shade/g,'')):need.includes(l)).map(([,n])=>n);
+  if(preferred.includes(0))preferred.push(1);
+  const mismatch=preferred.length?Math.min(...preferred.map(n=>Math.abs(n-band))):0;
+  const wetRisk=valid&&(dip>.5||flow>.75)&&!/wet|flood/i.test(c.waterNeed||'');
+  const waterPenalty=wetRisk?(/dry|low/i.test(c.waterNeed||'')?2:1):0;
+  const spacePenalty=limit?.margin<0?2+3*Math.min(1,-limit.margin/limit.radius):0;
+  const score=hard?0:Math.round(clamp(10-spacePenalty-Math.min(4,Math.sqrt(pressure)*3.4)-Math.min(5,mismatch*2)-waterPenalty,0,10));
+  const light=labels[band]+(mismatch?' instead of '+c.sunNeed.toLowerCase():preferred.length?' suits '+c.name:'');
+  const reason=(hard?siteKinds[hard.kind]+' · no in-ground planting. ':'')+light+'. '+water+', '+roots+'. '+(hard?'':spacing+'.');
+  showGardenCard(score+'/10',reason,'Why?',()=>{
+    $('guideDetail').textContent=reason+' '+(limit?spacingAt(rootPoint,c)+'. ':'')+
+      'Summer sun equivalent averages '+valuesAt(guideStudy,i,'am','beam').toFixed(1)+' h AM and '+valuesAt(guideStudy,i,'pm','beam').toFixed(1)+' h PM. The Atlanta guide gives afternoon exposure 25% extra weight. '+
+      (c.waterNeed?'Water preference · '+c.waterNeed+'. ':'')+
+      'Runoff and depressions describe terrain. Check soil moisture and roots before digging. Decking and concrete score zero. For soil, the score starts at 10 and subtracts up to 5 for spacing, 4 for root pressure, 5 for light mismatch and 2 for drainage risk. Unknown preferences are skipped.';
+    showGardenPanel('guideInfo','Planting Guide · '+c.name);
+  });
+  const summary=$('gardenSummary');summary.classList.add('guideRating');
+  const caption=document.createElement('span');caption.textContent=preferred.length?'Plant fit':'Site fit';
+  summary.firstChild.prepend(caption);
+  summary.firstChild.setAttribute('aria-label','Planting rating '+score+' out of 10');
+}
 function updateGardenCard(){
   if(!gardenView)return;
   const plant=plants.find(p=>p.id===selected);
   const placing=pending||movingPlant;
   document.body.classList.toggle('garden-place',Boolean(placing)||tool==='measure');
+  $('gardenSummary').classList.remove('guideRating');
   $('gardenCard').hidden=true;
   $('gardenSunHere').hidden=true;
   $('gardenAddAnother').hidden=true;
@@ -3457,8 +3558,8 @@ function updateGardenCard(){
     if(!gardenReadout)showGardenCard('Checking the light…','', '',null);
     else showGardenCard(gardenReadout.title,gardenReadout.detail,'Details',()=>showGardenPanel('spotPanel','Light at this spot'));
   }else if(spacingView()&&rootPoint){
-    if(rootView())showGardenCard('Root competition here','Estimated from nearby trunks','',null);
-    else showGardenCard('Planting space · '+clearanceCandidate().name,'Check for large roots before digging.','',null);
+    if(rootView())showGardenCard('Root competition here','Estimated from all nearby plants','',null);
+    else showGuideRating();
   }else if(mode==='edit'&&plant){
     offerPlantCare(plant);
     $('gardenSunHere').hidden=!canInspectPlantLight(plant);
@@ -3553,9 +3654,9 @@ function waterIndex(x,y){
   const i=Math.round((x-x0)/step),j=Math.round((y-y0)/step);
   return i>=0&&i<w&&j>=0&&j<h?3*(j*w+i):-1;
 }
-function drawWater(k){
-  const {w,h,step,x,y}=waterGrid,flow=waterLayer==='flow';
-  if(!waterMaps.has(waterLayer)){
+function drawWater(k,layer=waterLayer){
+  const {w,h,step,x,y}=waterGrid,flow=layer==='flow';
+  if(!waterMaps.has(layer)){
     const raster=document.createElement('canvas');
     raster.width=w;raster.height=h;
     const painter=raster.getContext('2d'),rgba=painter.createImageData(w,h);
@@ -3564,11 +3665,11 @@ function drawWater(k){
       const t=waterBands[3*i+(flow?0:1)]/255;
       rgba.data.set([119-105*t,224-139*t,214-65*t,36+194*t],4*i);
     }
-    painter.putImageData(rgba,0,0);waterMaps.set(waterLayer,raster);
+    painter.putImageData(rgba,0,0);waterMaps.set(layer,raster);
   }
   ctx.save();path(ctx,gardenLot);ctx.clip();
-  ctx.drawImage(waterMaps.get(waterLayer),x-step/2,y-step/2,w*step,h*step);
-  if($('flowArrows').checked){
+  ctx.drawImage(waterMaps.get(layer),x-step/2,y-step/2,w*step,h*step);
+  if(!inGuide()&&$('flowArrows').checked){
     const stride=Math.max(3,Math.ceil(32/(step*k)));
     for(let j=2;j<h;j+=stride)for(let i=2;i<w;i+=stride){
       const angle=waterBands[3*(j*w+i)+2];
@@ -3669,6 +3770,7 @@ function setGardenTask(task){
   if(task==='edit'&&lastPlantView!=='plants'&&!spacingView())chooseGardenView(lastPlantView);
   updateDock();
   if(sunlight)studyInGarden();
+  else if(inGuide())void refreshHeat();
   else {
     cancelStudy();$('busy').textContent='';
   }
@@ -3716,7 +3818,7 @@ for(const button of document.querySelectorAll('[data-garden-view]')){
 }
 $('spaceOptions').onclick=()=>{
   toggleOptions(false);toggleGardenMenu(false);
-  showGardenPanel('clearanceField','Planting space');
+  showGardenPanel('clearanceField','Planting Guide');
 };
 $('gardenHome').onclick=()=>chooseWorkspace('edit');
 $('gardenLight').onclick=()=>chooseWorkspace('study');
@@ -3775,13 +3877,13 @@ async function startGardenSync(){
   if(gardenSync||gardenSyncConnecting)return;
   gardenSyncConnecting=true;
   try{
-    gardenSync=await connectGardenSync({
+    gardenSync=await (pagesGarden?.connect??connectGardenSync)({
       getProject:project,hasLocalProject:()=>hasLocalSave,validate:validProject,
       applyProject:data=>applyGardenProject(data,false),
       canApply:()=>!gardenDialog.open&&!$('scheduleEditor').open&&!scheduleImportDialog.open&&!pending&&!movingPlant&&!move&&!siteEditing&&!siteDrawing&&
         !$('draftForm').matches(':focus-within')&&!$('details').matches(':focus-within'),
       onStatus:({label,conflict})=>{
-        enableSharedStudies();
+        if(!pagesGarden?.connect)enableSharedStudies();
         $('saved').textContent=label;
         $('gardenSyncStatus').textContent=label;
         if(conflict&&$('gardenSyncConflict').hidden)toast('Shared edits need review. Open More → Shared garden.');
@@ -3795,7 +3897,14 @@ async function startGardenSync(){
 }
 $('gardenZoomIn').onclick=()=>$('zoomIn').click();
 $('gardenZoomOut').onclick=()=>$('zoomOut').click();
-$('gardenFit').onclick=()=>$('resetView').click();
+$('gardenFit').onclick=()=>{
+  const [[x,y],[x2,y2]]=gardenLot;
+  const axis=Math.atan2(y-y2,x-x2)*180/Math.PI;
+  showContext=false;$('fitContext').setAttribute('aria-pressed','false');
+  changeRotation(Math.round((frame.height>frame.width?90:0)-axis));
+  closeGardenPanel();
+};
+$('sizeNorth').onclick=()=>{changeRotation(0);closeGardenPanel();};
 function updateRotationControls(){
   $('gardenAngle').value=rotation;
   $('gardenAngleLabel').textContent=rotation===0?'North up':Math.abs(rotation)+'° '+(rotation>0?'clockwise':'counterclockwise');

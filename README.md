@@ -1,3 +1,3 @@
 # Garden Atlas
 
-A GitHub Pages frontend for a shared garden plan. The map, imagery, inventory and saved edits come from a password-protected companion server after sign-in. The Pages repository contains the interface and the address of that server.
+GitHub Pages hosts the interface and encrypted starter garden. The garden-data branch holds encrypted edits and their history. Browsers can open the plan and save locally without a companion server. Shared publishing requires repository Contents write access on the editing device.

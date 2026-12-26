@@ -1111,6 +1111,46 @@ body.map-only .site-draw-hud { display: none; }
   #gardenUI #gardenOptions #gardenSunControls {gap:5px}
   #gardenUI #gardenOptions #gardenSunControls :is(select,input[type=date]) {min-height:34px;font-size:14px}
 }
+/* Planting Guide */
+#gardenUI #guideTools {display:flex;align-items:center;border-radius:26px;padding:4px;max-width:100%;gap:4px}
+#gardenUI #guideTools[hidden],#gardenBottom:has(#gardenOptions:not([hidden])) #guideTools {display:none}
+#gardenUI #guideLayers {display:flex;gap:2px}
+#gardenUI #guideLayers button {border-radius:20px;min-height:36px;padding:0 12px;font-size:13px;background:#edf2e9}
+#gardenUI #guideLayers button[aria-pressed=true] {background:#376248;color:#fff}
+#gardenUI #guideLayers #guideSun[aria-pressed=true] {background:#955412}
+#gardenUI #guideLayers #guideWater[aria-pressed=true] {background:#176078}
+#gardenUI #guideLayers #guideRoots[aria-pressed=true] {background:#893e39}
+#gardenUI #gardenBottom #guideTools #spaceOptions {flex:1;min-width:0;max-width:240px;background:#fffdf6}
+#gardenUI #guideTools #spaceChoice {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#gardenSummary.guideRating {display:flex;align-items:center;gap:12px}
+#gardenSummary.guideRating strong {font:600 30px/1.1 Georgia,serif;letter-spacing:-1px;white-space:nowrap;color:#214e39}
+#gardenSummary.guideRating small {line-height:1.4;margin:0;font-size:13px}
+#guideDetail {line-height:1.6;white-space:pre-line}
+#gardenUI #mapSize button {padding-inline:8px}
+#gardenUI #mapSize :is(#sizeDown,#sizeUp) {flex:0 0 40px}
+@media(max-width:570px) {
+  #gardenUI #guideTools {flex-direction:column;gap:0;border-radius:22px}
+  #gardenUI #guideLayers button {min-height:38px}
+  #gardenUI #gardenBottom #guideTools #spaceOptions {max-width:100%;min-height:33px}
+  #gardenUI #gardenBottom:has(#guideTools:not([hidden])) #gardenCard {max-height:calc(100dvh - 245px)}
+  #gardenSummary.guideRating {gap:8px}
+  #gardenSummary.guideRating strong {font-size:25px}
+  #gardenUI #gardenTopTools {gap:3px}
+  #gardenUI #gardenTopTools button {width:39px;height:40px;min-height:40px}
+}
+@media(max-height:470px) {
+  #gardenUI #gardenBottom:has(#guideTools:not([hidden])) #gardenCard {max-height:calc(100dvh - 172px)}
+  #gardenSummary.guideRating small {font-size:12px}
+}
+
+#gardenSummary.guideRating strong span {display:block;text-transform:uppercase;letter-spacing:.09em;font:600 10px/1.5 system-ui;text-align:center}
+#gardenUI #gardenBottom #gardenCard:has(.guideRating) #spacingReadout {font-size:11px;color:#78471b;margin-top:4px}
+#gardenUI #gardenBottom #gardenCard:has(.guideRating) #gardenCardActions {flex:0 0 auto}
+#gardenUI #gardenBottom #gardenCard:has(.guideRating) #gardenAction {padding:0 9px}
+@media(max-width:380px){
+  #gardenUI #gardenCard:has(.guideRating) {position:relative;gap:4px;padding:9px}
+  #gardenSummary.guideRating small {font-size:12px}
+}
 body.pages-locked {
   display:grid;
   place-items:center;
@@ -1133,3 +1173,8 @@ body.pages-locked > :not(#pagesSignin) {display:none!important}
 #pagesSignin button {min-height:46px;width:100%;margin-top:4px}
 #pagesSignin [role=status] {font-size:14px;line-height:1.4;margin:12px 0 0}
 #pagesSignin [role=status]:empty {display:none}
+#githubSettings {padding:12px 0;line-height:1.5;font-size:14px}
+#githubSettings details {margin-top:12px}
+#githubSettings summary {cursor:pointer;font-weight:600}
+#githubSettings input {width:100%;display:block;margin:6px 0}
+#githubSettings button {background:#ebf2e6;padding:8px 12px;margin-bottom:5px}

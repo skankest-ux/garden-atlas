@@ -324,6 +324,15 @@ export function hasShrubClearanceOverride(p){
 // A screening model for establishment today. Diameter classes are rough
 // fallbacks, never inferred from canopy spread. Proposed trees are young stock.
 export function rootSource(tree){
+  // Relative pressure, scaled to a short, local zone for smaller plantings.
+  // Width is a proxy for establishment, not a measured root system.
+  if(tree.kind&&tree.kind!=='tree'){
+    const shrub=tree.kind==='shrub',mass=tree.kind==='mass';
+    const width=Math.max(.4,Number(tree.width)||(shrub?4:1.5));
+    const scale=shrub?Math.min(5,.85+.42*width):Math.min(mass?2.5:1.6,.45+.3*width);
+    const weight=shrub?Math.min(.48,.16+.04*width):Math.min(mass?.09:.14,.04+.026*width);
+    return {tree,x:tree.x,y:tree.y,scale2:scale*scale,weight};
+  }
   const measured=Number.isFinite(tree.trunkDiameter)&&tree.trunkDiameter>0;
   const diameter=measured?tree.trunkDiameter:tree.status==='proposed'?2:
     tree.height>=70?26:tree.height>=40?18:tree.height>=20?10:tree.height>0?4:12;
@@ -335,7 +344,7 @@ export function rootSource(tree){
 export function rootInfluence(source,x,y){
   const dx=x-source.x,dy=y-source.y;
   const w=source.scale2/(source.scale2+dx*dx+dy*dy);
-  return w*w;
+  return (source.weight??1)*w*w;
 }
 export function rootPressure(sources,x,y){
   let sum=0;
@@ -351,6 +360,14 @@ export function rootBand(value){
 // shade guidance concerns major roots, not a universal shrub spacing rule.
 // Reserve the conservative five-diameter buffer for new tree excavation.
 export function plantingSetback(tree,candidate){
+  if(tree.kind&&tree.kind!=='tree'){
+    const shrub=tree.kind==='shrub';
+    const stock=candidate.stock??spacingProfile(candidate).stock;
+    const hole=stock/(candidate.kind==='tree'||candidate.kind==='shrub'?12:24);
+    const width=Math.max(.4,Number(tree.width)||(shrub?4:1.5));
+    const pocket=shrub?Math.min(4,.5+width*.32):Math.min(1.5,.2+width*.22);
+    return {radius:pocket+hole,reason:'Plant base and planting hole'};
+  }
   if(candidate.kind==='tree'&&hasTreeClearanceOverride(tree))return {radius:tree.treeClearance,reason:'Tree override'};
   if(candidate.kind==='shrub'&&hasShrubClearanceOverride(tree))return {radius:tree.clearance,reason:'Shrub override'};
   const {diameter,measured}=rootSource(tree);
