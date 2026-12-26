@@ -6,7 +6,7 @@ import {} from './plant-recipes.js?v=87a82064b855';
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js?v=8476f0132229';
-import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=cf2e3a767f77';
+import {indexScheduleStock,scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=9044fe473d70';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
@@ -39,13 +39,19 @@ function today(){
 const timeLabel=m=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'}).format(new Date(Date.UTC(2025,0,1,0,Math.round(m))));
 const clamp=(m,a,b)=>Math.max(a,Math.min(b,m));
 const cloneSeed=()=>identifyMappedPlants(structuredClone(initial),initial);
-const validPlants=list=>Array.isArray(list)&&list.length<=3000&&
+const plantLimit=3000;
+function roomForPlant(list){
+  if(list.length<plantLimit)return true;
+  alert('This plan has reached the 3,000 plant limit. Remove a plant before adding another.');
+  return false;
+}
+const validPlants=(list,limit)=>Array.isArray(list)&&list.length<=limit&&
   new Set(list.map(p=>p?.id)).size===list.length&&list.every(p=>
     p&&typeof p.id==='string'&&typeof p.name==='string'&&['tree','shrub','mass','grass','fern','perennial'].includes(p.kind)&&
     ['existing','proposed'].includes(p.status)&&['x','y','height','width','matureWidth','crownBase','density','clearance'].every(k=>Number.isFinite(p[k]))&&
     (p.trunkDiameter==null||Number.isFinite(p.trunkDiameter)&&p.trunkDiameter>=0&&p.trunkDiameter<=250)&&p.height>=0&&p.height<=250&&p.width>0&&p.width<=250&&p.matureWidth>0&&p.matureWidth<=250&&(p.treeClearance==null||(Number.isFinite(p.treeClearance)&&p.treeClearance>=0&&p.treeClearance<=150))&&p.crownBase>=0&&p.crownBase<=p.height&&p.density>=0&&p.density<=1&&(p.leafOffDensity==null||(Number.isFinite(p.leafOffDensity)&&p.leafOffDensity>=0&&p.leafOffDensity<=1))&&p.clearance>=0&&p.clearance<=150);
-function validProject(value){
-  if(value?.version!==2||!validPlants(value.plants)||!validSiteChanges(value.siteChanges))return false;
+function validProject(value,limit=plantLimit){
+  if(value?.version!==2||!validPlants(value.plants,limit)||!validSiteChanges(value.siteChanges))return false;
   if(value.inventoryEdits!==undefined&&(!value.inventoryEdits||Array.isArray(value.inventoryEdits)||typeof value.inventoryEdits!=='object'||
     !Object.entries(value.inventoryEdits).every(([key,fields])=>inventoryByKey.has(key)&&fields&&typeof fields==='object'&&!Array.isArray(fields)&&
       Object.entries(fields).every(([field,v])=>stockScheduleFields.includes(field)&&
@@ -55,7 +61,7 @@ function validProject(value){
   const draftIds=new Set(),names=new Set(),plantIds=new Set(value.plants.map(p=>p.id));
   for(const draft of value.drafts){
     if(!draft||typeof draft.id!=='string'||!draft.id||typeof draft.name!=='string'||!draft.name.trim()||
-       draft.name.length>70||draftIds.has(draft.id)||names.has(draft.name.toLowerCase())||!validPlants(draft.plants))return false;
+       draft.name.length>70||draftIds.has(draft.id)||names.has(draft.name.toLowerCase())||!validPlants(draft.plants,limit))return false;
     draftIds.add(draft.id);
     names.add(draft.name.toLowerCase());
     for(const p of draft.plants){
@@ -86,10 +92,19 @@ let zoom=1, panX=0, panY=0, frame={}, showContext=false, rotation=0;
 let gardenSync=null,hasLocalSave=false,gardenSyncConnecting=false,deviceNotice=false;
 const rotationStorage='garden-atlas-rotation';
 try{rotation=clamp(Number(localStorage.getItem(rotationStorage))||0,-180,180);}catch{}
+let deviceSnapshot=null;
 try {
-  const saved=pagesGarden?pagesGarden.project:JSON.parse(localStorage.getItem(storage));
-  if(validProject(saved)){hasLocalSave=true;plants=upgradePlants(saved);observations=readObservations(saved);inventoryEdits=saved.inventoryEdits??{};restoreSite(saved);loadDrafts(saved);}
-}catch{}
+  if(!pagesGarden)deviceSnapshot=localStorage.getItem(storage);
+  const saved=pagesGarden?pagesGarden.project:JSON.parse(deviceSnapshot);
+  if(saved!=null){
+    if(!validProject(saved,Infinity))throw Error('Invalid garden');
+    if(!validProject(saved))alert('This garden exceeds 3,000 plants. Export a backup now. Reduce each plan to 3,000 plants to resume saving.');
+    hasLocalSave=true;plants=upgradePlants(saved);observations=readObservations(saved);inventoryEdits=saved.inventoryEdits??{};restoreSite(saved);loadDrafts(saved);}
+}catch{
+  const message='Could not read the saved garden. Your device copy has been preserved. Reload to retry.';
+  if(!pagesGarden)alert(message);
+  throw Object.assign(Error(message),{gardenRecovery:true});
+}
 const photo=new Image();
 photo.onload=()=>{if($('aerial').checked)drawGesture();};
 photo.onerror=()=>{if($('aerial').checked)toast('Aerial image could not load');};
@@ -703,6 +718,7 @@ function project(){
   return {version:2,siteRevision:10,plants,drafts,activeDraftId,draftVisible,observations,structureHeights,siteChanges,inventoryEdits};
 }
 function save(sync=true){
+  const valid=validProject(project());
   // Edits, imports and shared updates all come through here.
   mapBackings.clear();
   plantResultsCache=null;
@@ -710,11 +726,26 @@ function save(sync=true){
   spacingListKind=null;
   scheduleSnapshot=null;
   hasLocalSave=true;
-  try{if(!pagesGarden)localStorage.setItem(storage,JSON.stringify(project()));$('saved').textContent=pagesGarden?'Checking garden…':'Saved on this browser';}
-  catch{ $('saved').textContent='Browser storage unavailable';toast('Export a backup to keep these edits.'); }
+  let persist=valid;
+  if(!valid){
+    $('gardenSyncStatus').textContent=$('saved').textContent='Not saved · check the 3,000 plant limit and garden data';
+    alert('Not saved. Check the 3,000 plant limit and export a backup.');
+  }else if(!pagesGarden){
+    try{
+      if(localStorage.getItem(storage)!==deviceSnapshot){
+        persist=false;
+        alert('Another tab saved changes. Export any edits here before reloading.');
+      }else{
+        const json=JSON.stringify(project());
+        localStorage.setItem(storage,json);
+        deviceSnapshot=json;
+      }
+    }catch{persist=false;alert('Browser storage unavailable. Export a backup to keep these edits.');}
+    $('saved').textContent=persist?'Saved on this browser':'Not saved';
+  }
   traceOptions();
   renderDraftPanel();refreshHeat();renderList();updatePlantPanels();updateMapActions();draw();
-  if(sync){
+  if(sync&&persist){
     if(gardenSync)gardenSync.save(project());
     else if(!pagesGarden)markSharedEditOffline();
   }
@@ -1796,9 +1827,9 @@ function renderEditor(){
   const varietyControl=gardenView&&!isDraft?`<div class="garden-variety-control"><div id="editPlantVarietyStatus"></div><button type="button" id="editPlantVariety"></button></div>`:'';
   f.innerHTML=draftActions+varietyControl+createField(gardenView?'Display name':'Name','name')+createField('Botanical name','botanical')+createField('Garden location','location')+
    `<div class="row">${selectField('Symbol','kind',['tree','shrub','mass','grass','fern','perennial'])}${isDraft?'':selectField('Status','status',['existing','proposed'])}
-   ${createField('Height (ft)','height','number','.1')}${createField('Width (ft)','width','number','.1','.1')}
-   ${createField('Canopy starts (ft)','crownBase','number','.1')}${createField('Mature width (ft)','matureWidth','number','.1','.1')}
-   ${createField('Leaf-on density (%)','density','number','1','0','100')}${createField('Leaf-off density (%)','leafOffDensity','number','1','0','100')}${createField('Trunk diameter (in)','trunkDiameter','number','.1','0','250')}${createField('Shrub override (ft)','clearance','number','.1','0','150')}${createField('Tree clearance override (ft)','treeClearance','number','.1','0','150')}</div>
+   ${createField('Height (ft)','height','number','any')}${createField('Width (ft)','width','number','any','.01')}
+   ${createField('Canopy starts (ft)','crownBase','number','any')}${createField('Mature width (ft)','matureWidth','number','any','.01')}
+   ${createField('Leaf-on density (%)','density','number','1','0','100')}${createField('Leaf-off density (%)','leafOffDensity','number','1','0','100')}${createField('Trunk diameter (in)','trunkDiameter','number','any','0','250')}${createField('Shrub override (ft)','clearance','number','any','0','150')}${createField('Tree clearance override (ft)','treeClearance','number','any','0','150')}</div>
    <div class="checks"><label><input name="evergreen" type="checkbox"> Evergreen</label><label><input name="groundCrown" type="checkbox"> Broad, low foliage</label><label><input name="neighbor" type="checkbox"> Outside garden</label><label><input name="estimated" type="checkbox"> Estimated dimensions</label></div>
    <label class="field">Notes<textarea name="note" rows="2"></textarea></label>
    <div class="actions"><button class="primary" type="submit">Save changes</button><button type="button" class="danger" id="deletePlant">Remove</button></div>`;
@@ -1853,6 +1884,7 @@ $('details').onsubmit=e=>{
   savePlantDetails(e.currentTarget);
 };
 function savePlantDetails(form,planted=false){
+  if(planted&&!roomForPlant(plants))return;
   const scopedPlants=editablePlants();
   const p=scopedPlants.find(p=>p.id===selected),f=form.elements;
   if(!p)return;
@@ -1916,6 +1948,7 @@ function removeSelectedPlant(){
 function undoPlantRemoval(){
   const index=undoEntryIndex();
   if(index<0)return;
+  if(!roomForPlant(editablePlants()))return;
   const [entry]=removedPlants.splice(index,1);
   editablePlants().splice(entry.index,0,entry.plant);
   if(gardenView)plantHighlight=plantEntryFor(entry.plant);
@@ -1989,7 +2022,7 @@ const spacingLabel=p=>p.name;
 const stockKey=p=>p.kind+'-'+plantKey(p.name);
 function actualStock(p){return {...p,stock:stockSizes.get(stockKey(p))??p.stock};}
 function spacingFor(p,care=careForGardenPlant(p)){
-  const [sunNeed,waterNeed]=scheduleNeeds(p,inventoryByKey.get(p.inventoryKey));
+  const [sunNeed,waterNeed]=scheduleNeeds(p,matchedStock(p));
   const soil=care?.profile.soil??[];
   return {...spacingProfile(p,care),sunNeed:sunNeed||care?.profile.light.join(' / '),
     waterNeed:waterNeed||(care?plantWaterLevel(care.profile):''),soil,
@@ -2298,7 +2331,7 @@ function updateSpacingReadout(){
   output.hidden=!text;
 }
 function add(point,entry=pending){
-  if(!entry)return;
+  if(!entry||!roomForPlant(editablePlants()))return;
   const [x,y]=point;
   const id=newId();
   const plant={...entry,id,x,y,neighbor:!inside(x,y,gardenLot)};
@@ -2398,7 +2431,7 @@ function showPlantEntry(entry){
   closeGardenPanel();
   renderMyPlants();
   if(gardenView){
-    updateGardenCard();
+    updateMapActions();
     const matches=matchingPlants(entry);
     const cardTop=$('gardenCard').getBoundingClientRect().top;
     const offscreen=matches.some(p=>{
@@ -2630,6 +2663,14 @@ function scheduleStock(key){
   return row?{...row,...inventoryEdits[key]}:null;
 }
 function scheduleInventory(){return inventory.map(row=>scheduleStock(row.key));}
+let stockLookup,stockEdits;
+function matchedStock(plant){
+  if(!stockLookup||stockEdits!==inventoryEdits){
+    stockLookup=indexScheduleStock(scheduleInventory());
+    stockEdits=inventoryEdits;
+  }
+  return stockLookup(plant);
+}
 function scheduleData(){return scheduleSheets(plants.filter(includeInSchedule),scheduleInventory());}
 function scheduleField(container,key,label,value,options={}){
   const field=document.createElement('label');
@@ -2677,10 +2718,10 @@ function showScheduleEditor(record,items=null,stockRecord=false){
     button.onclick=fn;actions.prepend(button);
   };
   $('scheduleEditorTitle').textContent=items?'Edit plant group':stockRecord?'Edit inventory record':'Edit mapped plant';
-  const stock=scheduleInventory().find(p=>p.key===record.inventoryKey||plantKey(p.name)===plantKey(record.name));
+  const stock=stockRecord?record:matchedStock(record);
   const add=(key,label,options,value=record[key])=>scheduleField(fields,key,label,value,options);
   const name=add('name','Plant name',{required:true,wide:true});
-  const originalNeeds=items?items.map(p=>scheduleNeeds(p,inventoryByKey.get(p.inventoryKey))):[scheduleNeeds(record,stock)];
+  const originalNeeds=items?items.map(p=>scheduleNeeds(p,matchedStock(p))):[scheduleNeeds(record,stock)];
   for(const [index,key,label] of [[0,'sunNeed','Sun'],[1,'waterNeed','Water']]){
     const value=originalNeeds.every(n=>n[index]===originalNeeds[0][index])?originalNeeds[0][index]:'';
     add(key,label,{placeholder:items&&!value?'Enter a level for all plants':'Use the plant profile'},value);
@@ -4092,7 +4133,7 @@ function showPlantCare(plant,returnPanel,place){
   const panel=$('gardenCarePanel');
   photoLayout?.disconnect();
   panel.replaceChildren();
-  const [sunNeed,waterNeed]=scheduleNeeds(plant,inventoryByKey.get(plant.inventoryKey));
+  const [sunNeed,waterNeed]=scheduleNeeds(plant,matchedStock(plant));
   const botanical=plant.botanical||care?.profile.botanical;
   if(botanical){
     const name=document.createElement('p');
@@ -4433,7 +4474,7 @@ function updateGardenCard(){
 function offerPlantCare(plant){
   const careButton=$('gardenPlantCare');
   const light=$('gardenPreferredLight');
-  const [sunNeed]=scheduleNeeds(plant,inventoryByKey.get(plant.inventoryKey));
+  const [sunNeed]=scheduleNeeds(plant,matchedStock(plant));
   careButton.hidden=false;
   careButton.onclick=()=>showPlantCare(plant);
   light.textContent=sunNeed?'Light needs · '+sunNeed:

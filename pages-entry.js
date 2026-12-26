@@ -22,27 +22,58 @@ async function pack(key,data,context){
 const localKey='garden-atlas.encrypted.v1',authKey=localKey+'.editor';
 async function runtime(key,{data,files,state}){
   const $=id=>document.getElementById(id);
-  const stored=localStorage.getItem(localKey);
+  let stored=localStorage.getItem(localKey);
   let local=stored?await unpack(key,decode64(stored),'atlas-device'):{...state,pending:false};
   let token='';
   const saved=localStorage.getItem(authKey);
   if(saved)try{token=await unpack(key,decode64(saved),'atlas-editor');}catch{}
-  let sequence=0,writing=Promise.resolve();
-  function remember(next){
-    local=next;
-    const version=++sequence;
-    writing=writing.then(async()=>{
-      const packed=await pack(key,next,'atlas-device');
-      if(version===sequence)localStorage.setItem(localKey,packed);
-    }).catch(()=>alert('Browser storage is full. Export a garden backup now.'));
-  }
+  let writing=Promise.resolve(),unsaved=false,problem='',stale=false;
+  window.addEventListener('beforeunload',event=>{
+    if(unsaved){event.preventDefault();event.returnValue='';}
+  });
   function request(path){
     if(!Object.hasOwn(files,path))return new Response(null,{status:404});
     return new Response(decode64(files[path]),{headers:{'Content-Type':'image/jpeg'}});
   }
   async function connect({getProject,validate,applyProject,canApply,onStatus}){
     let busy=false,conflict=false,timer,remote=null,confirmed=false;
-    const report=label=>onStatus({label,conflict,revision:local.revision});
+    const report=label=>onStatus({label:problem||(unsaved?'Saving on this device…':label),conflict,revision:local.revision});
+    function fail(message){
+      if(problem!==message){
+        problem=message;
+        report(message);
+        alert(message);
+      }
+    }
+    function unchanged(){
+      if(stale||localStorage.getItem(localKey)!==stored){
+        stale=true;
+        fail('Another tab saved changes. This tab cannot save. Export any edits here before reloading.');
+        return false;
+      }
+      return true;
+    }
+    function remember(next){
+      local=next;
+      unsaved=true;
+      writing=writing.then(async()=>{
+        if(stale)return;
+        const packed=await pack(key,next,'atlas-device');
+        const commit=()=>{
+          if(!unchanged())return;
+          localStorage.setItem(localKey,packed);
+          stored=packed;
+          if(next===local){
+            unsaved=false;problem='';
+            report(conflict?'Two edits need review':next.pending?
+              (token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish'):
+              'GitHub garden · revision '+next.revision+(confirmed?' · changes published':' · saved on this device'));
+          }
+        };
+        if(navigator.locks)await navigator.locks.request(localKey,commit);
+        else commit();
+      }).catch(()=>fail('Not saved on this device. Check browser storage and export a garden backup now.'));
+    }
     const headers=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})});
     const error=r=>Object.assign(new Error('GitHub unavailable'),{status:r.status});
     async function download(){
@@ -56,10 +87,14 @@ async function runtime(key,{data,files,state}){
     }
     function soon(ms=1200){clearTimeout(timer);timer=setTimeout(pump,ms);}
     async function pump(){
-      if(busy||conflict)return;
+      if(busy||conflict||stale)return;
       busy=true;
       try{
+        await writing;
+        if(problem||!unchanged())return;
         const latest=await download();
+        await writing;
+        if(problem||!unchanged())return;
         if(local.pending){
           if(latest.revision!==local.revision){
             if(JSON.stringify(latest.project)===JSON.stringify(local.project))remember({...latest,pending:false});
@@ -68,6 +103,7 @@ async function runtime(key,{data,files,state}){
             const current=local,revision=current.revision+1;
             const content=await pack(key,{revision,project:current.project},'atlas-project');
             if(content.length>1350000){report('Garden too large to sync · export a backup');return;}
+            if(!unchanged()||current!==local){soon();return;}
             report('Saving to GitHub…');
             const response=await fetch(api,{method:'PUT',headers:{...headers(),'Content-Type':'application/json'},redirect:'error',
               signal:AbortSignal.timeout(18000),body:JSON.stringify({message:'Save garden revision '+revision,content,sha:latest.sha,branch:'garden-data'})});
@@ -107,6 +143,7 @@ async function runtime(key,{data,files,state}){
     setInterval(check,5000);window.addEventListener('online',pump);window.addEventListener('focus',check);
     $('gardenRefresh').onclick=()=>{if(!conflict)void pump();};
     return {download,save(project){
+      if(!validate(project)){unsaved=true;fail('Not saved. Check garden data and export a backup.');return;}
       remember({...local,project:structuredClone(project),pending:true});
       report(conflict?'Two edits need review':token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish');
       if(token)soon();
@@ -114,7 +151,11 @@ async function runtime(key,{data,files,state}){
       if(!conflict||busy)return;
       busy=true;
       try{
+        await writing;
+        if(problem||!unchanged())return;
         const latest=await download();
+        await writing;
+        if(problem||!unchanged())return;
         if(!useLocal&&!latest.project){report('No shared edits yet');return;}
         if(!useLocal)applyProject(latest.project);
         remember({revision:latest.revision,project:useLocal?structuredClone(getProject()):latest.project,pending:useLocal});
@@ -139,10 +180,10 @@ form.addEventListener('submit',async event=>{
     if(!['jake','randi'].includes(username))throw new DOMException('Invalid username','OperationError');
     const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
     usePagesGarden(await runtime(key,seed));
-    await import('./app.js?v=3c5e821dc375');
+    await import('./app.js?v=e24e6ab55dd8');
     form.remove();
   }catch(e){
     document.body.classList.add('pages-locked');
-    status.textContent=e.name==='OperationError'?'Check your Garden Atlas username and password.':'Could not open the garden. Check your connection and browser storage, then reload.';
+    status.textContent=e.gardenRecovery?e.message:e.name==='OperationError'?'Check your Garden Atlas username and password.':'Could not open the garden. Check your connection and browser storage, then reload.';
   }finally{button.disabled=false;}
 });

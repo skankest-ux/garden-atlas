@@ -23,7 +23,7 @@ export function scheduleGroups(plants,inventory=[]){
   return [...grouped.values()].sort((a,b)=>scheduleNameOrder(a.plant.name,b.plant.name));
 }
 
-function indexScheduleStock(inventory){
+export function indexScheduleStock(inventory){
   const byKey=new Map(),byName=new Map();
   for(const row of inventory){
     const name=plantKey(row.name);
