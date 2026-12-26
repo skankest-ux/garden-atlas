@@ -198,7 +198,7 @@ async function openGarden(key,saveKey=false){
   if(!file.ok)throw Error('Missing data');
   const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
   usePagesGarden(await runtime(key,seed));
-  await import('./app.js?v=2e59ff4b1971');
+  await import('./app.js?v=1a4911723202');
   if(saveKey){
     try{await remembered('put',key);}
     catch{alert('This browser could not remember the device. You can still use the garden.');}

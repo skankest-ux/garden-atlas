@@ -1,5 +1,7 @@
 import {plantKey,plantGroupName} from './plant-tools.js?v=8476f0132229';
 
+import {mapleLibrary} from './maples.js?v=66f420822833';
+export const mapleChoices=mapleLibrary;
 import {regionalPlants,referenceGalleries} from './flora.js?v=0c58ca934932';
 // Growing conditions summarized from linked Extension and cultivar profiles.
 // Use exact, reviewed aliases. A * marks a cultivar using parent guidance.
@@ -265,8 +267,19 @@ plantCareProfiles.push({
   tip:'Give this shallow-rooted azalea morning sun and shelter from the strongest afternoon heat. Thin stray stems after flowering.',
   url:'https://servescape.com/products/azalea-gumpo-white',publisher:'ServeScape'
 });
+// Cultivar dimensions are a nursery projection, never a mature crown for the map.
 const originalProfiles = [...plantCareProfiles];
-for (const ref of regionalPlants) {
+const indexedMaples=new Map(mapleLibrary.map(r=>[plantKey(r.botanical),r]));
+for(const prior of regionalPlants){
+  const ref=indexedMaples.get(plantKey(prior.botanical));
+  if(!ref)continue;
+  // Preserve existing local covers and source slugs for photo attribution.
+  if(prior.gallery?.length){
+    ref.gallery=[...prior.gallery,...ref.gallery.filter(row=>!prior.gallery.some(p=>p[6]===row[6]))];
+    ref.photo=ref.gallery[0];ref.cover=prior.cover||prior.slug;ref.slug=prior.slug;
+  }
+}
+for (const ref of [...regionalPlants.filter(r=>!indexedMaples.has(plantKey(r.botanical))),...mapleLibrary]) {
   const existing=originalProfiles.find(p=>plantKey(p.botanical)===plantKey(ref.botanical));
   if(existing){
     existing.regional=ref;
@@ -432,6 +445,7 @@ export function plantingSetback(tree,candidate){
     reason:(measured?diameter+' in trunk':'Estimated trunk')+' · '+stock+' in root ball'};
 }
 export function plantCareSource(profile){
+  if(profile.regional?.maple)return {url:profile.regional.maple.url,label:'Maple Ridge Nursery'};
   return {
     url:profile.url??toolboxOrigin+'/plants/'+profile.slug+'/',
     label:profile.publisher??'NC State Extension'

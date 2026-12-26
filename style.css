@@ -1266,6 +1266,35 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #mapPan span {font-size:13px;margin-right:auto}
 #gardenUI #mapPan button {flex:1;min-width:0;min-height:44px;padding:0;font-size:21px;background:#edf2e8}
 #gardenUI #viewPan {background:#edf2e8;flex:0 0 auto}
+
+/* My Maples uses the Plants dialog and its single scroll area. */
+#gardenUI #gardenPlantIntro .garden-flex {gap:5px;flex-wrap:wrap}
+#gardenUI #gardenPlantIntro .garden-flex button {flex:1 0 auto;font-size:13px;padding:0 8px;min-height:44px}
+#gardenUI #gardenPlantIntro #myMaples {background:#f5e7da;color:#803d26}
+#gardenUI #maplePanel:not([hidden]),.maple-form,.maple-list {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#gardenUI #maplePanel button,.maple-tabs button {min-height:44px}
+#maplePanel .maple-nav {flex-wrap:wrap;gap:6px}
+#gardenUI #maplePanel .maple-nav button {padding:0 11px}
+#gardenUI #maplePanel :is(input,textarea,select) {min-width:0;width:100%;font-size:16px}
+#maplePanel .field[hidden] {display:none}
+#maplePanel .garden-flex select {max-width:54%}
+#maplePanel textarea {min-height:76px;resize:vertical}
+#maplePanel .maple-list {gap:3px}
+#maplePanel .result span,#maplePanel strong,#maplePanel small {overflow-wrap:anywhere;min-width:0;white-space:normal;display:block}
+#gardenUI #maplePanel .maple-remove {color:#944324}
+#maplePanel h3,.maple-care h3 {color:#284b39;font-size:15px;font-weight:650;margin:12px 0 6px}
+#maplePanel .maple-invite {background:#eff3e8;padding:16px;border-radius:14px}
+#maplePanel .maple-invite p {margin:6px 0 0;font-size:14px;line-height:1.5}
+.maple-tabs {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#edf1e8;border-radius:14px;margin:10px 0}
+#gardenUI #gardenCarePanel .maple-tabs button {border:none;background:transparent;min-height:42px}
+#gardenUI #gardenCarePanel .maple-tabs button[aria-pressed=true] {color:#fffdf6;background:#20513d;border-radius:10px}
+#gardenCarePanel .maple-care p {font-size:14px;line-height:1.55;margin:11px 0;color:#364d41}
+.maple-care a {font-size:13px;color:#20513d}
+@media(max-width:366px){#gardenUI #gardenPlantIntro .garden-flex #gardenNewPlant {flex-basis:100%}}
+
+
+#gardenCarePanel .maple-summary {font-size:14px;line-height:1.45;border-left:3px solid #b76a42;padding:3px 10px;margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#gardenUI #gardenBody #gardenCarePanel:has(.maple-care) .actions button {min-height:44px}
 body.pages-locked {
   display:grid;
   place-items:center;

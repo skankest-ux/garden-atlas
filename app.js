@@ -6,11 +6,11 @@ import {} from './plant-recipes.js?v=87a82064b855';
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js?v=8476f0132229';
-import {indexScheduleStock,scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=9044fe473d70';
+import {indexScheduleStock,scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=ab8985205750';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=092752ab6a55';
+import {mapleChoices,expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=8995678d7dc2';
 import {identifyMappedPlants} from './plant-identification.js?v=d8ea990d08a2';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
@@ -18,7 +18,7 @@ import {gardenFetch,pagesGarden} from './pages-bridge.js';
 const initial=includeFrontage(native.plants);
 const inventoryByKey=new Map(inventory.map(item=>[item.key,item]));
 const stockScheduleFields=['name','botanical','sunNeed','waterNeed','location','qty','season','year','source','purchaseSize','cost','kind','evergreen'];
-let inventoryEdits={};
+let inventoryEdits={},mapleRecords=[];
 const removedPlants=[];
 let plantHighlight=null, highlightedPlants=new Set(), scheduleMode='groups', libraryPicked=null;
 const glyphs=new Map();
@@ -52,8 +52,15 @@ const validPlants=(list,limit)=>Array.isArray(list)&&list.length<=limit&&
     (p.trunkDiameter==null||Number.isFinite(p.trunkDiameter)&&p.trunkDiameter>=0&&p.trunkDiameter<=250)&&p.height>=0&&p.height<=250&&p.width>0&&p.width<=250&&p.matureWidth>0&&p.matureWidth<=250&&(p.treeClearance==null||(Number.isFinite(p.treeClearance)&&p.treeClearance>=0&&p.treeClearance<=150))&&p.crownBase>=0&&p.crownBase<=p.height&&p.density>=0&&p.density<=1&&(p.leafOffDensity==null||(Number.isFinite(p.leafOffDensity)&&p.leafOffDensity>=0&&p.leafOffDensity<=1))&&p.clearance>=0&&p.clearance<=150);
 function validProject(value,limit=plantLimit){
   if(value?.version!==2||!validPlants(value.plants,limit)||!validSiteChanges(value.siteChanges))return false;
+  const maples=value.mapleRecords===undefined?[]:value.mapleRecords;
+  if(!Array.isArray(maples)||maples.length>limit||!maples.every(r=>
+    r&&typeof r.key==='string'&&r.key.startsWith('maple-')&&typeof r.name==='string'&&typeof r.botanical==='string'&&
+    ['pot','ground'].includes(r.method)&&[r.pot,r.location,r.note].every(v=>typeof v==='string')&&
+    Number.isInteger(r.qty)&&r.qty>0&&r.kind==='tree'))return false;
+  const mapleKeys=new Set(maples.map(r=>r.key));
+  if(mapleKeys.size!==maples.length)return false;
   if(value.inventoryEdits!==undefined&&(!value.inventoryEdits||Array.isArray(value.inventoryEdits)||typeof value.inventoryEdits!=='object'||
-    !Object.entries(value.inventoryEdits).every(([key,fields])=>inventoryByKey.has(key)&&fields&&typeof fields==='object'&&!Array.isArray(fields)&&
+    !Object.entries(value.inventoryEdits).every(([key,fields])=>(inventoryByKey.has(key)||mapleKeys.has(key))&&fields&&typeof fields==='object'&&!Array.isArray(fields)&&
       Object.entries(fields).every(([field,v])=>stockScheduleFields.includes(field)&&
         (field==='evergreen'?typeof v==='boolean':field==='kind'?plantKinds.includes(v):typeof v==='string'||Number.isFinite(v))))))return false;
   if(value.drafts===undefined)return true;
@@ -99,7 +106,7 @@ try {
   if(saved!=null){
     if(!validProject(saved,Infinity))throw Error('Invalid garden');
     if(!validProject(saved))alert('This garden exceeds 3,000 plants. Export a backup now. Reduce each plan to 3,000 plants to resume saving.');
-    hasLocalSave=true;plants=upgradePlants(saved);observations=readObservations(saved);inventoryEdits=saved.inventoryEdits??{};restoreSite(saved);loadDrafts(saved);}
+    hasLocalSave=true;plants=upgradePlants(saved);observations=readObservations(saved);inventoryEdits=saved.inventoryEdits??{};mapleRecords=saved.mapleRecords??[];restoreSite(saved);loadDrafts(saved);}
 }catch{
   const message='Could not read the saved garden. Your device copy has been preserved. Reload to retry.';
   if(!pagesGarden)alert(message);
@@ -715,7 +722,7 @@ $('draftList').onchange=$('draftViewList').onchange=e=>applyDraftSelection(e.tar
 $('showDraft').onchange=e=>applyDraftSelection(activeDraftId,e.target.checked);
 $('simulateDraft').onchange=()=>{refreshHeat();renderSpot();draw();};
 function project(){
-  return {version:2,siteRevision:10,plants,drafts,activeDraftId,draftVisible,observations,structureHeights,siteChanges,inventoryEdits};
+  return {version:2,siteRevision:10,plants,drafts,activeDraftId,draftVisible,observations,structureHeights,siteChanges,inventoryEdits,mapleRecords};
 }
 function save(sync=true){
   const valid=validProject(project());
@@ -2546,6 +2553,11 @@ function renderMyPlants(){
   results.key=key;
 }
 
+function fieldURL(file,small=false){
+  if(file.startsWith('https://cdn.shopify.com/s/files/1/0629/8422/4991/'))
+    return file+(file.includes('?')?'&':'?')+'width='+(small?144:960);
+  return fieldPhotoRoot+file+(small?'-small':'')+'.webp';
+}
 function fieldImage(ref,small=false){
   const img=document.createElement('img');
   img.alt=small?'':ref.botanical+' · '+ref.photo[2];
@@ -2553,7 +2565,8 @@ function fieldImage(ref,small=false){
   img.decoding='async';
   if(small){img.loading='lazy';img.fetchPriority='low';}
   img.onerror=()=>img.remove();
-  img.src=fieldPhotoRoot+(ref.cover||ref.slug)+(small?'-small':'')+'.webp';
+  img.referrerPolicy='no-referrer';
+  img.src=fieldURL(ref.cover||ref.slug,small);
   return img;
 }
 // Only the fixed catalog is indexed. Mapped counts and editable plants stay live.
@@ -2670,10 +2683,10 @@ $('assignPlant').onclick=()=>{
 };
 function includeInSchedule(p){return $('scheduleNeighbors').checked||!p.neighbor;}
 function scheduleStock(key){
-  const row=inventoryByKey.get(key);
+  const row=inventoryByKey.get(key)??mapleRecords.find(r=>r.key===key);
   return row?{...row,...inventoryEdits[key]}:null;
 }
-function scheduleInventory(){return inventory.map(row=>scheduleStock(row.key));}
+function scheduleInventory(){return [...inventory,...mapleRecords].map(row=>scheduleStock(row.key));}
 let stockLookup,stockEdits;
 function matchedStock(plant){
   if(!stockLookup||stockEdits!==inventoryEdits){
@@ -3401,6 +3414,7 @@ function applyGardenProject(data,sync){
   const previousGroup=plantHighlight?.key;
   plants=upgradePlants(data);
   inventoryEdits=data.inventoryEdits??{};
+  mapleRecords=data.mapleRecords??[];
   loadDrafts(data);closeDraftForm();cancelMapAction();
   removedPlants.length=0;restoreSite(data);observations=readObservations(data);
   selected=sync?null:editablePlants().some(plant=>plant.id===previous)?previous:null;
@@ -3990,7 +4004,8 @@ function fieldPhoto(panel,ref,specific){
     const cc=license.startsWith('by');
     const label=cc?'CC '+license.replace('/',' ').toUpperCase():license.startsWith('zero')?'CC0':'Public domain';
     const url='https://creativecommons.org/'+(cc?'licenses/':'publicdomain/')+license+'/';
-    caption.replaceChildren((specific?'':'Example · ')+ref.botanical+(text&&!original?' · '+text:'')+' · ',
+    if(license==='linked')caption.replaceChildren(ref.botanical+' · ',plantSourceLink(original,'Photo · '+author+' ↗'));
+    else caption.replaceChildren((specific?'':'Example · ')+ref.botanical+(text&&!original?' · '+text:'')+' · ',
       plantSourceLink(original||'https://plants.ces.ncsu.edu/plants/'+ref.slug+'/',author),' · ',
       plantSourceLink(url,label),' · resized');
     for(let i=0;i<slides.length;i++){
@@ -4041,7 +4056,7 @@ function fieldPhoto(panel,ref,specific){
     preview.onclick=()=>select(i);
     const failed=el('span','photo-error');failed.textContent='Photo unavailable · Tap to retry';
     // Reuse the list thumbnail while the full-size cover is in flight.
-    if(i===0&&file===(ref.cover||ref.slug)){
+    if(i===0&&!file.startsWith('https:')&&file===(ref.cover||ref.slug)){
       slide.style.backgroundImage='url("'+fieldPhotoRoot+file+'-small.webp")';
       slide.style.backgroundSize='contain';
       slide.style.backgroundPosition='center';
@@ -4050,11 +4065,12 @@ function fieldPhoto(panel,ref,specific){
     img.onerror=()=>{slide.style.backgroundImage='';img.hidden=true;slide.append(failed);};
     img.onload=()=>{slide.style.backgroundImage='';img.hidden=false;failed.remove();};
     slide.onclick=()=>{
-      if(img.hidden){img.src=fieldPhotoRoot+file+'.webp';return;}
+      if(img.hidden){img.src=fieldURL(file);return;}
       if(overlay.open)overlay.close();
       else{select(i);full();}
     };
-    img.src=fieldPhotoRoot+file+'.webp';
+    img.referrerPolicy=thumb.referrerPolicy='no-referrer';
+    img.src=fieldURL(file);
     thumb.src=img.src;
     slide.append(img);
     rail.append(slide);
@@ -4143,7 +4159,232 @@ function listPosition(id){
   return {body:$('gardenBody').scrollTop,list:$(id).querySelector('.plant-results')?.scrollTop,
     focus:$(id).contains(document.activeElement)?document.activeElement:null};
 }
-function showPlantCare(plant,returnPanel,place){
+// A collection entry represents one pot or a batch. Only trees placed on the
+// plan enter the light study. The public cultivar index contains no garden data.
+function mapleNode(tag,text='',cls=''){
+  const el=document.createElement(tag);
+  el.className=cls;el.textContent=text;
+  return el;
+}
+function mapleButton(text,fn,cls=''){
+  const el=mapleNode('button',text,cls);
+  el.type='button';el.onclick=fn;return el;
+}
+function maplePanel(title,back,label){
+  const panel=$('maplePanel');
+  const nav=mapleNode('div','','garden-flex maple-nav');
+  const button=mapleButton('← '+label,back);
+  button.id='mapleBack';nav.append(button);
+  panel.replaceChildren(nav);
+  showGardenPanel('maplePanel',title);
+  return {panel,nav};
+}
+const mapleTerm=text=>plantKey(text).replaceAll(' ','').replace('yatsabusa','yatsubusa');
+function mapleSearch(panel,placeholder){
+  const input=mapleNode('input');
+  input.type='search';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);
+  panel.append(input);
+  return input;
+}
+function mapleSummary(record){
+  return [record.qty>1?record.qty+' trees':'',record.method==='pot'?'Outdoor pot':'In ground',
+    record.method==='pot'?record.pot:'',record.location].filter(Boolean).join(' · ');
+}
+function showMaples(query='',scroll=0){
+  const {panel,nav}=maplePanel('My Maples',()=>showGardenPanel('myPlants','Plants in your garden'),'My plants');
+  nav.append(mapleButton('+ Add maple',()=>browseMaples(),'primary'));
+  const entries=mapleRecords.map(r=>scheduleStock(r.key)).sort((a,b)=>gardenNameOrder(a.name,b.name));
+  const mapped=gardenResultRows().rows.filter(row=>row.mapped.length&&
+    (/^Acer\b/i.test(row.entry.plant.botanical)||(!row.entry.plant.botanical&&/\bmaple\b/i.test(row.name))));
+  const input=mapleSearch(panel,'Search my maples or locations');
+  input.value=query;input.hidden=!entries.length;
+  const results=mapleNode('div','','maple-list');
+  panel.append(results);
+  const redraw=()=>{
+    results.replaceChildren();
+    const q=mapleTerm(input.value);
+    const matches=r=>[r.name,r.botanical,r.location,r.note].some(s=>mapleTerm(s).includes(q));
+    const filtered=entries.filter(matches);
+    const count=filtered.reduce((sum,r)=>sum+Number(r.qty),0);
+    results.append(mapleNode('h3','Collection · '+count));
+    if(!entries.length){
+      const invite=mapleNode('div','','maple-invite');
+      invite.append(mapleNode('strong','Start with a plant tag'),mapleNode('p','Find a variety in the '+mapleChoices.length+'-maple guide or enter its name. Save each pot and its location without placing it on the map.'));
+      results.append(invite);
+    }else if(!filtered.length)results.append(mapleNode('p','No matching entries.','muted'));
+    for(const r of filtered){
+      const row=plantListButton(r,mapleSummary(r));
+      row.onclick=()=>{
+        const pos=$('gardenBody').scrollTop;
+        const open=()=>showPlantCare(r,'maplePanel',null,{record:r,backLabel:'← My Maples',back:()=>showMaples(input.value,pos),edit:()=>editMaple(r,r,open)});
+        open();
+      };
+      results.append(row);
+    }
+    const trees=mapped.filter(row=>matches(row.entry.plant));
+    if(trees.length){
+      results.append(mapleNode('h3','On the map · '+trees.reduce((n,r)=>n+r.mapped.length,0)));
+      for(const {entry,mapped} of trees){
+        const row=plantListButton(entry.plant,mapped.length+' on the map · View care');
+        row.onclick=()=>{
+          const pos=$('gardenBody').scrollTop;
+          showPlantCare({...entry.plant,method:'ground'},'maplePanel',null,{backLabel:'← My Maples',back:()=>showMaples(input.value,pos)});
+        };
+        results.append(row);
+      }
+    }
+  };
+  input.oninput=redraw;redraw();$('gardenBody').scrollTop=scroll;
+}
+function browseMaples(q='',trait='',limit=24,scroll=0,swap=null){
+  const {panel,nav}=maplePanel(swap?'Change variety':'Add a maple',swap?.back??(()=>showMaples()),swap?'Edit maple':'My Maples');
+  const input=mapleSearch(panel,'Search varieties, leaf color or form');
+  input.value=q;
+  const filters=mapleNode('div','','garden-flex');
+  const select=mapleNode('select');select.setAttribute('aria-label','Maple characteristics');
+  for(const label of ['','Dwarf','Compact','Upright','Weeping','Lace leaf','Variegated','Coral bark','Reticulated'])
+    select.add(new Option(label||'All forms',label));
+  select.value=trait;
+  const count=mapleNode('span','','muted');
+  const results=mapleNode('div','','maple-list');
+  filters.append(count,select);panel.append(filters,results);
+  function restore(){
+    const pos=$('gardenBody').scrollTop;
+    return ()=>browseMaples(input.value,select.value,limit,pos,swap);
+  }
+  if(!swap)nav.append(mapleButton('Enter a name',()=>editMaple({name:input.value.trim(),botanical:'Acer palmatum'},null,restore(),true)));
+  function render(){
+    const terms=plantKey(input.value).split(' ').map(mapleTerm);
+    const refs=mapleChoices.filter(r=>{
+      const m=r.maple;
+      if(select.value&&!m.traits.includes(select.value))return false;
+      const text=mapleTerm([r.name,r.botanical,...m.traits,...Object.entries(m.colors).flat()].join(' '));
+      return terms.every(word=>text.includes(word));
+    });
+    count.textContent=refs.length+' '+(refs.length===1?'variety':'varieties');
+    results.replaceChildren();
+    if(!refs.length)results.append(mapleNode('p','No match. Try another spelling or use “Enter a name” to save your own label.','muted'));
+    function append(start){
+      for(const r of refs.slice(start,limit)){
+        const m=r.maple;
+        const caption=[m.traits.slice(0,2).join(' · '),m.colors.Fall&&m.colors.Fall+' in fall'].filter(Boolean).join(' · ');
+        const button=plantListButton({name:m.name,botanical:r.botanical,kind:'tree'},caption||r.botanical);
+        button.onclick=()=>{
+          const back=restore();
+          const open=()=>showPlantCare({...r,name:m.name},'maplePanel',null,{backLabel:'← Varieties',back,swap,edit:()=>editMaple(r,swap?.draft,open)});
+          open();
+        };
+        results.append(button);
+      }
+      if(refs.length>limit){
+        const more=mapleButton('Show more',()=>{more.remove();limit+=24;append(limit-24);});
+        results.append(more);
+      }
+    }
+    append(0);
+  }
+  input.oninput=select.onchange=()=>{limit=24;render();};
+  render();$('gardenBody').scrollTop=scroll;
+}
+function editMaple(plant,record,back,custom=false){
+  const {panel}=maplePanel(record?'Edit maple':'Add to collection',back,custom?'Varieties':'Details');
+  const form=mapleNode('form','','maple-form');
+  panel.append(form);
+  function field(label,value='',placeholder='',tag='input'){
+    const wrap=mapleNode('label',label,'field');
+    const input=mapleNode(tag);
+    input.value=value;input.placeholder=placeholder;input.maxLength=tag==='textarea'?2000:160;
+    wrap.append(input);form.append(wrap);return input;
+  }
+  const label=custom||plant.custom?field('Name on tag',plant.name,'Cultivar or nickname'):null;
+  if(label)label.required=true;
+  else form.append(mapleNode('strong',plant.botanical));
+  const method=field('Growing in','','','select');
+  method.add(new Option('Outdoor pot','pot'));method.add(new Option('Ground','ground'));
+  method.value=record?.method||'pot';
+  const pot=field('Pot size',record?.pot,'e.g. 16 in or 5 gal');
+  method.onchange=()=>pot.parentElement.hidden=method.value!=='pot';method.onchange();
+  const qty=field('Quantity',record?.qty||1);
+  qty.type='number';qty.min=1;qty.max=9999;qty.required=true;
+  const location=field('Location',record?.location,'e.g. Back deck, east end');
+  const note=field('Notes',record?.note,'Repotting date, growth or care reminders','textarea');
+  if(record){
+    const swap=mapleButton('Change variety',()=>{
+      const draft={...record,pot:pot.value,location:location.value,note:note.value,qty:qty.value,method:method.value};
+      browseMaples('', '',24,0,{draft,back:()=>editMaple(plant,draft,back)});
+    });
+    form.insertBefore(swap,method.parentElement);
+  }
+  const commit=entry=>{
+    if(record){
+      mapleRecords=mapleRecords.filter(r=>r.key!==record.key);
+      inventoryEdits={...inventoryEdits};delete inventoryEdits[record.key];
+    }else inventoryEdits={...inventoryEdits};
+    if(entry)mapleRecords.push(entry);
+    save();showMaples();
+  };
+  const submit=mapleNode('button',record?'Save changes':'Save maple','primary');
+  submit.type='submit';form.append(submit);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(label&&!label.value.trim()){label.focus();return;}
+    if(!record&&mapleRecords.length>=plantLimit){alert('Collection limit reached.');return;}
+    commit({...record,key:record?.key??'maple-'+newId(),name:label?label.value.trim():plant.name,custom:!!label,
+      botanical:plant.botanical,kind:'tree',evergreen:false,qty:qty.valueAsNumber,method:method.value,
+      pot:pot.value.trim(),location:location.value.trim(),note:note.value.trim(),
+      height:record?.height??3,width:record?.width??2});
+  };
+  if(record)form.append(mapleButton('Remove from collection',()=>{
+    if(confirm('Remove '+record.name+' from My Maples and the schedule? Any trees placed on the map will stay.'))commit(null);
+  },'maple-remove'));
+}
+function mapleCare(panel,ref,mode){
+  const m=ref?.maple;
+  const area=mapleNode('section','','maple-care');
+  const tabs=mapleNode('div','','maple-tabs');
+  const body=mapleNode('div');
+  const shade=m?.traits.includes('Variegated')||m?.exposure.includes('Shade')&&!m.exposure.includes('Full sun');
+  const siting=shade?'Choose bright filtered light with shelter from hot afternoon sun.':'Aim for morning sun and afternoon shade in Atlanta. Shelter leaves from drying wind.';
+  const tips={
+    pot:[
+      ['Position',siting+' Keep the pot away from hot pavement and west-facing walls.'+(m?.traits.includes('Weeping')?' Choose a raised position where trailing branches can clear the rim.':m?.traits.includes('Upright')?' Use a stable, broad-based pot as the crown grows.':'')],
+      ['Potting', 'Use a container with open drainage holes, just larger than the root ball. Use free-draining, loam-based container mix. Keep the root flare visible and lift the pot on feet.'],
+      ['Water','Check moisture daily during hot weather. If the top starts to dry, water until it drains from the bottom. Empty the saucer and check again after heavy rain.'],
+      ['Roots & winter','Check for crowded roots each spring. Refresh the mix or move up a pot size about every two years. Shelter the pot from winter wind and insulate the sides during hard freezes.']
+    ],
+    ground:[
+      ['Position',siting+(m?.traits.includes('Weeping')?' Allow room for cascading branches to spread.':m?.ten?' Leave room beyond the ten-year spread.':' Allow room for the mature branches.')],
+      ['Red clay','Avoid places that pool after storms. If water drains slowly, use a broad raised bed or choose higher ground.'],
+      ['Planting','Aim for fall once the heat eases. Dig a wide, shallow hole, at least twice the root ball’s width. Set the root flare slightly above grade. Backfill with native soil and water thoroughly.'],
+      ['Aftercare','Spread 2–3 inches of mulch, keeping it clear of the trunk. Check the root ball and clay separately. Water deeply when starting to dry and pause while wet.']
+    ]
+  };
+  const render=value=>{
+    body.replaceChildren();
+    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.method===value));
+    for(const [heading,detail] of tips[value]){
+      const line=mapleNode('p');
+      line.append(mapleNode('strong',heading+' '),detail);body.append(line);
+    }
+    body.append(plantSourceLink(value==='pot'?'https://www.rhs.org.uk/plants/acer/japanese-maples/growing-guide':'https://site.extension.uga.edu/gardener/2022/02/how-to-plant-trees-and-shrubs-properly/',value==='pot'?'RHS · Japanese maples ↗':'UGA Extension · Planting ↗'));
+  };
+  for(const [id,text] of [['pot','In pots'],['ground','In ground']]){
+    const b=mapleButton(text,()=>render(id));b.dataset.method=id;tabs.append(b);
+  }
+  render(mode);
+  if(m){
+    const facts=panel.querySelector('.care-facts');
+    for(const [title,text] of [['Form',m.traits.join(' · ')],...Object.entries(m.colors),['Light range',m.exposure.join(' · ')]]){
+      if(!text)continue;
+      const row=mapleNode('div');row.append(mapleNode('dt',title),mapleNode('dd',text));facts.append(row);
+    }
+  }
+  area.append(mapleNode('h3','Japanese maple care'),tabs,body);
+  panel.insertBefore(area,panel.querySelector('.care-facts'));
+}
+$('myMaples').onclick=()=>showMaples();
+
+function showPlantCare(plant,returnPanel,place,mapleAction){
   const position=returnPanel?listPosition(returnPanel):null;
   const care=careForGardenPlant(plant);
   const panel=$('gardenCarePanel');
@@ -4163,12 +4404,19 @@ function showPlantCare(plant,returnPanel,place){
     linked.textContent='Linked to '+plant.varietyName;
     panel.append(linked);
   }
+  if(mapleAction?.record){
+    const r=mapleAction.record;
+    const summary=mapleNode('div','','maple-summary');
+    summary.append(mapleNode('strong',mapleSummary(r)));
+    if(r.note)summary.append(mapleNode('div',r.note));
+    panel.append(summary);
+  }
   const ref=care?.profile.regional;
   const links=document.createElement('div');
   links.className='care-links';
   const imageTerm=botanical||plant.varietyName||plant.name;
   const pictures=galleryRef(care);
-  if(pictures)fieldPhoto(panel,pictures,care.specific&&pictures.botanical===care.profile.botanical);
+  if(pictures)fieldPhoto(panel,pictures,!plant.custom&&care.specific&&pictures.botanical===care.profile.botanical);
   if(imageTerm)links.append(plantSourceLink('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(imageTerm+' plant'),pictures?'More photos ↗':'Google Images ↗'));
   if(!pictures)panel.append(links);
   const ranges=ref&&[fieldSize(ref.height),fieldSize(ref.width)].filter(Boolean);
@@ -4177,7 +4425,7 @@ function showPlantCare(plant,returnPanel,place){
   const facts=document.createElement('dl');
   facts.className='care-facts';
   for(const [label,value] of [
-    ['Sun',sunNeed],['Water',waterNeed],['Soil',care?.profile.soil?.join(' · ')],['Mature size',size],['Bloom',ref?.bloom?.join(' · ')],['USDA zones',care?.profile.zones],['Watch for',ref?.concerns?.join(' · ')]
+    ['Sun',sunNeed],['Water',waterNeed],['Soil',care?.profile.soil?.join(' · ')],[ref?.maple?(ref.maple.ten?'At 10 years':'Nursery size'):'Mature size',size],['Bloom',ref?.bloom?.join(' · ')],['USDA zones',care?.profile.zones],['Watch for',ref?.concerns?.join(' · ')]
   ]){
     if(!value)continue;
     const row=document.createElement('div');
@@ -4198,8 +4446,10 @@ function showPlantCare(plant,returnPanel,place){
       note.textContent=profile.general?'General guidance. Check the specific species or variety.':'Guidance for the reference species. The plant’s conditions may differ.';
       panel.append(note);
     }
-    fieldGuide(panel,plant,care);
-    if(pictures)links.append(plantSourceLink(fieldPhotoRoot.replace('photos/','photo-credits.html'),'Photo credits ↗'));
+    if(ref?.maple||/^Acer (palmatum|japonicum|shirasawanum)\b/i.test(profile.botanical)){
+      mapleCare(panel,ref,mapleAction?.record?.method??plant.method??(plant.id?'ground':'pot'));
+    }else fieldGuide(panel,plant,care);
+    if(pictures?.gallery.some(row=>row[1]!=='linked'))links.append(plantSourceLink(fieldPhotoRoot.replace('photos/','photo-credits.html'),'Photo credits ↗'));
     const source=plantCareSource(profile);
     links.append(plantSourceLink(source.url,'More tips from '+source.label+' ↗'));
   }else{
@@ -4220,7 +4470,12 @@ function showPlantCare(plant,returnPanel,place){
     back.id='gardenCareBack';
     back.textContent=returnPanel==='palette'?'← Plant library':'← My plants';
     back.onclick=()=>showGardenPanel(returnPanel,returnPanel==='palette'?'Add a plant':'Plants in your garden',position);
+    if(mapleAction){
+      back.textContent=mapleAction.backLabel;
+      back.onclick=mapleAction.back;
+    }
     actions.append(back);
+    if(mapleAction?.edit)actions.append(mapleButton(mapleAction.record?'Edit entry':mapleAction.swap?'Use this variety':'+ Add to collection',mapleAction.edit,'primary'));
   }
   if(returnPanel==='palette'){
     const check=document.createElement('button');
@@ -4267,7 +4522,7 @@ function showPlantCare(plant,returnPanel,place){
   }
   if(pictures)panel.append(links);
   if(actions.children.length)panel.insertBefore(actions,panel.querySelector('.photo-container,.care-links,.care-facts'));
-  showWinterChoice(panel,plant);
+  if(!mapleAction)showWinterChoice(panel,plant);
   showGardenPanel('gardenCarePanel',plant.name);
 }
 gardenDialog.oncancel=e=>{e.preventDefault();closeGardenPanel();};
@@ -4872,6 +5127,7 @@ function gardenBackAction(){
   if(!$('schedulePanel').hidden)return leaveSchedule;
   if(gardenDialog.open){
     const panelId=gardenPanel.section.id;
+    if(panelId==='maplePanel')return ()=>$('mapleBack').click();
     if(panelId==='gardenCarePanel'&&$('gardenCareBack'))return ()=>$('gardenCareBack').click();
     if(panelId==='draftPanel'&&!$('draftForm').hidden)return closeDraftForm;
     if(extraTools.includes(gardenPanel.section))return ()=>$('gardenTools').click();

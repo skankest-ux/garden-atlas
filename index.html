@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=f92e70afdc46">
-<link rel="modulepreload" href="app.js?v=2e59ff4b1971">
+<link rel="stylesheet" href="style.css?v=05df335487e3">
+<link rel="modulepreload" href="app.js?v=1a4911723202">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://cdn.shopify.com/s/files/1/0629/8422/4991/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
 <body class="garden-view pages-locked">
 <form id="pagesSignin" class="checking">
@@ -135,7 +135,7 @@
     <div class="garden-flex"><h2 id="gardenTitle"></h2><button id="gardenClose" aria-label="Close">×</button></div>
     <div id="gardenBody"></div>
   </dialog>
-  <section id="gardenToolList" hidden></section><section id="gardenCarePanel" hidden></section>
+  <section id="gardenToolList" hidden></section><section id="maplePanel" hidden></section><section id="gardenCarePanel" hidden></section>
   <section id="gardenSharedPanel" hidden>
     <p id="gardenSyncStatus" role="status"></p>
     <div id="githubSettings">
@@ -282,7 +282,7 @@
         </div>
       </details>
       <details class="dock-section" id="myPlants" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l-2 11H8L6 9Zm6 0V4m0 3c1-3 3-4 6-4-1 3-3 4-6 4Zm0 1C11 5 9 4 6 4c1 3 3 4 6 4Z"/></svg><span>My Plants</span></summary><div class="dock-body">
-        <div id="gardenPlantIntro"><p>Choose a plant to see where it’s growing.</p><div class="garden-flex"><button type="button" id="myPlantSchedule">Plant schedule</button><button type="button" id="gardenNewPlant">+ Add new</button></div></div>
+        <div id="gardenPlantIntro"><p>Choose a plant to see where it’s growing.</p><div class="garden-flex"><button type="button" id="myMaples">My Maples</button><button type="button" id="myPlantSchedule">Plant schedule</button><button type="button" id="gardenNewPlant">+ Add new</button></div></div>
         <label class="field">Search my plants<input id="mySearch" type="search" placeholder="Plant name"></label>
         <div class="plant-filters">
           <label class="field">Sort by<select id="myPlantSort"></select></label>
@@ -381,6 +381,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=1e4b4b50720e"></script>
+<script type="module" src="pages-entry.js?v=ca6e235fb02a"></script>
 </body>
 </html>
