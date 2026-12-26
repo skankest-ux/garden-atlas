@@ -890,9 +890,9 @@ function winterDot(p){
   const habit=plantStyle(p).habit;
   return habit==='dormant'||dormantShrub(p,habit);
 }
-function plantMarker(p,r,fill){
+function plantMarker(p,r,fill,outline=1.35){
   circle(p.x,p.y,r/frame.k);
-  ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#fffdf4';ctx.lineWidth=1.35/frame.k;ctx.stroke();
+  ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#fffdf4';ctx.lineWidth=outline/frame.k;ctx.stroke();
 }
 function drawSeasonalPlant(p,radius){
   const {k,bounds:[l,t,r,b]}=frame;
@@ -916,12 +916,18 @@ function seasonalSelection(){
   if(!$('canopies').checked)return;
   ctx.save();
   if(plantSeason.value==='winter'){
+    // Size by zoom relative to Fit so yard views stay quiet on wide screens too.
+    const detail=clamp(Math.log2(zoom)/4,0,1);
+    const radius=1.35+1.25*detail;
+    ctx.save();
+    ctx.globalAlpha=.65+.25*detail;
     for(const p of plants){
       if((p.neighbor&&!showMappedNeighbor(p))||!winterDot(p))continue;
       const [x,y]=screenPoint(p.x,p.y);
       if(x>=-7&&y>=-7&&x<=frame.width+7&&y<=frame.height+7)
-        plantMarker(p,clamp(2*frame.k,4.5,6),'#6d5147');
+        plantMarker(p,radius,'#6d5147',.4+.45*detail);
     }
+    ctx.restore();
   }
   const selectedPlant=plants.find(p=>p.id===selected);
   if(selectedPlant){
