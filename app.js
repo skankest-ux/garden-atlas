@@ -4,11 +4,11 @@ expandPlantCatalog(catalog);
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js';
-import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=7dc850a0bd09';
+import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=ebad852495c6';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=42ecad06513e';
+import {expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=829de0ef8fea';
 import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
@@ -2086,7 +2086,7 @@ function plantListButton(p,caption){
   const text=document.createElement('span'),name=document.createElement('strong'),info=document.createElement('small');
   name.textContent=p.name;info.textContent=caption;
   text.append(name,info);
-  const ref=gardenView&&careForGardenPlant(p)?.profile.regional;
+  const ref=gardenView&&galleryRef(careForGardenPlant(p));
   button.append(ref?.photo?fieldImage(ref,true):plantIcon(p),text);
   return button;
 }
@@ -2194,7 +2194,7 @@ function fieldImage(ref,small=false){
   img.decoding='async';
   if(small)img.loading='lazy';
   img.onerror=()=>img.remove();
-  img.src=fieldPhotoRoot+ref.slug+(small?'-small':'')+'.webp';
+  img.src=fieldPhotoRoot+(ref.cover||ref.slug)+(small?'-small':'')+'.webp';
   return img;
 }
 function fieldMatch(p,query){
@@ -3416,18 +3416,155 @@ function linkPlantVariety(plant,choice){
 function fieldSize(values){
   return values?.length?[...new Set(values)].map(v=>v<1?Math.round(12*v)+' in':v+' ft').join(' – '):'';
 }
-function fieldPhoto(panel,ref,specific){
-  const [author,license,caption,original,id]=ref.photo;
-  const figure=document.createElement('figure');
-  figure.className='field-figure';
-  const credit=document.createElement('figcaption');
-  const source='https://plants.ces.ncsu.edu/plants/'+ref.slug+'/';
-  credit.append((specific?'':'Reference plant · ')+ref.botanical+' · '+(caption||'Photo '+id)+' · ',
-    plantSourceLink(original||source,author),' · ',
-    plantSourceLink('https://creativecommons.org/licenses/'+license+'/','CC '+license.replace('/',' ').toUpperCase()),' · resized');
-  figure.append(fieldImage(ref),credit);
-  panel.append(figure);
+// Keep a single active slide across the care card and its fullscreen viewer.
+function galleryRef(care){
+  const profile=care?.profile;
+  return profile?.regional?.gallery?.length?profile.regional:profile?.photoExample;
 }
+let photoLayout;
+function fieldPhoto(panel,ref,specific){
+  const slides=ref.gallery;
+  const el=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
+  const btn=(cls,label)=>{
+    const b=el('button',cls);b.type='button';b.setAttribute('aria-label',label);return b;
+  };
+  const figure=el('figure','field-figure');
+  const rail=el('div','photo-rail');
+  const controls=el('div','photo-controls');
+  const status=el('span','photo-status');
+  const caption=el('figcaption','photo-caption');
+  const thumbs=el('div','photo-thumbs');
+  const previous=btn('photo-step','Previous photo'),next=btn('photo-step','Next photo');
+  previous.textContent='‹';next.textContent='›';
+  const overlay=el('dialog','photo-viewer');
+  const header=el('header','photo-head'),title=el('strong','photo-title');
+  const dismiss=btn('photo-dismiss','Close enlarged photo');
+  dismiss.textContent='×';
+  const zoom=btn('photo-zoom','Zoom in');
+  zoom.textContent='2×';
+  header.append(title,zoom,dismiss);
+  title.textContent=ref.botanical;
+  overlay.setAttribute('aria-label',ref.botanical+' photos');
+  status.setAttribute('aria-live','polite');
+  rail.setAttribute('role','group');
+  rail.setAttribute('aria-label','Plant photos. Swipe or use arrow keys.');
+  let current=0,railWidth=0;
+  function align(){
+    railWidth=rail.clientWidth;
+    if(railWidth)rail.scrollLeft=railWidth*current;
+  }
+  const stage=el('div','photo-stage');
+  const enlarge=btn('photo-expand','Enlarge photo');
+  enlarge.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>';
+  const pan=el('div','photo-pan');
+  pan.hidden=true;
+  stage.append(rail,enlarge,pan);
+  function resetZoom(){
+    pan.hidden=true;pan.replaceChildren();rail.inert=false;
+    zoom.textContent='2×';zoom.setAttribute('aria-label','Zoom in');
+  }
+  function sizeZoom(){
+    if(pan.hidden)return;
+    const image=pan.firstChild;
+    const ratio=image.naturalWidth/image.naturalHeight;
+    if(!ratio)return;
+    const width=2*Math.min(pan.clientWidth,pan.clientHeight*ratio);
+    image.style.width=width+'px';
+    image.style.height=width/ratio+'px';
+    pan.scrollLeft=(width-pan.clientWidth)/2;
+    pan.scrollTop=(width/ratio-pan.clientHeight)/2;
+  }
+  zoom.onclick=()=>{
+    if(!pan.hidden)return resetZoom();
+    const img=rail.children[current].querySelector('img');
+    if(!img.naturalWidth)return;
+    const detail=img.cloneNode();detail.className='photo-detail';
+    pan.replaceChildren(detail);pan.hidden=false;rail.inert=true;
+    zoom.textContent='1×';zoom.setAttribute('aria-label','Zoom out');
+    detail.onload=sizeZoom;sizeZoom();
+  };
+  pan.onclick=resetZoom;
+  function select(index,move=true){
+    if(!pan.hidden)resetZoom();
+    current=(index+slides.length)%slides.length;
+    if(move)align();
+    const [author,license,text,original,id,kind]=slides[current];
+    status.textContent=kind+'  ·  '+(current+1)+' / '+slides.length;
+    const cc=license.startsWith('by');
+    const label=cc?'CC '+license.replace('/',' ').toUpperCase():license.startsWith('zero')?'CC0':'Public domain';
+    const url='https://creativecommons.org/'+(cc?'licenses/':'publicdomain/')+license+'/';
+    caption.replaceChildren((specific?'':'Example · ')+ref.botanical+(text&&!original?' · '+text:'')+' · ',
+      plantSourceLink(original||'https://plants.ces.ncsu.edu/plants/'+ref.slug+'/',author),' · ',
+      plantSourceLink(url,label),' · resized');
+    for(let i=0;i<slides.length;i++){
+      thumbs.children[i].setAttribute('aria-pressed',String(i===current));
+      rail.children[i].tabIndex=i===current?0:-1;
+    }
+  }
+  function full(){
+    if(overlay.open)return;
+    document.body.append(overlay);
+    overlay.append(header,figure);
+    overlay.showModal();
+    dismiss.focus({preventScroll:true});
+    select(current);
+  }
+  overlay.onclose=()=>{
+    anchor.append(figure);
+    overlay.remove();
+    select(current);
+    rail.children[current].focus({preventScroll:true});
+  };
+  dismiss.onclick=()=>overlay.close();
+  enlarge.onclick=full;
+  previous.onclick=()=>select(current-1);
+  next.onclick=()=>select(current+1);
+  rail.onscroll=()=>{
+    if(!rail.clientWidth||rail.clientWidth!==railWidth)return;
+    const pos=Math.round(rail.scrollLeft/rail.clientWidth);
+    if(pos!==current&&pos>=0&&pos<slides.length)select(pos,false);
+  };
+  function keys(e){
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    select(current+(e.key==='ArrowLeft'?-1:1));
+    if(rail.contains(document.activeElement))rail.children[current].focus({preventScroll:true});
+  }
+  figure.onkeydown=overlay.onkeydown=keys;
+  slides.forEach((row,i)=>{
+    const [, ,text,,,kind,file]=row;
+    const slide=btn('photo-slide',kind+' · '+(i+1)+' of '+slides.length);
+    const img=el('img','field-portrait');
+    img.alt=ref.botanical+' · '+(text||kind);
+    img.draggable=false;img.decoding='async';
+    const preview=btn('photo-thumb','Show '+kind.toLowerCase()+' photo '+(i+1));
+    const thumb=img.cloneNode();thumb.alt='';thumb.src=fieldPhotoRoot+file+'.webp';
+    preview.append(thumb);
+    preview.onclick=()=>select(i);
+    const failed=el('span','photo-error');failed.textContent='Photo unavailable · Tap to retry';
+    img.onerror=()=>{img.hidden=true;slide.append(failed);};
+    img.onload=()=>{img.hidden=false;failed.remove();};
+    slide.onclick=()=>{
+      if(img.hidden){img.src=fieldPhotoRoot+file+'.webp';return;}
+      if(overlay.open)overlay.close();
+      else{select(i);full();}
+    };
+    img.src=fieldPhotoRoot+file+'.webp';
+    slide.append(img);
+    rail.append(slide);
+    thumbs.append(preview);
+  });
+  controls.append(previous,status,next);
+  if(slides.length===1)previous.hidden=next.hidden=thumbs.hidden=true;
+  const anchor=el('div','photo-container');
+  figure.append(stage,controls,thumbs,caption);
+  anchor.append(figure);panel.append(anchor);
+  select(0);
+  // Rotation can change slide widths without changing the slide index.
+  photoLayout=new ResizeObserver(()=>{align();sizeZoom();});
+  photoLayout.observe(rail);
+}
+
 function fieldGuide(panel,plant,care){
   const ref=care?.profile.regional;
   const kind=plant.kind||ref?.kind;
@@ -3499,6 +3636,7 @@ function fieldGuide(panel,plant,care){
 function showPlantCare(plant,returnPanel,place){
   const care=careForGardenPlant(plant);
   const panel=$('gardenCarePanel');
+  photoLayout?.disconnect();
   panel.replaceChildren();
   const [sunNeed,waterNeed]=scheduleNeeds(plant,inventoryByKey.get(plant.inventoryKey));
   const botanical=plant.botanical||care?.profile.botanical;
@@ -3518,9 +3656,10 @@ function showPlantCare(plant,returnPanel,place){
   const links=document.createElement('div');
   links.className='care-links';
   const imageTerm=botanical||plant.varietyName||plant.name;
-  if(ref?.photo)fieldPhoto(panel,ref,care.specific);
-  if(imageTerm)links.append(plantSourceLink('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(imageTerm+' plant'),ref?.photo?'More photos ↗':'Google Images ↗'));
-  if(!ref?.photo)panel.append(links);
+  const pictures=galleryRef(care);
+  if(pictures)fieldPhoto(panel,pictures,care.specific&&pictures.botanical===care.profile.botanical);
+  if(imageTerm)links.append(plantSourceLink('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(imageTerm+' plant'),pictures?'More photos ↗':'Google Images ↗'));
+  if(!pictures)panel.append(links);
   const ranges=ref&&[fieldSize(ref.height),fieldSize(ref.width)].filter(Boolean);
   const size=plant.spacingFromLibrary&&plant.note?.includes('ServeScape')?plant.height+' ft tall × '+plant.width+' ft wide':
     ranges?.length===2?ranges[0]+' tall × '+ranges[1]+' wide':'';
@@ -3549,7 +3688,7 @@ function showPlantCare(plant,returnPanel,place){
       panel.append(note);
     }
     fieldGuide(panel,plant,care);
-    if(ref?.photo)links.append(plantSourceLink(fieldPhotoRoot.replace('photos/','photo-credits.html'),'Photo credits ↗'));
+    if(pictures)links.append(plantSourceLink(fieldPhotoRoot.replace('photos/','photo-credits.html'),'Photo credits ↗'));
     const source=plantCareSource(profile);
     links.append(plantSourceLink(source.url,'More tips from '+source.label+' ↗'));
   }else{
@@ -3615,8 +3754,8 @@ function showPlantCare(plant,returnPanel,place){
       actions.append(sunlight);
     }
   }
-  if(ref?.photo)panel.append(links);
-  if(actions.children.length)panel.insertBefore(actions,panel.querySelector('figure,.care-links,.care-facts'));
+  if(pictures)panel.append(links);
+  if(actions.children.length)panel.insertBefore(actions,panel.querySelector('.photo-container,.care-links,.care-facts'));
   showGardenPanel('gardenCarePanel',plant.name);
 }
 gardenDialog.oncancel=e=>{e.preventDefault();closeGardenPanel();};
@@ -4190,6 +4329,8 @@ document.addEventListener('keydown',e=>{
 });
 // Keep a browser history entry while there is an in-app action to back out of.
 function gardenBackAction(){
+  const photoViewer=document.querySelector('.photo-viewer[open]');
+  if(photoViewer)return ()=>photoViewer.close();
   if(scheduleImportDialog.open)return ()=>scheduleImportDialog.close();
   if($('scheduleEditor').open)return ()=>$('scheduleEditor').close();
   if(!$('schedulePanel').hidden)return leaveSchedule;

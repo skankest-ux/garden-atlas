@@ -1,6 +1,6 @@
 import {plantKey,plantGroupName} from './plant-tools.js';
 
-import {regionalPlants} from './flora.js?v=ee2935564208';
+import {regionalPlants,referenceGalleries} from './flora.js?v=f652a2bb7d05';
 // Growing conditions summarized from linked Extension and cultivar profiles.
 // Use exact, reviewed aliases. A * marks a cultivar using parent guidance.
 const plantCareProfiles = [
@@ -277,6 +277,25 @@ for (const ref of regionalPlants) {
     plantCareProfiles.push({botanical:ref.botanical,aliases:[ref.name],slug:ref.slug,
       light:ref.light,soil:ref.soil,zones:ref.zones,regional:ref,general:!ref.slug.includes('-')});
   }
+}
+// A photo reference is intentionally separate from size and care data.
+const pictureExamples={
+  'Fragaria × ananassa':'fragaria-x-ananassa',
+  "Veronica peduncularis 'Georgia Blue'":'veronica-peduncularis',
+  "Buddleja × 'Pugster White'":'buddleja-davidii',
+  "Hibiscus hybrid 'Holy Grail'":'hibiscus-moscheutos',
+  "Rubus 'Natchez'":'rubus-fruticosus',
+  'Lantana':'lantana-camara','Louisiana iris hybrids':'louisiana-iris',
+  'Acanthus':'acanthus-mollis','Amaranthus':'amaranthus-cruentus',
+  'Aster and related genera':'symphyotrichum-novae-angliae',
+  'Colocasia, Alocasia and Xanthosoma':'colocasia-esculenta',
+  "Iris 'Cast a Spell'":'iris-x-germanica'
+};
+for(const p of originalProfiles){
+  if(p.regional)continue;
+  const slug=pictureExamples[p.botanical];
+  p.photoExample=slug?[...regionalPlants,...referenceGalleries].find(r=>r.slug===slug):
+    referenceGalleries.find(r=>r.botanical===p.botanical);
 }
 export function expandPlantCatalog(list){
   const existing=new Set(list.map(row=>plantKey(row[1])));
