@@ -209,7 +209,16 @@ h1 { margin-top: 2px; font-size: clamp(16px,1.45vw,22px); }
 #scheduleTable tbody tr:nth-child(even){background:#f5f8f1}
 #scheduleTable tr:hover td{background:#edf4e9}
 #scheduleTable svg{width:21px;height:21px;vertical-align:middle}
-#scheduleTable .numeric{text-align:right;font-variant-numeric:tabular-nums}
+#scheduleTable .numeric{text-align:right;font-variant-numeric:tabular-nums;justify-content:flex-end}
+@supports (content-visibility:auto) {
+  #scheduleTable, #scheduleTable thead, #scheduleTable tbody {display:block;width:max-content}
+  #scheduleTable thead {position:sticky;top:0;z-index:2}
+  #scheduleTable tr {display:grid;grid-template-columns:var(--schedule-tracks)}
+  #scheduleTable tbody tr {content-visibility:auto;contain-intrinsic-block-size:auto calc(37px + .9rem)}
+  .mobile-layout #scheduleTable tbody tr {contain-intrinsic-block-size:auto calc(45px + .9rem)}
+  #scheduleTable th,#scheduleTable td {display:flex;align-items:center}
+  #scheduleTable th:not(.schedule-row-edit) {position:static}
+}
 .schedule-link{justify-content:flex-start;padding:0;border:0;background:transparent;color:#305c41;font-weight:650}
 .schedule-link:hover:not(:disabled){background:transparent;text-decoration:underline;text-underline-offset:2px}
 .schedule-row-edit {position:sticky;left:0;background:#f8faf4}
@@ -890,7 +899,7 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #gardenPlantCare {background:#20513d;color:#fffef3}
 #gardenUI #gardenPlantCare:hover {background:#153e2d}
 #gardenPreferredLight {margin-top:3px;color:#3e6149;font-size:12px;line-height:1.35}
-#gardenBody .plant-list-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px}
+#gardenBody .plant-list-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;content-visibility:auto;contain-intrinsic-block-size:auto 76px}
 #gardenUI #gardenBody .plant-row-care {min-width:46px;padding:0 7px;font-size:12px;color:#21513d}
 #gardenCarePanel {font-size:14px;line-height:1.45}
 #gardenCarePanel .care-botanical {margin:3px 0 12px;color:#4a6553;font-style:italic}

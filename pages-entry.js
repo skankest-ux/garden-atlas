@@ -139,7 +139,7 @@ form.addEventListener('submit',async event=>{
     if(!['jake','randi'].includes(username))throw new DOMException('Invalid username','OperationError');
     const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
     usePagesGarden(await runtime(key,seed));
-    await import('./app.js?v=a36dd843c2f3');
+    await import('./app.js?v=3c5e821dc375');
     form.remove();
   }catch(e){
     document.body.classList.add('pages-locked');
