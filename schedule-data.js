@@ -1,6 +1,7 @@
-import {plantKey,plantIdentity,plantGroupName,plantSymbolCode,plantStatus,plantKinds} from './plant-tools.js';
-import {plantCareFor,plantWaterLevel} from './plant-care.js?v=87ac9d09b17b';
+import {plantKey,plantIdentity,plantGroupName,plantSymbolCode,plantStatus,plantKinds} from './plant-tools.js?v=8476f0132229';
+import {plantCareFor,plantWaterLevel} from './plant-care.js?v=092752ab6a55';
 
+const scheduleNameOrder=new Intl.Collator(undefined,{numeric:true}).compare;
 export function scheduleGroups(plants,inventory=[]){
   const grouped=new Map();
   const byStock=new Map();
@@ -19,11 +20,18 @@ export function scheduleGroups(plants,inventory=[]){
     if(mapped){mapped.stock.push(record);continue;}
     grouped.set(key,{key,plant:record,items:[],stock:[record],existing:0,proposed:0,offsite:0});
   }
-  return [...grouped.values()].sort((a,b)=>a.plant.name.localeCompare(b.plant.name,undefined,{numeric:true}));
+  return [...grouped.values()].sort((a,b)=>scheduleNameOrder(a.plant.name,b.plant.name));
 }
 
-function stockFor(plant,inventory){
-  return inventory.find(p=>p.key===plant.inventoryKey)??inventory.find(p=>plantKey(p.name)===plantKey(plant.name));
+function indexScheduleStock(inventory){
+  const byKey=new Map(),byName=new Map();
+  for(const row of inventory){
+    const name=plantKey(row.name);
+    // Keep the first match for each lookup, including duplicate purchases.
+    if(!byKey.has(row.key))byKey.set(row.key,row);
+    if(!byName.has(name))byName.set(name,row);
+  }
+  return plant=>byKey.get(plant.inventoryKey)??byName.get(plantKey(plant.name));
 }
 
 export function scheduleNeeds(plant,stock){
@@ -33,21 +41,21 @@ export function scheduleNeeds(plant,stock){
 }
 
 export function scheduleSheets(plants,inventory){
-  const grouped=scheduleGroups(plants,inventory);
+  const grouped=scheduleGroups(plants,inventory),stockFor=indexScheduleStock(inventory);
   const scheduleRows=grouped.map(group=>{
     const p=group.plant;
-    const needs=(group.items.length?group.items:group.stock).map(p=>scheduleNeeds(p,stockFor(p,inventory)));
+    const needs=(group.items.length?group.items:group.stock).map(p=>scheduleNeeds(p,stockFor(p)));
     const combined=[0,1].map(i=>needs.every(n=>n[i]===needs[0][i])?needs[0][i]:'Varies');
     return [plantSymbolCode(p),p.name,...combined,p.kind,group.items.length,group.existing,group.proposed,group.offsite,
       group.stock.length?group.stock.reduce((sum,record)=>sum+(Number(record.qty)||0),0):'',
       group.items.length?Math.max(...group.items.map(p=>p.height)):'',
       group.items.length?Math.max(...group.items.map(p=>p.width)):'',
       group.items.length?Math.max(...group.items.map(p=>p.matureWidth)):'',
-      p.botanical??stockFor(p,inventory)?.botanical??'',group.key];
+      p.botanical??stockFor(p)?.botanical??'',group.key];
   });
-  const details=[...plants].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const details=[...plants].sort((a,b)=>scheduleNameOrder(a.name,b.name));
   const detailRows=details.map(p=>{
-    const stock=stockFor(p,inventory);
+    const stock=stockFor(p);
     return [p.id,plantSymbolCode(p),p.name,...scheduleNeeds(p,stock),p.kind,plantStatus(p),1,
       p.location??stock?.location??'',p.height,p.width,p.matureWidth,p.crownBase,p.evergreen?'Evergreen':'Deciduous',
       p.season??stock?.season,p.year??stock?.year,p.source??stock?.source,p.purchaseSize??stock?.purchaseSize,

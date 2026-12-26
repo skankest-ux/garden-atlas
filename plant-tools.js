@@ -26,7 +26,8 @@ export function matchesPlantType(plant,type){
   return plant.kind===type;
 }
 
-const comparePlantNames=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
+const plantRowOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}).compare;
+const comparePlantNames=(a,b)=>plantRowOrder(a.name,b.name);
 export function sortPlantRows(rows,order){
   return rows.sort((a,b)=>{
     if(order==='most'&&a.amount!==b.amount)return b.amount-a.amount;

@@ -1,4 +1,4 @@
-import {plantKey,plantGroupName} from './plant-tools.js';
+import {plantKey,plantGroupName} from './plant-tools.js?v=8476f0132229';
 
 import {regionalPlants,referenceGalleries} from './flora.js?v=0c58ca934932';
 // Growing conditions summarized from linked Extension and cultivar profiles.

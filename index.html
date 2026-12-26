@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=4cc4308c7941">
+<link rel="stylesheet" href="style.css?v=9918ac982121">
+<link rel="modulepreload" href="app.js?v=a36dd843c2f3">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
-<body class="pages-locked">
+<body class="garden-view pages-locked">
 <form id="pagesSignin">
   <h1>Garden Atlas</h1>
   <label>Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
@@ -65,7 +66,7 @@
     </div>
     <div id="guideTools" class="garden-paper" hidden>
     <button type="button" id="spaceOptions" aria-haspopup="dialog" hidden><span id="spaceChoice"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div id="guideLayers" role="group" aria-label="Planting Guide layers">
+    <div id="guideLayers" role="group" aria-label="Choose one overlay. Spacing rings can stay on with any overlay.">
       <button id="guideSun" aria-pressed="false" title="Atlanta summer exposure">Sun</button>
       <button id="guideWater" aria-pressed="false" title="Runoff concentration">Water</button>
       <button id="guideRoots" aria-pressed="false" title="Root competition">Roots</button>
@@ -181,7 +182,7 @@
 </header>
 <main class="layout">
   <div id="panelLauncher" aria-label="Workspace display controls">
-    <button type="button" id="gardenReturn" title="Return to Garden view">Garden</button><button type="button" id="panelsButton" aria-controls="panelMenu" aria-expanded="false">Panels</button>
+    <button type="button" id="panelsButton" aria-controls="panelMenu" aria-expanded="false">Panels</button>
     <button type="button" id="clearView" aria-pressed="false">Map only</button>
     <div id="panelMenu" hidden>
       <div class="checks" id="panelOptions">
@@ -369,6 +370,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=4275e42f7795"></script>
+<script type="module" src="pages-entry.js?v=481094b5ef3e"></script>
 </body>
 </html>
