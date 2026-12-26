@@ -17,7 +17,7 @@ import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
 const initial=includeFrontage(native.plants);
 const inventoryByKey=new Map(inventory.map(item=>[item.key,item]));
-const stockScheduleFields=['name','botanical','sunNeed','waterNeed','location','qty','season','year','source','purchaseSize','cost','kind','evergreen'];
+const stockScheduleFields=['method','pot','note','name','botanical','sunNeed','waterNeed','location','qty','season','year','source','purchaseSize','cost','kind','evergreen'];
 let inventoryEdits={},mapleRecords=[];
 const removedPlants=[];
 let plantHighlight=null, highlightedPlants=new Set(), scheduleMode='groups', libraryPicked=null;
@@ -62,6 +62,7 @@ function validProject(value,limit=plantLimit){
   if(value.inventoryEdits!==undefined&&(!value.inventoryEdits||Array.isArray(value.inventoryEdits)||typeof value.inventoryEdits!=='object'||
     !Object.entries(value.inventoryEdits).every(([key,fields])=>(inventoryByKey.has(key)||mapleKeys.has(key))&&fields&&typeof fields==='object'&&!Array.isArray(fields)&&
       Object.entries(fields).every(([field,v])=>stockScheduleFields.includes(field)&&
+        (!['method','pot','note'].includes(field)||mapleKeys.has(key)&&(field==='method'?['pot','ground'].includes(v):typeof v==='string'))&&
         (field==='evergreen'?typeof v==='boolean':field==='kind'?plantKinds.includes(v):typeof v==='string'||Number.isFinite(v))))))return false;
   if(value.drafts===undefined)return true;
   if(!Array.isArray(value.drafts))return false;
@@ -2771,6 +2772,11 @@ function showScheduleEditor(record,items=null,stockRecord=false){
     add('source','Source',{},record.source??stock?.source);
     add('purchaseSize','Purchase size',{},record.purchaseSize??stock?.purchaseSize);
     if(stockRecord){
+      if(record.method){
+        add('method','Growing in',{choices:[['pot','Outdoor pot'],['ground','In ground']]});
+        add('pot','Pot size',{});
+        add('note','Notes',{multiline:true,wide:true});
+      }
       add('evergreen','Foliage',{choices:[['false','Deciduous'],['true','Evergreen']]},String(Boolean(record.evergreen)));
       add('qty','Quantity',{numeric:true,min:0,step:1});
       add('cost','Cost as listed',{numeric:true,min:0,step:.01});
@@ -2846,6 +2852,19 @@ function scheduleTracks(results,range,hidden){
     widths.push('calc('+Math.ceil(width/px*100+35)/100+'em + 1.24rem)');
   }
   return widths.join(' ');
+}
+function mapleScheduleView(sheets){
+  // Collection membership follows saved inventory IDs, even for unnamed trees.
+  const records=sheets[2].records.filter(r=>r.key.startsWith('maple-'));
+  const headers=['Plant','Qty','Growing in','Pot size','Location','Sun','Water','Notes','Botanical name'];
+  const rows=records.map(r=>[r.name,r.qty,r.method==='pot'?'Outdoor pot':'In ground',
+    r.method==='pot'?r.pot:'',r.location,...scheduleNeeds(r),r.note,r.botanical]);
+  const view=scheduleView([sheets[0],null,{headers,rows,records}],2);
+  view.rows.forEach(entry=>{
+    entry.amount=Number(entry.plant.qty)||0;
+    entry.onMap=entry.group?.items.some(p=>p.inventoryKey===entry.plant.key)??false;
+  });
+  return view;
 }
 function scheduleView(sheets,range){
   const results=sheets[range];
@@ -2935,7 +2954,9 @@ function prepareSchedule(range){
 function renderSchedule(){
   const range=scheduleMode==='groups'?0:scheduleMode==='plants'?1:2;
   const {sheets,views}=scheduleForDisplay();
-  const view=views[range]??=scheduleView(sheets,range);
+  const maples=scheduleMode==='maples';
+  const view=maples?(views[3]??=mapleScheduleView(sheets)):(views[range]??=scheduleView(sheets,range));
+  $('exportSchedule').textContent=maples?'Export all plants':'Export Excel';
   if(!views[(range+1)%3])prepareSchedule((range+1)%3);
   const {head,body,headings,hidden,rows,tracks}=view,table=$('scheduleTable');
   const query=plantKey($('scheduleSearch').value),type=$('scheduleType').value,mapFilter=$('scheduleMap').value,order=$('scheduleSort').value;
@@ -2953,11 +2974,15 @@ function renderSchedule(){
   }
   $('scheduleNeighborField').hidden=range===2;
   $('scheduleCount').textContent=`${entries.length} ${range===0?'plant groups':range===1?'mapped plants':'inventory records'}`;
+  if(maples){
+    const total=entries.reduce((sum,row)=>sum+row.amount,0);
+    $('scheduleCount').textContent=total+' '+(total===1?'maple':'maples')+' · '+entries.length+' '+(entries.length===1?'entry':'entries');
+  }
   if(!entries.length&&!body.rows.length){
     const empty=body.insertRow().insertCell();
     empty.colSpan=headings.cells.length;
     empty.style.gridColumn='1 / -1';
-    empty.textContent=range===1&&mapFilter==='off'?'Off-map plants are in the Schedule and Inventory reference views.':'No plants match these filters.';
+    empty.textContent=maples&&!rows.length?'Add your first maple in My plants → My Maples → Add maple.':range===1&&mapFilter==='off'?'Off-map plants are in the Schedule and Inventory reference views.':'No plants match these filters.';
   }
 }
 function setSchedule(open){
@@ -2979,6 +3004,10 @@ function updatePlantPanels(){
 }
 $('showSchedule').onclick=()=>setSchedule($('schedulePanel').hidden);
 document.querySelectorAll('[data-schedule]').forEach(button=>button.onclick=()=>{
+  if(button.dataset.schedule==='maples'&&scheduleMode!=='maples'){
+    $('scheduleType').value=$('scheduleMap').value='all';
+    $('scheduleSearch').value='';
+  }
   scheduleMode=button.dataset.schedule;
   setPressed('[data-schedule]','schedule',scheduleMode);
   renderSchedule();

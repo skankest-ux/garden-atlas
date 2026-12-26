@@ -200,6 +200,11 @@ h1 { margin-top: 2px; font-size: clamp(16px,1.45vw,22px); }
 .schedule-heading .muted{margin-top:4px}
 .schedule-controls{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px;padding:6px 16px;border-bottom:1px solid var(--edge)}
 .schedule-controls .field{min-width:125px}
+.schedule-controls .segmented {max-width:100%;flex-wrap:wrap}
+@media(max-width:470px){
+  .schedule-controls .segmented {display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .schedule-controls .segmented button {min-height:34px}
+}
 .schedule-controls .schedule-neighbors{display:flex;align-items:center;gap:5px}
 .schedule-neighbors input{width:auto}
 .schedule-scroll{overflow:auto;overscroll-behavior:contain}
