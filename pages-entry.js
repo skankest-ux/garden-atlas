@@ -41,7 +41,7 @@ async function runtime(key,{data,files,state}){
     return new Response(decode64(files[path]),{headers:{'Content-Type':'image/jpeg'}});
   }
   async function connect({getProject,validate,applyProject,canApply,onStatus}){
-    let busy=false,conflict=false,timer,remote=null;
+    let busy=false,conflict=false,timer,remote=null,confirmed=false;
     const report=label=>onStatus({label,conflict,revision:local.revision});
     const headers=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})});
     const error=r=>Object.assign(new Error('GitHub unavailable'),{status:r.status});
@@ -73,6 +73,7 @@ async function runtime(key,{data,files,state}){
               signal:AbortSignal.timeout(18000),body:JSON.stringify({message:'Save garden revision '+revision,content,sha:latest.sha,branch:'garden-data'})});
             if(!response.ok)throw error(response);
             const result=await response.json();
+            confirmed=true;
             remote={project:current.project,revision,sha:result.content.sha};
             remember({revision,project:local.project,pending:current!==local});
             if(local.pending)soon();
@@ -82,7 +83,7 @@ async function runtime(key,{data,files,state}){
           applyProject(latest.project);remember({...latest,pending:false});
         }
         report(local.pending?(token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish'):
-          'GitHub garden · revision '+local.revision+(token?' · shared editing enabled':' · edits stay on this device'));
+          'GitHub garden · revision '+local.revision+(token?(confirmed?' · changes published':' · token saved, next edit will check write access'):' · edits stay on this device'));
       }catch(e){
         if(e.status===409){conflict=true;report('Two edits need review');}
         else report(token&&[401,403,404].includes(e.status)?'Check GitHub editing permission · saved on device':local.pending?'GitHub unavailable · saved on device':'GitHub sync unavailable · using device copy');
@@ -93,6 +94,7 @@ async function runtime(key,{data,files,state}){
       const input=$('editorToken'),value=input.value.trim();
       input.value='';
       if(!value.startsWith('github_pat_')){report('Use a fine-grained GitHub token scoped to garden-atlas.');return;}
+      confirmed=false;
       token=value;
       localStorage.setItem(authKey,await pack(key,token,'atlas-editor'));
       $('forgetEditor').hidden=false;report('Checking GitHub…');void pump();
@@ -138,7 +140,7 @@ form.addEventListener('submit',async event=>{
     const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
     usePagesGarden(await runtime(key,seed));
     document.body.classList.remove('pages-locked');
-    await import('./app.js?v=9dd7f0584e41');
+    await import('./app.js?v=d29038f40638');
     form.remove();
   }catch(e){
     document.body.classList.add('pages-locked');

@@ -126,7 +126,13 @@
     <div id="githubSettings">
 <button id="gardenRefresh" type="button">Check for updates</button>
 <details><summary>Shared editing on this device</summary>
-<p>Everyone with the garden password sees published edits. To save changes to GitHub, use a <a href="https://github.com/settings/personal-access-tokens/new?name=Garden%20Atlas&amp;contents=write" target="_blank" rel="noopener noreferrer">fine-grained token</a> for only <b>skankest-ux/garden-atlas</b> with Contents read and write. Use only on a trusted device. The token is encrypted in this browser.</p>
+<p>Set this up once per trusted browser to send your edits to the shared garden. Pending edits will sync when you connect.</p>
+<ol>
+<li>Sign in as <b>skankest-ux</b> on GitHub and <a href="https://github.com/settings/personal-access-tokens/new?name=Garden%20Atlas&amp;contents=write" target="_blank" rel="noopener noreferrer">create a fine-grained token ↗</a>.</li>
+<li>Choose an expiration date. Under <b>Only select repositories</b>, select <b>garden-atlas</b>.</li>
+<li>Under <b>Permissions</b>, give <b>Contents</b> read and write access. Generate and copy the token.</li>
+<li>Paste it below and tap <b>Enable shared editing</b>. This browser stores the token encrypted.</li>
+</ol>
 <label>GitHub token<input type="password" id="editorToken" autocomplete="off" autocapitalize="none"></label>
 <button id="enableEditing">Enable shared editing</button><button id="forgetEditor" hidden>Forget token</button>
 </details></div><div id="gardenSyncConflict" hidden>
@@ -348,6 +354,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=75fdf69eaea4"></script>
+<script type="module" src="pages-entry.js?v=18d826b64b92"></script>
 </body>
 </html>
