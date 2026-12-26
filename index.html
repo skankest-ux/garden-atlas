@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=089e1222e4b8">
+<link rel="stylesheet" href="style.css?v=63e014b3c113">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -276,7 +276,12 @@
         <div class="actions"><button id="placeInventory" class="mobile-only" hidden>Place on map</button><button id="assignPlant" hidden>Identify selected symbol</button><button id="clearHighlight" hidden>Clear highlight</button></div>
       </div></details>
       <details class="dock-section" id="palette" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v15H4zm5 0h5v15H9zm5 1 4-1 3 14-4 1z"/></svg><span>Plant Library</span></summary><div class="dock-body">
-        <label class="field" for="search">Find a new plant</label><input id="search" type="search" placeholder="Common or botanical name">
+        <label class="field" for="search">Find a new plant</label><input id="search" type="search" placeholder="Name, flower color, butterfly…">
+        <div id="fieldFilters">
+          <select id="fieldType" aria-label="Plant type"><option value="">All plants</option><option value="tree">Trees</option><option value="shrub">Shrubs</option><option value="perennial">Flowers &amp; herbs</option><option value="grass">Grasses &amp; sedges</option><option value="fern">Ferns</option><option value="mass">Ground covers</option><option value="evergreen">Evergreens</option><option value="pollinators">Pollinators</option></select>
+          <select id="fieldLight" aria-label="Light preference"><option value="">Any light</option><option>Full sun</option><option>Part sun</option><option>Part shade</option><option value="Dappled">Dappled</option><option>Deep shade</option></select>
+          <select id="fieldSoil" aria-label="Soil condition"><option value="">Any soil</option><option value="clay">Clay</option><option value="dry">Dry spells</option><option value="wet">Wet spells</option><option value="flood">Flooding</option><option value="moist">Moist</option></select>
+        </div><div class="field-status"><span id="fieldCount" aria-live="polite"></span><button type="button" id="fieldClear">Reset</button></div>
         <div id="results" class="plant-results"></div><div class="actions"><button id="placeLibrary" hidden>Place another</button><button id="custom">+ Custom plant</button></div><p class="muted" id="placement" aria-live="polite"></p>
       </div></details>
       <details class="dock-section" id="editor" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14M9 5v4m6 6v4m-4-9v4"/></svg><span>Plant properties</span></summary><div class="dock-body"><button id="movePlant" class="mobile-only" hidden>Move on map</button><button id="undoDelete" disabled>Undo removal</button><label class="field">Select a plant<select id="plantList"></select></label><form id="details"></form></div></details>
@@ -354,6 +359,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=18d826b64b92"></script>
+<script type="module" src="pages-entry.js?v=20fafbf7d2c3"></script>
 </body>
 </html>

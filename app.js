@@ -1,12 +1,14 @@
 import {aerial,catalog,survey} from './site.js';
+const fieldPhotoRoot='photos/';
+expandPlantCatalog(catalog);
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js';
-import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js';
+import {scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=7dc850a0bd09';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=27959da0a7f8';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=d0ec9466cb6e';
+import {expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=42ecad06513e';
 import {identifyMappedPlants} from './plant-identification.js?v=8511e1126a57';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
@@ -2083,7 +2085,9 @@ function plantListButton(p,caption){
   button.type='button';button.className='result';
   const text=document.createElement('span'),name=document.createElement('strong'),info=document.createElement('small');
   name.textContent=p.name;info.textContent=caption;
-  text.append(name,info);button.append(plantIcon(p),text);
+  text.append(name,info);
+  const ref=gardenView&&careForGardenPlant(p)?.profile.regional;
+  button.append(ref?.photo?fieldImage(ref,true):plantIcon(p),text);
   return button;
 }
 function gardenPlantRow(plant,button,returnPanel,place){
@@ -2182,14 +2186,52 @@ function renderMyPlants(){
   $('plantMatch').textContent=plantHighlight
     ?`${plantHighlight.plant.name} · ${highlightedPlants.size} mapped${highlightedPlants.size?'':' · drag to place or identify a selected symbol'}`:'';
 }
-function search(){
+
+function fieldImage(ref,small=false){
+  const img=document.createElement('img');
+  img.alt=small?'':ref.botanical+' · '+ref.photo[2];
+  img.className=small?'field-thumb':'field-portrait';
+  img.decoding='async';
+  if(small)img.loading='lazy';
+  img.onerror=()=>img.remove();
+  img.src=fieldPhotoRoot+ref.slug+(small?'-small':'')+'.webp';
+  return img;
+}
+function fieldMatch(p,query){
+  const profile=plantCareFor(p)?.profile,r=profile?.regional;
+  const type=$('fieldType').value,light=$('fieldLight').value,soil=$('fieldSoil').value;
+  if(type==='evergreen'?!p.evergreen:type==='pollinators'?!r?.visitors?.some(v=>/bees|pollinators|butterflies|hummingbirds/i.test(v)):type&&p.kind!==type)return false;
+  const exposure=(p.sunNeed||profile?.light.join(' ')||'').toLowerCase();
+  if(light&&!exposure.includes(light.toLowerCase())&&!(light==='Part sun'&&exposure.includes('full sun')&&exposure.includes('part shade')))return false;
+  const water=p.waterNeed||(profile?plantWaterLevel(profile):'');
+  if(soil==='clay'&&!r?.texture?.includes('Clay'))return false;
+  if(soil==='dry'&&!/dry|drought/i.test(water))return false;
+  if(soil==='wet'&&!/wet|flood/i.test(water))return false;
+  if(soil==='flood'&&!r?.soil.some(v=>/flood|standing water/i.test(v)))return false;
+  if(soil==='moist'&&!/moist/i.test(water))return false;
+  if(!query)return true;
+  const words=plantKey([p.name,p.botanical,r?.name,r?.names,r?.visitors,r?.themes,r?.bloom,r?.color,r?.types].join(' '));
+  return query.split(' ').every(q=>words.includes(q));
+}
+let fieldLimit=28;
+function search(more=false){
+  if(!more)fieldLimit=28;
   const name=$('search').value.trim();
   const query=plantKey(name);
-  const entries=catalog.filter(row=>!query||plantKey(row[0]+' '+row[1]).includes(query));
-  $('results').replaceChildren(...entries.map(entry=>{
+  const entries=catalog.filter(row=>fieldMatch(catalogPlant(row),query));
+  const rank=row=>!query?0:plantKey(row[0])===query||plantKey(row[1])===query?0:plantKey(row.slice(0,2).join(' ')).includes(query)?1:2;
+  entries.sort((a,b)=>rank(a)-rank(b)||a[0].localeCompare(b[0]));
+  $('fieldCount').textContent=entries.length+' '+(entries.length===1?'plant':'plants')+' · Southeast library';
+  const mapped=new Map();
+  for(const plant of plants){
+    if(gardenView&&plant.neighbor)continue;
+    const key=gardenView?mappedPlantKey(plant):plantIdentity(plant);
+    mapped.set(key,(mapped.get(key)||0)+1);
+  }
+  $('results').replaceChildren(...entries.slice(0,fieldLimit).map(entry=>{
     const p=catalogPlant(entry);
     const group={key:plantIdentity(p),plant:p,stock:[]};
-    const count=matchingPlants(group).length;
+    const count=mapped.get(group.key)||0;
     const [light,water]=scheduleNeeds(p);
     const button=plantListButton(p,`${p.botanical} · ${p.width} ft spread${light?' · '+light:''}${water?' · '+water:''}${count?' · '+count+' mapped':''}`);
     button.draggable=!gardenView;
@@ -2205,8 +2247,20 @@ function search(){
     if(gardenView&&entry[8])row.append(plantSourceLink(entry[8],'ServeScape ↗'));
     return row;
   }));
+  if(entries.length>fieldLimit){
+    const next=document.createElement('button');
+    next.type='button';
+    next.textContent='Show more plants';
+    next.onclick=()=>{const before=$('results').scrollTop;fieldLimit+=28;search(true);$('results').scrollTop=before;};
+    $('results').append(next);
+  }
+  if(!more)$('results').scrollTop=0;
   if(!entries.length){
     const results=$('results');
+    if($('fieldType').value||$('fieldLight').value||$('fieldSoil').value){
+      results.textContent='No matches with these filters. Try a broader search or reset.';
+      return;
+    }
     const url=gardenView?plantCareSearch({name}):null;
     if(url){
       results.textContent='No match in the plant library.';
@@ -2774,6 +2828,12 @@ $('fitContext').onclick=()=>{
   $('fitContext').setAttribute('aria-pressed',String(showContext));draw();
 };
 $('plantList').onchange=e=>choose(e.target.value||null);
+function resetFieldFilters(){
+  for(const id of ['fieldType','fieldLight','fieldSoil','search'])$(id).value='';
+  libraryPicked=null;$('placeLibrary').hidden=true;search();
+}
+$('fieldClear').onclick=resetFieldFilters;
+for(const id of ['fieldType','fieldLight','fieldSoil'])$(id).onchange=()=>search();
 $('search').oninput=()=>{
   libraryPicked=null;$('placeLibrary').hidden=true;search();
 };
@@ -3353,6 +3413,89 @@ function linkPlantVariety(plant,choice){
   plantHighlight=plantEntryFor(plant);
   save();
 }
+function fieldSize(values){
+  return values?.length?[...new Set(values)].map(v=>v<1?Math.round(12*v)+' in':v+' ft').join(' – '):'';
+}
+function fieldPhoto(panel,ref,specific){
+  const [author,license,caption,original,id]=ref.photo;
+  const figure=document.createElement('figure');
+  figure.className='field-figure';
+  const credit=document.createElement('figcaption');
+  const source='https://plants.ces.ncsu.edu/plants/'+ref.slug+'/';
+  credit.append((specific?'':'Reference plant · ')+ref.botanical+' · '+(caption||'Photo '+id)+' · ',
+    plantSourceLink(original||source,author),' · ',
+    plantSourceLink('https://creativecommons.org/licenses/'+license+'/','CC '+license.replace('/',' ').toUpperCase()),' · resized');
+  figure.append(fieldImage(ref),credit);
+  panel.append(figure);
+}
+function fieldGuide(panel,plant,care){
+  const ref=care?.profile.regional;
+  const kind=plant.kind||ref?.kind;
+  const woody=['tree','shrub'].includes(kind);
+  const soil=care.profile.soil||[];
+  const water=plant.waterNeed||plantWaterLevel(care.profile);
+  const wet=/flood|standing water/i.test(soil.join(' '));
+  const clay=ref?.texture?.includes('Clay');
+  const block=(title,body)=>{
+    if(!body)return;
+    const h=document.createElement('h4'),p=document.createElement('p');
+    h.textContent=title;p.textContent=body;panel.append(h,p);
+  };
+  const light=plant.sunNeed||care.profile.light.join(' ');
+  const exposure=/deep shade|dappled|part shade/i.test(light)&&!/full sun/i.test(light)
+    ?'Favor filtered light or morning sun with afternoon protection. '
+    :/full sun/i.test(light)&&!/part|shade/i.test(light)?'Look for at least six hours of direct sun. ':'';
+  const drainage=wet?'Occasional flooding or standing water is listed for this plant. Match the duration to its soil needs above.':
+    soil.includes('Well-drained')?'Avoid pockets where stormwater sits. Use a broad raised bed if the clay drains slowly.':
+    'Check how long water stays after a storm before choosing a low spot.';
+  block('In our red clay',exposure+(clay?'Clay is listed as a suitable texture. ':ref?.texture?'Clay isn’t listed among its preferred soils. ':'')+drainage);
+  const plantSlug=ref?.slug||care.profile.slug||'';
+  const hardyHere=ref?.zones&&Number.parseInt(ref.zones,10)<=7&&Number.parseInt(ref.zones.split('–').at(-1),10)>=8;
+  let windowHint='';
+  if(/^(solanum-|capsicum-|abelmoschus-|cucumis-|cucurbita-|ipomoea-batatas|ocimum-basilicum|zinnia-|tagetes-)/.test(plantSlug))windowHint='Wait until frost danger passes and the soil warms in spring. ';
+  else if(/^(spinacia-|lactuca-|coriandrum-|pisum-)/.test(plantSlug))windowHint='Aim for early spring or a fall crop to avoid peak summer heat. ';
+  else if(hardyHere&&(woody||ref?.cycle.includes('Perennial')))windowHint='In Atlanta, aim for fall while the soil is warm and the air is cooling. ';
+  const planting=woody?'Dig two to three times as wide as the root ball. Set the root flare at or slightly above grade. Backfill with the excavated soil, water well and keep mulch clear of the stems.':
+    'For a nursery transplant, loosen the bed when the soil crumbles easily. Set the plant at its container depth, water it in and leave the crown clear of mulch.';
+  const spread=plant.spacingFromLibrary&&plant.width?' Allow for a spread of '+plant.width+' ft when laying out the bed.':'';
+  block('Planting',windowHint+planting+spread);
+  const drought=/drought|dry/i.test(water);
+  block('Water & establishment','Check the root ball and nearby soil separately during the first season. Water slowly at the base when the root ball starts to dry.'+
+    (wet?' Watch for prolonged saturation after storms.':' Pause when the soil is still wet.')+
+    (drought?' Dry spells are easier to tolerate once roots are established.':/moist/i.test(water)?' Keep moisture even through summer heat.':''));
+  const slug=ref?.slug||care.profile.slug||'';
+  let seasonal=care.profile.tip;
+  if(!seasonal){
+    if(/^monarda-|^phlox-paniculata/.test(slug))seasonal='Leave space for air to move between stems. Water at soil level and check lower leaves for powdery mildew during humid weather.';
+    else if(/^asclepias-/.test(slug))seasonal='Look for monarch eggs and caterpillars before trimming stems. Mark the clump before winter so you can find it before new shoots emerge.';
+    else if(/^vaccinium-/.test(slug))seasonal='Check soil acidity before planting. For fruit, check whether you need a second compatible variety that flowers at the same time.';
+    else if(/^ilex-(verticillata|decidua|glabra|opaca|vomitoria)/.test(slug))seasonal='If berries are a priority, choose a female plant and confirm a compatible male blooms nearby at the same time.';
+    else if(/^lavandula-|^salvia-rosmarinus/.test(slug))seasonal='Keep the crown dry and give the plant space for air circulation. Check drainage after prolonged rain, especially in winter.';
+    else if(/^trillium-|^mertensia-|^dicentra-|^erythronium-/.test(slug))seasonal='Mark the clump in spring. Let foliage fade naturally and avoid digging in the spot during summer dormancy.';
+    else if(/^rhododendron|^camellia/.test(slug))seasonal='If shaping is needed, thin selectively just after bloom. Keep the shallow root area mulched and avoid digging around it.';
+    else if(/^hydrangea-(paniculata|arborescens)/.test(slug))seasonal='Flowers form on new growth. If needed, prune before new shoots expand in spring.';
+    else if(/^hydrangea-(macrophylla|quercifolia|serrata)/.test(slug))seasonal='Keep older flowering stems through winter. Shape just after bloom to protect next year’s buds.';
+    else if(kind==='fern')seasonal='Clear damaged fronds carefully before new fiddleheads expand. Leave healthy evergreen fronds through winter.';
+    else if(kind==='grass')seasonal=plant.evergreen?'Comb out dead blades in early spring without cutting into the living crown.':'Leave dry stems for winter texture and cut back before spring growth starts.';
+    else if(kind==='tree')seasonal='Inspect for rubbing branches and damaged limbs while the structure is visible. Keep the trunk flare uncovered as you refresh mulch.';
+    else if(ref?.propagate?.includes('Division')&&!woody)seasonal='If the clump becomes crowded or the center thins out, divide during cool weather away from peak flowering. Water the divisions as new transplants.';
+    else if(ref?.visitors?.includes('Songbirds'))seasonal='Consider leaving seed heads or fruit in place for birds. Check seedlings around the parent in spring.';
+    else if(ref?.bloom?.length)seasonal='Watch for buds in '+ref.bloom.join(' and ').toLowerCase()+'. Check which stems flower before pruning so you can preserve next season’s buds.';
+  }
+  block('Seasonal care',seasonal);
+  if(!ref)return;
+  const extra=document.createElement('details');
+  extra.className='garden-extra';
+  const heading=document.createElement('summary');
+  heading.textContent='Growth, bloom & wildlife';
+  const facts=document.createElement('dl');facts.className='care-facts';
+  for(const [key,values] of [['Habit',ref.form],['Growth',ref.growth],['Foliage',ref.leaf],['Life cycle',ref.cycle],['Flower colors',ref.color],['Attracts',ref.visitors],['Tolerates',ref.resists],['Upkeep',ref.effort],['Propagation',ref.propagate],['Soil textures',ref.texture],['Soil pH',ref.ph]]){
+    if(!values?.length)continue;
+    const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=key;dd.textContent=values.join(' · ');row.append(dt,dd);facts.append(row);
+  }
+  extra.append(heading,facts);panel.append(extra);
+}
 function showPlantCare(plant,returnPanel,place){
   const care=careForGardenPlant(plant);
   const panel=$('gardenCarePanel');
@@ -3371,12 +3514,20 @@ function showPlantCare(plant,returnPanel,place){
     linked.textContent='Linked to '+plant.varietyName;
     panel.append(linked);
   }
+  const ref=care?.profile.regional;
   const links=document.createElement('div');
   links.className='care-links';
+  const imageTerm=botanical||plant.varietyName||plant.name;
+  if(ref?.photo)fieldPhoto(panel,ref,care.specific);
+  if(imageTerm)links.append(plantSourceLink('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(imageTerm+' plant'),ref?.photo?'More photos ↗':'Google Images ↗'));
+  if(!ref?.photo)panel.append(links);
+  const ranges=ref&&[fieldSize(ref.height),fieldSize(ref.width)].filter(Boolean);
+  const size=plant.spacingFromLibrary&&plant.note?.includes('ServeScape')?plant.height+' ft tall × '+plant.width+' ft wide':
+    ranges?.length===2?ranges[0]+' tall × '+ranges[1]+' wide':'';
   const facts=document.createElement('dl');
   facts.className='care-facts';
   for(const [label,value] of [
-    ['Sun',sunNeed],['Water',waterNeed],['Soil',care?.profile.soil?.join(' · ')],['USDA zones',care?.profile.zones]
+    ['Sun',sunNeed],['Water',waterNeed],['Soil',care?.profile.soil?.join(' · ')],['Mature size',size],['Bloom',ref?.bloom?.join(' · ')],['USDA zones',care?.profile.zones],['Watch for',ref?.concerns?.join(' · ')]
   ]){
     if(!value)continue;
     const row=document.createElement('div');
@@ -3390,17 +3541,15 @@ function showPlantCare(plant,returnPanel,place){
   if(facts.children.length)panel.append(facts);
   if(care){
     const {profile,specific}=care;
-    if(profile.tip){
-      const tip=document.createElement('p');
-      tip.textContent=profile.tip;
-      panel.append(tip);
-    }
+
     if(!specific){
       const note=document.createElement('p');
       note.className='muted';
       note.textContent=profile.general?'General guidance. Check the specific species or variety.':'Guidance for the reference species. The plant’s conditions may differ.';
       panel.append(note);
     }
+    fieldGuide(panel,plant,care);
+    if(ref?.photo)links.append(plantSourceLink(fieldPhotoRoot.replace('photos/','photo-credits.html'),'Photo credits ↗'));
     const source=plantCareSource(profile);
     links.append(plantSourceLink(source.url,'More tips from '+source.label+' ↗'));
   }else{
@@ -3466,7 +3615,8 @@ function showPlantCare(plant,returnPanel,place){
       actions.append(sunlight);
     }
   }
-  panel.append(links,actions);
+  if(ref?.photo)panel.append(links);
+  if(actions.children.length)panel.insertBefore(actions,panel.querySelector('figure,.care-links,.care-facts'));
   showGardenPanel('gardenCarePanel',plant.name);
 }
 gardenDialog.oncancel=e=>{e.preventDefault();closeGardenPanel();};
@@ -3927,7 +4077,7 @@ $('gardenPlants').onclick=()=>{
 };
 $('gardenAdd').onclick=()=>{
   if(mode!=='plan')setGardenTask('edit');
-  $('search').value='';$('placeLibrary').hidden=true;search();
+  resetFieldFilters();
   showGardenPanel('palette','Add a plant');
 };
 $('gardenNewPlant').onclick=$('gardenAdd').onclick;

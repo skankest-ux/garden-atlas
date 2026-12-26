@@ -1,5 +1,6 @@
 import {plantKey,plantGroupName} from './plant-tools.js';
 
+import {regionalPlants} from './flora.js?v=ee2935564208';
 // Growing conditions summarized from linked Extension and cultivar profiles.
 // Use exact, reviewed aliases. A * marks a cultivar using parent guidance.
 const plantCareProfiles = [
@@ -258,6 +259,33 @@ const possibleIdentities=new Map([
     ['Southern magnolia',toolboxOrigin+'/plants/magnolia-grandiflora/']
   ]]
 ]);
+// Keep the gardener's reviewed names and cultivar notes ahead of broader profiles.
+plantCareProfiles.push({
+  botanical:"Azalea x 'Gumpo White'",aliases:['Gumpo White Azalea'],light:['Part sun'],soil:['Well-drained','Moist'],
+  tip:'Give this shallow-rooted azalea morning sun and shelter from the strongest afternoon heat. Thin stray stems after flowering.',
+  url:'https://servescape.com/products/azalea-gumpo-white',publisher:'ServeScape'
+});
+const originalProfiles = [...plantCareProfiles];
+for (const ref of regionalPlants) {
+  const existing=originalProfiles.find(p=>plantKey(p.botanical)===plantKey(ref.botanical));
+  if(existing){
+    existing.regional=ref;
+    existing.zones ||= ref.zones;
+    if(!existing.soil?.length||existing.soil.every(v=>v==='Well-drained'))existing.soil=[...new Set([...(existing.soil??[]),...ref.soil])];
+    if(!existing.light?.length)existing.light=ref.light;
+  }else{
+    plantCareProfiles.push({botanical:ref.botanical,aliases:[ref.name],slug:ref.slug,
+      light:ref.light,soil:ref.soil,zones:ref.zones,regional:ref,general:!ref.slug.includes('-')});
+  }
+}
+export function expandPlantCatalog(list){
+  const existing=new Set(list.map(row=>plantKey(row[1])));
+  for(const ref of regionalPlants){
+    if(!ref.place || ref.slug==='thuja-green-giant' || existing.has(plantKey(ref.botanical)))continue;
+    // Map symbols represent the upper end of the mature size range.
+    list.push([ref.name,ref.botanical,Math.max(...ref.height),Math.max(...ref.width),ref.kind,!!ref.leaf?.includes('Evergreen')]);
+  }
+}
 const careByName=new Map();
 const careByProfileKey=new Map();
 for(const profile of plantCareProfiles){
@@ -266,9 +294,11 @@ for(const profile of plantCareProfiles){
   careByName.set(key,{profile,specific:!profile.general});
   for(const alias of profile.aliases??[]){
     const cultivar=alias.startsWith('*');
-    careByName.set(plantKey(alias),{profile,specific:!cultivar&&!profile.general});
+    if(originalProfiles.includes(profile)||(!careByName.has(plantKey(alias))&&!possibleIdentities.has(plantKey(alias))))careByName.set(plantKey(alias),{profile,specific:!cultivar&&!profile.general});
   }
 }
+for(const [key,profile] of careByProfileKey)careByName.set(key,{profile,specific:!profile.general});
+careByName.set(plantKey("Thuja standishii x plicata 'Green Giant'"),careByName.get(plantKey("Thuja 'Green Giant'")));
 const parentProfiles=[...plantCareProfiles].sort((a,b)=>b.botanical.length-a.botanical.length);
 
 export function plantCareFor(plant){
@@ -286,10 +316,11 @@ export function plantCareFor(plant){
   return careByName.get(plantKey(plantGroupName(plant.name)))??null;
 }
 export function plantWaterLevel(profile){
+  if(profile.slug==='camellia-reticulata'||profile.slug==='salvia-splendens')return 'Regular';
   const soil=profile.soil??[];
   return [soil.some(value=>value==='Moist')?'Moist':'',
-    soil.some(value=>/dry|drought/i.test(value))?'Tolerates dry soil':'',
-    soil.some(value=>/wet|flood/i.test(value))?'Tolerates wet soil':''].filter(Boolean).join(' / ');
+    soil.some(value=>/dry|drought/i.test(value))||profile.regional?.resists?.some(v=>['Drought','Dry Soil'].includes(v))?'Tolerates dry soil':'',
+    soil.some(value=>/wet|flood|standing water/i.test(value))?'Tolerates wet soil':''].filter(Boolean).join(' / ');
 }
 export function plantCareChoices(){
   return plantCareProfiles.map(profile=>{

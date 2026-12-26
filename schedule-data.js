@@ -1,5 +1,5 @@
 import {plantKey,plantIdentity,plantGroupName,plantSymbolCode,plantStatus,plantKinds} from './plant-tools.js';
-import {plantCareFor,plantWaterLevel} from './plant-care.js';
+import {plantCareFor,plantWaterLevel} from './plant-care.js?v=42ecad06513e';
 
 export function scheduleGroups(plants,inventory=[]){
   const grouped=new Map();

@@ -1151,6 +1151,31 @@ body.map-only .site-draw-hud { display: none; }
   #gardenUI #gardenCard:has(.guideRating) {position:relative;gap:4px;padding:9px}
   #gardenSummary.guideRating small {font-size:12px}
 }
+
+/* Regional library and photo credits */
+#fieldFilters { display:grid; grid-template-columns:1.08fr 1fr 1fr; gap:5px; margin-top:8px }
+#gardenUI #gardenBody #fieldFilters select,#fieldFilters select {min-width:0;width:100%;font:inherit;font-size:13px;padding:6px 3px;border-radius:9px;background-color:#f3f7ef;color:#1e4937;border:1px solid #d1dfce}
+.field-status {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#516955}
+#gardenUI #gardenBody #fieldClear {font-size:12px;color:#21533d;background:none;min-height:32px;box-shadow:none;padding:0 6px}
+.field-thumb {flex:0 0 48px;width:48px;height:54px;object-fit:cover;border-radius:8px;background:#eaf0e6}
+#gardenBody #results .plant-list-row>a {grid-column:1/-1;justify-self:start;margin:-5px 0 6px 8px;font-size:12px}
+#gardenBody .plant-list-row {border-bottom:1px solid #e1e8df}
+#gardenBody button.result span {min-width:0;overflow-wrap:anywhere}
+#gardenCarePanel .actions {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#gardenUI #gardenBody #gardenCarePanel .actions button {padding:6px 9px;min-height:36px;font-size:13px;flex:auto}
+#gardenCarePanel h4 {font-size:15px;letter-spacing:-.02em;color:#234d37;margin:16px 0 4px}
+#gardenCarePanel p {margin:4px 0 12px;line-height:1.55}
+#gardenCarePanel .garden-extra {border-block:1px solid #dce7d8}
+.field-figure {margin:12px 0 0}
+.field-portrait {display:block;width:100%;height:auto;max-height:min(34dvh,300px);object-fit:contain;background:#eef2e7;border-radius:12px}
+.field-figure figcaption {font-size:11px;line-height:1.45;color:#516955;margin:6px 0;overflow-wrap:anywhere}
+#gardenCarePanel .care-facts dd {overflow-wrap:anywhere;min-width:0}
+#gardenCarePanel .care-links {font-size:13px}
+
+#gardenUI #gardenBody .plant-row-care,#gardenUI #gardenBody #gardenCarePanel .actions button:not(.primary) {background:#e9f1e4;color:#16472f}
+#gardenUI #gardenBody #gardenCarePanel .actions button {padding:6px 7px}
+#gardenUI #gardenBody .plant-row-care {min-height:40px}
+#gardenCarePanel .care-facts div {grid-template-columns:6.6em 1fr}
 body.pages-locked {
   display:grid;
   place-items:center;
