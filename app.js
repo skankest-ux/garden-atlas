@@ -882,8 +882,13 @@ function plantStyle(p){
   const custom=localHabits.get(p.id);
   return custom?{...recipe,habit:custom}:recipe;
 }
+function dormantShrub(p,habit){
+  return habit==='deciduous'&&p.kind==='shrub'&&!localHabits.has(p.id);
+}
 function winterDot(p){
-  return plantMapActive()&&plantSeason.value==='winter'&&plantStyle(p).habit==='dormant';
+  if(!plantMapActive()||plantSeason.value!=='winter')return false;
+  const habit=plantStyle(p).habit;
+  return habit==='dormant'||dormantShrub(p,habit);
 }
 function plantMarker(p,r,fill){
   circle(p.x,p.y,r/frame.k);
@@ -915,7 +920,7 @@ function seasonalSelection(){
       if((p.neighbor&&!showMappedNeighbor(p))||!winterDot(p))continue;
       const [x,y]=screenPoint(p.x,p.y);
       if(x>=-7&&y>=-7&&x<=frame.width+7&&y<=frame.height+7)
-        plantMarker(p,clamp(2*frame.k,3.5,5),'#6d5147');
+        plantMarker(p,clamp(2*frame.k,4.5,6),'#6d5147');
     }
   }
   const selectedPlant=plants.find(p=>p.id===selected);
@@ -967,7 +972,7 @@ function showWinterChoice(panel,p){
   const label=document.createElement('label'), select=document.createElement('select');
   label.className='winterChoice';label.textContent='Winter map · this device';
   const initial=globalThis.GardenRecipe(p,careForGardenPlant(p)?.profile).habit;
-  const automatic=({dormant:'dot',deciduous:'branches'})[initial]||'foliage';
+  const automatic=initial==='deciduous'&&p.kind==='shrub'?'branches + dot':({dormant:'dot',deciduous:'branches'})[initial]||'foliage';
   for(const [value,name] of [['','Auto · '+automatic],['dormant','Dormant dot'],['evergreen','Keep foliage'],['deciduous','Bare branches']]){
     select.add(new Option(name,value));
   }
@@ -1013,7 +1018,7 @@ function plantSymbol(p){
   const emphasized=!gardenView&&(selectedPlant||highlighted);
   if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
-  if(winterDot(p))return; // Dots are painted last above surrounding foliage.
+  if(winterDot(p)&&plantStyle(p).habit==='dormant')return; // Dots are painted last above surrounding foliage.
   if(p.kind==='tree'&&(spacingView()||!$('treeCanopies').checked||(gardenView&&(mode==='water'||mode==='study')))){
     ctx.save();ctx.translate(p.x,p.y);
     const unit=(p.neighbor?.73:1)*clamp(frame.k*.09+.68,.76,1.14)/frame.k;
@@ -3073,7 +3078,12 @@ function plantAt([x,y],hitRadius=7){
   const nearest=candidates.reduce((best,item)=>!best||item.distance<best.distance?item:best,null);
   const marker=nearest&&nearest.distance<=Math.max(gardenView?7:hitRadius,mode==='plan'?9:0)/frame.k?nearest:null;
   if(marker)return marker.p;
-  if(nearest&&nearest.distance<=hitRadius/frame.k&&winterDot(nearest.p))return nearest.p;
+  if(plantMapActive()&&plantSeason.value==='winter'){
+    const radius=Math.max(hitRadius, mobileQuery.matches?17:10)/frame.k;
+    const dot=candidates.filter(item=>item.distance<=radius&&winterDot(item.p))
+      .sort((a,b)=>a.distance-b.distance)[0];
+    if(dot)return dot.p;
+  }
   const canopy=(!gardenView||$('canopies').checked)&&candidates.filter(({p,distance})=>!winterDot(p)&&distance<p.width/2&&(p.kind!=='tree'||$('treeCanopies').checked&&!spacingView()))
     .sort((a,b)=>a.p.width-b.p.width||a.distance-b.distance)[0]?.p;
   return canopy||(nearest&&nearest.distance<=hitRadius/frame.k?nearest.p:null);
@@ -4676,7 +4686,7 @@ function applyGardenTask(task){
 }
 function enterGarden(){
   // Wait for the app modules before revealing the map and measuring its viewport.
-  if(pagesGarden)document.body.classList.remove('pages-locked');
+  if(pagesGarden)document.body.classList.replace('pages-locked','pages-opening');
   updateSheetViewport();syncMobileLayout();
   setGardenTask('edit');chooseGardenView('plants');
 }
@@ -4817,6 +4827,15 @@ function changeRotation(angle){
   updateRotationControls();draw();
 }
 $('gardenNorth').onclick=()=>changeRotation(0);
+$('viewPan').onclick=()=>{toggleOptions(false);$('gardenRotate').click();};
+$('mapPan').onclick=e=>{
+  const button=e.target.closest('button[data-pan]');
+  if(!button)return;
+  const [x,y]=button.dataset.pan.split(',').map(Number);
+  panX-=x*Math.round(frame.width*.18);
+  panY-=y*Math.round(frame.height*.18);
+  previewMotion();drawGesture();
+};
 $('gardenRotate').onclick=()=>{
   updateRotationControls();
   showGardenPanel('gardenRotationPanel','Map controls');

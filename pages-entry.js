@@ -137,7 +137,7 @@ async function runtime(key,{data,files,state}){
     };
     $('forgetEditor').hidden=!token;
     $('forgetEditor').onclick=()=>{token='';localStorage.removeItem(authKey);$('forgetEditor').hidden=true;report('Editing permission removed from this device');};
-    report('Checking GitHub…');void pump();
+    report('Checking GitHub…');void pump().finally(gardenReady);
     let lastRead=Date.now();
     const check=()=>{if(!document.hidden&&Date.now()-lastRead>(token?15000:155000)){lastRead=Date.now();void pump();}};
     setInterval(check,5000);window.addEventListener('online',pump);window.addEventListener('focus',check);
@@ -165,6 +165,65 @@ async function runtime(key,{data,files,state}){
   }
   return {data,request,connect,project:local.project};
 }
+// Store a non-extractable browser key only with explicit consent.
+const deviceKey='garden-atlas-device-v1';
+async function remembered(action,key){
+  const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open(deviceKey,1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('device');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=req.onblocked=()=>reject(Error('Device storage unavailable'));
+  });
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('device',action==='get'?'readonly':'readwrite');
+      const store=tx.objectStore('device');
+      const req=action==='put'?store.put(key,'key'):store[action]('key');
+      tx.oncomplete=()=>resolve(req.result);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close();}
+}
+let gardenReady;
+const firstCheck=new Promise(resolve=>{gardenReady=resolve;});
+function showSignIn(message=''){
+  document.body.classList.remove('pages-opening');
+  document.body.classList.add('pages-locked');
+  form.classList.remove('checking');
+  status.textContent=message;
+  button.disabled=false;
+}
+async function openGarden(key,saveKey=false){
+  const file=await fetch('./garden.bin?v=dafdf34ce864');
+  if(!file.ok)throw Error('Missing data');
+  const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
+  usePagesGarden(await runtime(key,seed));
+  await import('./app.js?v=68c39ad5e709');
+  if(saveKey){
+    try{await remembered('put',key);}
+    catch{alert('This browser could not remember the device. You can still use the garden.');}
+  }
+  document.getElementById('signOutGarden').onclick=async()=>{
+    try{
+      await remembered('delete');
+      localStorage.removeItem('garden-atlas.encrypted.v1.editor');
+      location.reload();
+    }catch{alert('This browser could not forget the device. Try again before leaving it unattended.');}
+  };
+  // Keep the map covered until the initial shared copy check completes.
+  await firstCheck;
+  document.body.classList.remove('pages-opening');
+  form.remove();
+}
+async function resume(){
+  let key;
+  try{key=await remembered('get');}catch{}
+  if(!key){showSignIn();return;}
+  try{await openGarden(key);}
+  catch(e){
+    showSignIn(e.gardenRecovery?e.message:'Could not reopen this garden. Check your connection or sign in again.');
+  }
+}
 form.addEventListener('submit',async event=>{
   event.preventDefault();button.disabled=true;
   const username=form.elements.username.value.toLowerCase().trim(),password=form.elements.password.value;
@@ -172,18 +231,16 @@ form.addEventListener('submit',async event=>{
   status.textContent='Opening your garden…';
   try{
     const config={salt:'046ce27db233d6ad7335ec1ea10a12c7'};
-    const file=await fetch('./garden.bin?v=dafdf34ce864');
-    if(!file.ok)throw new Error('Missing data');
+
     const raw=await window.scrypt.scrypt(encoder.encode(password),encoder.encode(config.salt),16384,8,1,32);
     const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);
     raw.fill(0);
     if(!['jake','randi'].includes(username))throw new DOMException('Invalid username','OperationError');
-    const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
-    usePagesGarden(await runtime(key,seed));
-    await import('./app.js?v=e24e6ab55dd8');
-    form.remove();
+    form.classList.add('checking');
+    await openGarden(key,form.elements.remember.checked);
   }catch(e){
-    document.body.classList.add('pages-locked');
-    status.textContent=e.gardenRecovery?e.message:e.name==='OperationError'?'Check your Garden Atlas username and password.':'Could not open the garden. Check your connection and browser storage, then reload.';
+    showSignIn(e.gardenRecovery?e.message:e.name==='OperationError'?'Check your Garden Atlas username and password.':'Could not open the garden. Check your connection and browser storage, then reload.');
   }finally{button.disabled=false;}
 });
+
+void resume();
