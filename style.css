@@ -1300,6 +1300,13 @@ body.map-only .site-draw-hud { display: none; }
 
 #gardenCarePanel .maple-summary {font-size:14px;line-height:1.45;border-left:3px solid #b76a42;padding:3px 10px;margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere}
 #gardenUI #gardenBody #gardenCarePanel:has(.maple-care) .actions button {min-height:44px}
+
+#gardenUI #gardenCard:has(#measureChoices:not([hidden])) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 12px}
+#gardenUI #measureChoices:not([hidden]) {grid-column:1/-1;display:flex;gap:4px}
+#gardenUI #measureChoices button {min-height:42px;flex:1;padding:6px;background:#edf2e8;font-size:14px}
+#gardenUI #measureChoices [aria-pressed=true] {background:#20513d;color:#fffef5}
+#gardenUI #measureChoices #removeArea {background:transparent;color:#934831}
+#gardenUI #measureChoices:not([hidden]) ~ #gardenDismiss {display:none}
 body.pages-locked {
   display:grid;
   place-items:center;

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=f6ea26c695d3">
-<link rel="modulepreload" href="app.js?v=30cae1703c08">
+<link rel="stylesheet" href="style.css?v=4237b055fa52">
+<link rel="modulepreload" href="app.js?v=592b6480ee4a">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://cdn.shopify.com/s/files/1/0629/8422/4991/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -41,7 +41,7 @@
     <button id="gardenMore" class="garden-paper" aria-label="More tools" title="More tools" aria-expanded="false" aria-controls="gardenMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </div>
   <div id="gardenMenu" class="garden-paper" hidden>
-    <button id="gardenMeasure">Measure distance</button>
+    <button id="gardenMeasure">Measure</button>
     <button id="gardenSchedule">Plant schedule</button>
     <button id="gardenPlans">Plan a new layout</button>
     <button id="gardenSite">Edit paths and ground covers</button>
@@ -64,6 +64,11 @@
       <button id="restoreRoots" hidden></button>
     </div>
     <div id="gardenCard" class="garden-paper" hidden>
+      <div id="measureChoices" role="group" aria-label="Measure" hidden>
+        <button type="button" id="measureDistance" aria-pressed="true">Distance</button>
+        <button type="button" id="measureArea" aria-pressed="false">Area</button>
+        <button type="button" id="removeArea" hidden>Remove</button>
+      </div>
       <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><button id="rootPreview" hidden></button><div id="gardenPreferredLight" hidden></div></div>
       <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Sunlight here</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
       <button id="gardenDismiss" aria-label="Dismiss">×</button>
@@ -381,6 +386,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=b5dc287a6bb4"></script>
+<script type="module" src="pages-entry.js?v=41b6b549bd40"></script>
 </body>
 </html>

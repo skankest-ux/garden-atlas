@@ -1509,7 +1509,8 @@ function draw(){
     ctx.fillStyle='#af6b3b';ctx.strokeStyle='#fffdf3';ctx.lineWidth=1.1/k;
     circle(...o.point,3.1/k);ctx.fill();ctx.stroke();
   }
-  if(tool==='measure'){
+  if(areaMode)drawArea();
+  else if(tool==='measure'){
     const markers=touchMeasure?.points??measurement;
     const [start,end=measurementTouchUI?null:hover]=markers;
     if(start&&end){
@@ -3148,6 +3149,149 @@ function touchCenter(){
   return b?{clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2,
     distance:Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY)}:a;
 }
+// Temporary area measurement. Geometry stays in garden feet, handles in screen pixels.
+let areaMode=false,areaBox=null,areaAnchor=null,areaDrag=null;
+const areaCorners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+function areaAxes(angle,x,y){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  return [x*c-y*s,x*s+y*c];
+}
+function areaPoint(box,u,v){
+  const [x,y]=areaAxes(box.angle,u*box.w/2,v*box.h/2);
+  return [box.x+x,box.y+y];
+}
+function areaRotationPoint(box){
+  return areaPoint(box,0,-1-76/(frame.k*box.h));
+}
+function areaFromDiagonal(start,end,angle){
+  const [w,h]=areaAxes(-angle,end[0]-start[0],end[1]-start[1]);
+  return {x:(start[0]+end[0])/2,y:(start[1]+end[1])/2,w:Math.abs(w),h:Math.abs(h),angle};
+}
+function areaNumber(value){
+  return value.toLocaleString('en-US',{maximumFractionDigits:value<1?2:1});
+}
+function areaTotal(box){return areaNumber(box.w*box.h)+' sq ft';}
+function drawArea(){
+  const b=areaBox;
+  if(!b&&!areaAnchor)return;
+  ctx.save();
+  ctx.setTransform(frame.dpr,0,0,frame.dpr,0,0);
+  function handle([x,y],rotate=false){
+    ctx.beginPath();ctx.arc(x,y,rotate?12:6,0,2*Math.PI);
+    ctx.fillStyle=rotate?'#174e40':'#fffef5';ctx.fill();
+    ctx.strokeStyle=rotate?'#fffef5':'#174e40';ctx.lineWidth=2;ctx.stroke();
+    if(rotate){
+      ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='bold 18px system-ui';ctx.fillText('↻',x,y);
+    }
+  }
+  if(!b){handle(screenPoint(...areaAnchor));ctx.restore();return;}
+  const at=(u,v)=>screenPoint(...areaPoint(b,u,v));
+  const corners=areaCorners.map(([u,v])=>at(u,v));
+  const rotate=screenPoint(...areaRotationPoint(b));
+  ctx.beginPath();ctx.moveTo(...corners[0]);
+  for(const p of corners.slice(1))ctx.lineTo(...p);
+  ctx.closePath();ctx.fillStyle='rgba(46,151,119,.23)';ctx.fill();
+  ctx.moveTo(...at(0,-1));ctx.lineTo(...rotate);
+  ctx.lineWidth=4;ctx.strokeStyle='#fffef5';ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle='#174e40';ctx.stroke();
+  const angle=b.angle+Math.atan2(frame.sin,frame.cos);
+  const w=b.w*frame.k,h=b.h*frame.k;
+  function label(text,x,y,tilt=0,primary=false){
+    ctx.save();
+    const [dx,dy]=areaAxes(angle,x,y),[cx,cy]=at(0,0);
+    ctx.translate(cx+dx,cy+dy);
+    ctx.rotate(tilt+(Math.cos(tilt)<0?Math.PI:0));
+    ctx.font=primary?'700 14px system-ui':'600 12px system-ui';
+    const width=ctx.measureText(text).width+12,height=primary?25:20;
+    ctx.fillStyle=primary?'#174e40':'#fffef5';
+    ctx.beginPath();ctx.roundRect(-width/2,-height/2,width,height,6);ctx.fill();
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle=primary?'white':'#174e40';ctx.fillText(text,0,0);
+    ctx.restore();
+  }
+  label(areaNumber(b.w)+' ft',0,h/2+16,angle);
+  label(areaNumber(b.h)+' ft',w/2+16,0,angle+Math.PI/2);
+  ctx.font='700 14px system-ui';
+  const text=areaTotal(b),length=ctx.measureText(text).width+18;
+  const room=w>=length&&h>=34;
+  if(room)label(text,0,0,0,true);
+  else if(w>=length&&h>=26)label(text,0,0,angle,true);
+  else label(text,0,h/2+44,angle,true);
+  corners.forEach(p=>handle(p));handle(rotate,true);
+  ctx.restore();
+}
+function beginArea(e){
+  if(areaDrag){
+    if(e.pointerType==='touch'&&areaDrag.start.pointerType==='touch'){
+      touchPoints.set(areaDrag.start.pointerId,areaDrag.start);
+      areaBox=areaDrag.box;areaDrag=null;drawGesture();beginTouch(e);
+    }
+    return true;
+  }
+  const point=world(e),b=areaBox;
+  const distance=p=>Math.hypot(point[0]-p[0],point[1]-p[1])*frame.k;
+  const hit=e.pointerType==='mouse'?12:22;
+  let kind='draw',corner;
+  if(b){
+    const [x,y]=areaAxes(-b.angle,point[0]-b.x,point[1]-b.y);
+    const near=areaCorners.map(c=>({c,d:distance(areaPoint(b,...c))})).sort((a,b)=>a.d-b.d)[0];
+    if(distance(areaRotationPoint(b))<=Math.max(16,hit))kind='rotate';
+    else if(near.d<=hit&&near.d<distance([b.x,b.y])){kind='resize';corner=near.c;}
+    else if(Math.abs(x)<=b.w/2&&Math.abs(y)<=b.h/2)kind='move';
+    else return false;
+  }
+  areaDrag={kind,start:e,point,box:b,corner};
+  map.setPointerCapture(e.pointerId);
+  return true;
+}
+function dragArea(e){
+  const {start,point,box:b,kind,corner}=areaDrag;
+  const [x,y]=world(e),dx=x-point[0],dy=y-point[1];
+  if(!areaDrag.moved&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<3)return;
+  areaDrag.moved=true;
+  if(kind==='move')areaBox={...b,x:b.x+dx,y:b.y+dy};
+  else if(kind==='rotate'){
+    const angle=b.angle+Math.atan2(y-b.y,x-b.x)-Math.atan2(point[1]-b.y,point[0]-b.x);
+    areaBox={...b,angle};
+  }else{
+    let next;
+    if(kind==='resize'){
+      const [u,v]=corner,[ax,ay]=areaPoint(b,u,v);
+      next=areaFromDiagonal(areaPoint(b,-u,-v),[ax+dx,ay+dy],b.angle);
+    }else next=areaFromDiagonal(areaAnchor||point,[x,y],-Math.atan2(frame.sin,frame.cos));
+    if(Math.min(next.w,next.h)*frame.k>=3)areaBox=next;
+  }
+  drawGesture();
+}
+function finishArea(e){
+  const drag=areaDrag;
+  if(e.type!=='pointerup')areaBox=drag.box;
+  else{
+    dragArea(e);
+    if(!drag.moved&&drag.kind==='draw'){
+      if(!areaAnchor)areaAnchor=drag.point;
+      else{
+        const next=areaFromDiagonal(areaAnchor,drag.point,-Math.atan2(frame.sin,frame.cos));
+        if(Math.min(next.w,next.h)*frame.k>=3)areaBox=next;
+      }
+    }
+    if(areaBox)areaAnchor=null;
+  }
+  areaDrag=null;updateGardenCard();drawGesture();
+}
+function resetArea(){
+  areaBox=areaAnchor=areaDrag=null;
+}
+function chooseMeasurement(area){
+  if(areaMode===area)return;
+  resetArea();areaMode=area;measurement=[];touchMeasure=null;
+  updateGardenCard();draw();
+}
+$('measureDistance').onclick=()=>chooseMeasurement(false);
+$('measureArea').onclick=()=>chooseMeasurement(true);
+$('removeArea').onclick=()=>{resetArea();updateGardenCard();draw();};
+
 function aimMeasureTouch(e){
   const box=map.getBoundingClientRect();
   const screenX=e.clientX-box.left,screenY=e.clientY-box.top;
@@ -3219,8 +3363,9 @@ function finishTouch(e){
 }
 map.addEventListener('pointerdown',e=>{
   if(e.button!==0&&e.button!==1)return;
+  if(areaMode&&e.button===0&&!touchPoints.size&&!keyPan&&beginArea(e))return;
   if(e.pointerType==='touch'){
-    if(tool==='measure'&&!touchPoints.size){
+    if(tool==='measure'&&!areaMode&&!touchPoints.size){
       if(!touchMeasure){beginMeasureTouch(e);return;}
       touchPoints.set(touchMeasure.start.pointerId,touchMeasure.start);
       touchMeasure=null;
@@ -3234,6 +3379,7 @@ map.addEventListener('pointerdown',e=>{
   map.setPointerCapture(e.pointerId);
 });
 map.addEventListener('pointermove',e=>{
+  if(areaDrag?.start.pointerId===e.pointerId){dragArea(e);return;}
   if(touchMeasure?.start.pointerId===e.pointerId){
     const start=touchMeasure.start;
     if(!touchMeasure.grabbed||touchMeasure.tip||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>=4)aimMeasureTouch(e);
@@ -3254,16 +3400,19 @@ map.addEventListener('pointermove',e=>{
   previewMotion();drawGesture();
 });
 map.addEventListener('lostpointercapture',e=>{
+  if(areaDrag?.start.pointerId===e.pointerId){finishArea(e);return;}
   if(touchMeasure?.start.pointerId===e.pointerId){closeMeasureTouch(e);return;}
   if(touchPoints.has(e.pointerId))finishTouch(e);
 });
 map.addEventListener('pointercancel',e=>{
+  if(areaDrag?.start.pointerId===e.pointerId){finishArea(e);return;}
   if(touchMeasure?.start.pointerId===e.pointerId){closeMeasureTouch(e);return;}
   if(touchPoints.has(e.pointerId)){finishTouch(e);return;}
   if(move?.target){[move.target.x,move.target.y]=move.origin;}
   move=null;draw();
 });
 map.addEventListener('pointerup',e=>{
+  if(areaDrag?.start.pointerId===e.pointerId){finishArea(e);return;}
   if(touchMeasure?.start.pointerId===e.pointerId){closeMeasureTouch(e);return;}
   if(touchPoints.has(e.pointerId)){finishTouch(e);return;}
   if(!move)return;
@@ -3279,6 +3428,7 @@ map.addEventListener('pointerup',e=>{
   activatePoint(world(e));
 });
 function activatePoint(point,touch=false){
+  if(areaMode)return;
   if(pickingBed&&plantMapActive()){focusBed(...point);return;}
   if(gardenView&&(pending||movingPlant)&&!inside(...point,gardenLot)){
     toast('Choose a spot inside the garden.');
@@ -3466,6 +3616,7 @@ $('file').onchange=async e=>{
   }catch{toast('This file is not a Garden Atlas project.');}
 };
 function setTool(next){
+  areaMode=false;resetArea();
   if(next==='measure'&&(pending||movingPlant))cancelMapAction();
   tool=next;measurement=[];touchMeasure=null;measurementTouchUI=false;
   setPressed('[data-tool]','tool',tool);
@@ -4722,6 +4873,10 @@ function updateGardenCard(){
   const plant=plants.find(p=>p.id===selected);
   const placing=pending||movingPlant;
   document.body.classList.toggle('garden-place',Boolean(placing)||tool==='measure');
+  $('measureChoices').hidden=tool!=='measure';
+  $('measureDistance').setAttribute('aria-pressed',String(!areaMode));
+  $('measureArea').setAttribute('aria-pressed',String(areaMode));
+  $('removeArea').hidden=!areaMode||!(areaBox||areaAnchor);
   $('gardenSummary').classList.remove('guideRating');
   $('gardenCard').hidden=true;
   $('gardenSunHere').hidden=true;
@@ -4731,6 +4886,10 @@ function updateGardenCard(){
   if(placing){
     const name=pending?.name??plant?.name;
     showGardenCard(name,movingPlant?'Tap the new location.':'Tap the map to plant here.','',null);
+  }else if(areaMode){
+    const tip=areaBox?'Drag inside to move, corners to resize or ↻ to rotate.':
+      areaAnchor?'Tap the opposite corner.':'Drag a box or tap two opposite corners.';
+    showGardenCard(areaBox?areaTotal(areaBox):'Measure area',tip,'Done',dismissGardenCard);
   }else if(tool==='measure'){
     const instructions=measurementTouchUI||mobileQuery.matches
       ?['Touch and slide to aim. Lift to place.','Aim and lift to place the end point.','Drag either marker to adjust. Touch away to start over.']
