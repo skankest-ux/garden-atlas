@@ -79,8 +79,8 @@ function validEco(d){
   if(d===undefined)return true;
   const str=x=>typeof x==='string'&&x.length<=2000;
   const media=x=>!x||typeof x==='string'&&x.length<90000&&(/^(https:\/\/(inaturalist-open-data\.s3\.amazonaws\.com|static\.inaturalist\.org|cdn\.shopify\.com)\/[^\s]+|data:image\/jpeg;base64,[A-Za-z0-9+/=]+)$/.test(x));
-  return !!d&&Array.isArray(d.profiles)&&d.profiles.length<=3000&&new Set(d.profiles.map(p=>p?.id)).size===d.profiles.length&&d.profiles.every(p=>p&&str(p.id)&&p.id&&str(p.name)&&p.name.trim()&&str(p.botanical)&&plantKinds.includes(p.kind)&&['height','width'].every(k=>p[k]==null||Number.isFinite(p[k])&&p[k]>0&&p[k]<=250)&&
-    (p.status==='auto'||Object.hasOwn(ecoLabels,p.status))&&media(p.photo)&&['source','tip','soil','credit','waterNeed','sunNeed','bloom','aliases'].every(k=>p[k]===undefined||str(p[k])))&&
+  return !!d&&validJournal(d.journal)&&(!d.zone||typeof d.zone==='string'&&/^(?:[1-9]|1[0-3])[ab]$/.test(d.zone))&&Array.isArray(d.profiles)&&d.profiles.length<=3000&&new Set(d.profiles.map(p=>p?.id)).size===d.profiles.length&&d.profiles.every(p=>p&&str(p.id)&&p.id&&str(p.name)&&p.name.trim()&&str(p.botanical)&&plantKinds.includes(p.kind)&&['height','width'].every(k=>p[k]==null||Number.isFinite(p[k])&&p[k]>0&&p[k]<=250)&&
+    (p.status==='auto'||Object.hasOwn(ecoLabels,p.status))&&media(p.photo)&&['source','tip','soil','credit','waterNeed','sunNeed','bloom','aliases','zones'].every(k=>p[k]===undefined||str(p[k])))&&
     Array.isArray(d.events)&&d.events.every(e=>e&&str(e.id)&&str(e.name)&&str(e.date)&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&['removed','planted','check','regrowth'].includes(e.type)&&str(e.note||'')&&media(e.photo));
 }
 function photoBytes(){
@@ -200,6 +200,7 @@ function editEcoProfile(seed={},target=null){
     const p={...d};for(const [k,input] of Object.entries(fields))p[k]=input.value.trim();
     p.width=+p.width||null;p.height=+p.height||null;p.evergreen=p.evergreen==='yes';return p;
   }
+  field('USDA zones','zones',null,'text',details).placeholder='e.g. 5a–9b';
   field('Soil','soil',null,'text',details);field('Bloom season','bloom',null,'text',details);
   field('Care tip / notes','tip',null,'area',details);field('Other names','aliases',null,'text',details);
   field('Source link','source',null,'url',details);
@@ -224,6 +225,7 @@ function editEcoProfile(seed={},target=null){
       const updatePlant=t=>{if(t?.profileId===p.id)attachProfile(t,p);};
       for(const list of [plants,homeYard?.plants,...layouts.flatMap(x=>[x.base.plants,x.work.plants]),...drafts.map(x=>x.plants)])list?.forEach(updatePlant);
       for(const l of layouts)for(const step of l.history?.steps||[])for(const row of step.rows)if(row.plant){updatePlant(row.old);updatePlant(row.next);}
+      for(const row of ecoData.journal||[])if(row.plant){updatePlant(row.old);updatePlant(row.next);}
     }
     speciesStyles.clear();save();updatePlantPanels();updateGardenCard();draw();
     if(exists&&target?.profileId===p.id){closeGardenPanel();toast('Profile updated');return;}
@@ -650,6 +652,7 @@ let touchMeasure=null,measurementTouchUI=false;
 let drafts=[],activeDraftId=null,draftVisible=false;
 let layouts=[],workingPlan=null,homeYard=null,layoutRows=[];
 const planLayers=new Set();
+let historyPin=null,undoingHome=false;
 let previousSave='',gardenUndo=[],trialPoint=null,trialDrag=null,trialScore=null,trialFrame=0,pieceDraft=null;
 let cache=null, request=0, timer=null, toastTimer=null, move=null, keyPan=false;
 let zoom=1, panX=0, panY=0, frame={}, showContext=false, rotation=0;
@@ -2072,7 +2075,7 @@ function draw(){
     ctx.fillStyle='#af6b3b';ctx.strokeStyle='#fffdf3';ctx.lineWidth=1.1/k;
     circle(...o.point,3.1/k);ctx.fill();ctx.stroke();
   }
-  drawPieces();paintPlan();drawTrial();paintEcology();
+  drawPieces();paintPlan();drawTrial();paintEcology();paintHistory();
   if(ecoPreview){
     const p=ecoPreview,r=Math.max(13/frame.k,p.width/2);
     circle(p.x,p.y,r+4/frame.k);ctx.fillStyle='#fffef8';ctx.fill();
@@ -2731,11 +2734,11 @@ function setbackPlants(exclude,baseline=false){
   return [...plants,...visibleDraftPlants()].filter(p=>p!==exclude&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&(!p.neighbor||showMappedNeighbor(p))&&
     (baseline||!rootView()||!omittedRoots.has(p.id)));
 }
-function rootReport([x,y],exclude){
+function rootReport([x,y],exclude,baseline=false){
   const trees=setbackPlants(exclude,true);
   const ranked=trees.map(tree=>({tree,weight:rootInfluence(rootSource(tree),x,y)}))
     .sort((a,b)=>b.weight-a.weight);
-  const active=ranked.filter(r=>!rootView()||!omittedRoots.has(r.tree.id));
+  const active=ranked.filter(r=>baseline||!rootView()||!omittedRoots.has(r.tree.id));
   const sum=rows=>rows.reduce((v,r)=>v+r.weight,0);
   const score=sum(active),base=sum(ranked);
   const change=base>score&&rootBand(base)!==rootBand(score)?' (was '+rootBand(base).toLowerCase()+')':'';
@@ -2847,9 +2850,9 @@ function drawSetbacks(k){
   }
   ctx.restore();
 }
-function spacingLimit([x,y],candidate,exclude){
+function spacingLimit([x,y],candidate,exclude,baseline=false){
   let limiting=null;
-  for(const tree of setbackPlants(exclude)){
+  for(const tree of setbackPlants(exclude,baseline)){
     const {radius}=plantingSetback(tree,candidate);
     if(!radius)continue;
     const distance=Math.hypot(tree.x-x,tree.y-y),margin=distance-radius;
@@ -4196,6 +4199,7 @@ function downloadGarden(data,filename='garden-atlas.json'){
 }
 $('export').onclick=()=>downloadGarden(project());
 function applyGardenProject(data,sync){
+  historyPin=null;
   workingPlan=homeYard=null;planLayers.clear();layoutRows=[];previousSave='';gardenUndo=[];
   stopTrial();
   const previous=selected;
@@ -5494,6 +5498,23 @@ function clayAssessment(candidate,flow,dip,valid,band,pressure){
   if(soil.includes('Acidic'))notes.push('Test soil pH for this acid-loving plant');
   return {penalty:Math.min(4,penalty),notes};
 }
+// A quick map estimate follows the finger. Once it stops, sample the same
+// crown point as Analyze. A new drag or cancellation retires stale readings.
+let trialReading=null;
+function settledLight(point){
+  const plant=trialPlant();
+  if(!plant||trialDrag)return null;
+  if(trialReading?.point===point&&trialReading.plant===plant)return trialReading.top;
+  const request=trialReading={point,plant,top:null};
+  const live=()=>trialReading===request&&trialPoint===point&&!trialDrag&&trialPlant()===plant;
+  const subject={...plant,x:point[0],y:point[1],id:movingPlant||null};
+  sampleSummer(subject,false,live,false).then(result=>{
+    if(!result||!live())return;
+    request.top=result.readings[0];
+    showTrial();draw();
+  });
+  return null;
+}
 function showGuideRating(point=rootPoint,trial=false){
   if($('toast').textContent.startsWith('Tap the map to check '))$('toast').textContent='';
   const [x,y]=point,c=clearanceCandidate(),exclude=movingForSpacing();
@@ -5509,11 +5530,14 @@ function showGuideRating(point=rootPoint,trial=false){
   const roots=rootBand(pressure).toLowerCase()+' root competition';
   const hard=geometryAt(point,[...siteItems.filter(f=>f.kind==='furniture'),...orderedAreas.filter(f=>['concrete','deck','gravel'].includes(f.kind))],frame.k);
   const spacing=limit?.margin<0?'Inside '+limit.tree.name+' spacing by '+spacingFeet(-limit.margin):'Outside caution rings';
-  if(!guideStudy){
+  const sample=trial&&!hard?settledLight(point):null;
+  if(!sample&&!guideStudy){
     if(trial){showTrialScore(hard?0:null,hard?'No in-ground planting here':roots+' · '+spacing,water+' · '+roots+' · '+spacing,true,!!hard);return;}
     showGardenCard('Checking summer sun…',water+' · '+roots+' · '+spacing,'',null);return;
   }
-  const band=category(guideLight(guideStudy,i));
+  const band=category(sample?+(sample.am+sample.pm).toFixed(1):guideLight(guideStudy,i));
+  const target=trial&&trialPlant();
+  const zone=target?zoneMatch(ecoProfile(target)?.zones||careForGardenPlant(target)?.profile.zones,ecoData.zone):null;
   const preferred=sunPreferences(c.sunNeed);
   // Include intermediate exposures when a profile lists a range.
   const mismatch=preferred.length?Math.max(0,Math.min(...preferred)-band,band-Math.max(...preferred)):0;
@@ -5523,17 +5547,18 @@ function showGuideRating(point=rootPoint,trial=false){
   if(!c.waterNeed)missing.push('water');
   const siteOnly=missing.length>0||!valid;
   const caveat=!valid?'Drainage unknown. ':siteOnly?(c.named?'Missing '+missing.join(' and ')+' needs. ':'Choose a variety for plant fit. '):c.general?'General species guidance. ':'';
-  const spacePenalty=limit?.margin<0?2+3*Math.min(1,-limit.margin/limit.radius):0;
-  const score=hard?0:Math.round(clamp(10-spacePenalty-Math.min(4,Math.sqrt(pressure)*3.4)-Math.min(5,mismatch*2)-clay.penalty,0,10));
+  const {score}=placementPoints(limit,pressure,mismatch,clay,hard,zone?.penalty);
   const light=labels[band]+(mismatch?' instead of '+c.sunNeed.toLowerCase():!siteOnly?' suits '+c.name:'');
   const reason=(hard?siteKinds[hard.kind]+' · no in-ground planting. ':caveat)+light+'. '+water+', '+roots+'. '+
     (hard?'':spacing+'. '+clay.notes[0]+'.');
   if(trial){
     const blocked=hard||buildings.some(b=>inside(x,y,b.points))||!inside(x,y,gardenLot);
     const detail=reason+' '+(limit?spacingAt(point,c,exclude)+'. ':'')+
-      'Summer sunlight · '+valuesAt(guideStudy,i,'am','beam').toFixed(1)+' h AM and '+valuesAt(guideStudy,i,'pm','beam').toFixed(1)+' h PM. '+
+      (sample?'Summer sunlight · '+(sample.am+sample.pm).toFixed(1)+' h equivalent, including '+sample.credit.toFixed(1)+' h from '+sample.filtered.toFixed(1)+' h of dappled light. ':'Summer sunlight · map preview. ')+
+      'Hardiness · '+zone.label+'. '+zone.detail+'. '+
       (c.waterNeed?'Water needs · '+c.waterNeed+'. ':'')+'Estimated from modeled light, drainage, roots and spacing. Unknown preferences do not subtract points.';
     const factors=[];
+    if(zone.penalty)factors.push('Outside hardiness range');
     if(mismatch)factors.push(light);
     if(limit?.margin<0)factors.push(spacing);
     if(pressure>.15)factors.push(roots);
@@ -5559,32 +5584,109 @@ function showGuideRating(point=rootPoint,trial=false){
 // Use exactly the plant coordinates rather than the center of a heat-map cell.
 // Translate obstacles to the receiver plane. The subject never shades itself.
 function lightAtPlant(plant,height){
-  const objects=model().filter(p=>p.id!==plant.id&&p.height>height).map(p=>({
+  const objects=model().filter(p=>(!plant.id||p.id!==plant.id)&&p.height>height).map(p=>({
     ...p,height:p.height-height,crownBase:Math.max(0,p.crownBase-height)
   }));
   const structures=shadeStructures().filter(s=>s.height>height).map(s=>({...s,height:s.height-height}));
-  return {height,objects,structures,am:0,pm:0};
+  return {height,objects,structures,am:0,pm:0,direct:0,directCredit:0,filtered:0,credit:0,shade:0};
 }
 function sunPreferences(value){
-  const need=(value||'').toLowerCase().replace(/partial/g,'part').replace(/dappled light/g,'part shade');
+  const need=(value||'').toLowerCase().replace(/partial/g,'part').replace(/(?:dappled|filtered)(?: light| shade| sun)?/g,'part shade');
   const preferred=labels.map((l,n)=>[l.toLowerCase(),n]).filter(([l])=>l==='shade'?/(^|[/, ])(full )?shade\b/.test(need.replace(/(deep|part) shade/g,'')):need.includes(l)).map(([,n])=>n);
   if(preferred.includes(0))preferred.push(1);
   return preferred;
 }
-async function analyzePlantSun(plant,replacing=false){
-  if(!canInspectPlantLight(plant))return;
-  const [need]=scheduleNeeds(plant,matchedStock(plant));
-  const preferred=sunPreferences(need);
+// Daily direct-beam energy in hours at full transmission. The 10–90%
+// interval matches the Sun map. Filtered time overlaps the equivalent total.
+function samplePlantLight(entry,part,ray,hours){
+  const through=clamp(1-ray.blocked,0,1);
+  entry[part]+=through*hours;
+  if(through>.9){entry.direct+=hours;entry.directCredit+=through*hours;}
+  else if(through>=.1){entry.filtered+=hours;entry.credit+=hours*through;}
+  else entry.shade+=hours;
+}
+function zoneMatch(value,zone){
+  const parts=String(value||'').trim().toLowerCase().match(/^(\d{1,2})([ab]?)(?:\s*(?:[-–—]|to)\s*(\d{1,2})([ab]?))?$/);
+  const site=zone?'Zone '+zone:'Atlanta estimate · 8a–8b';
+  const missing={label:'Unknown',detail:site+'. Add a USDA range to the profile.',penalty:0};
+  if(!parts)return missing;
+  const lo=2*Number(parts[1])+(parts[2]==='b'),hi=2*Number(parts[3]||parts[1])+((parts[3]?parts[4]:parts[2])!=='a');
+  if(lo<2||hi>27||lo>hi)return missing;
+  const a=zone?2*parseInt(zone)+(zone.endsWith('b')):16,b=zone?a:17;
+  const outside=hi<a||lo>b,partial=!outside&&(a<lo||b>hi);
+  return {label:outside?'Outside range':partial?'Check zone':'In range',detail:site+' · Plant '+value,penalty:outside?4:0};
+}
+function placementPoints(limit,pressure,mismatch,clay,hard,zone=0){
+  const space=limit?.margin<0?2+3*Math.min(1,-limit.margin/limit.radius):0;
+  const roots=Math.min(4,Math.sqrt(pressure)*3.4),light=Math.min(5,mismatch*2);
+  return {space,roots,light,score:hard?0:Math.round(clamp(10-space-roots-light-clay.penalty-zone,0,10))};
+}
+function placementReport(box,plant,top,ground,height,need,preferred){
+  const {x,y}=plant,point=[x,y],total=top.am+top.pm;
+  const band=category(+total.toFixed(1)),min=Math.min(...preferred),max=Math.max(...preferred);
+  const mismatch=preferred.length?Math.max(0,min-band,band-max):0;
+  const care=careForGardenPlant(plant),c=spacingFor(plant,care);
+  const zone=zoneMatch(ecoProfile(plant)?.zones||care?.profile.zones,ecoData.zone);
+  const pressure=rootPressure(setbackPlants(plant,true).map(rootSource),x,y),limit=spacingLimit(point,c,plant,true);
+  const w=waterIndex(x,y),valid=w>=0&&waterBands[w+2]!==255;
+  const clay=clayAssessment(c,valid?waterBands[w]/255:0,valid?waterBands[w+1]/255:0,valid,band,pressure);
+  const hard=geometryAt(point,[...siteItems.filter(f=>f.kind==='furniture'),...orderedAreas.filter(f=>['concrete','deck','gravel'].includes(f.kind))],frame.k);
+  const fit=placementPoints(limit,pressure,mismatch,clay,hard,zone.penalty);
+  const verdict=!preferred.length?'Needs unknown':band<min?'Too little light':band>max?'Too much light':'Good match';
+  const risk=[[fit.light,verdict],[fit.roots,'Root competition'],[fit.space,'Tight spacing'],[zone.penalty,'Outside hardiness range'],[clay.penalty,'Moisture risk']].sort((a,b)=>b[0]-a[0])[0];
+  const headline=hard?'Check surface':risk[0]>=.5?risk[1]:'No major concerns';
+  const partial=!preferred.length||zone.label==='Unknown'||!valid||!c.waterNeed;
+  const hero=ecoNode('div','','fitHero');
+  const caption=ecoNode('div');caption.append(ecoNode('span',partial?'Placement · partial estimate':'Placement estimate'),ecoNode('strong',headline));
+  hero.append(ecoNode('span',fit.score+' / 10','fitScore'),caption);
+  box.replaceChildren(hero);
+  function factor(label,value,description){
+    const row=ecoNode('section','','fitFactor'),heading=ecoNode('div');
+    heading.append(ecoNode('span',label),ecoNode('span',value));row.append(heading,planText(description));box.append(row);return row;
+  }
+  const light=factor('Sun',verdict,total.toFixed(1)+' h sun equivalent · '+labels[band]+(preferred.length?' · Prefers '+need.toLowerCase():''));
+  const scale=ecoNode('div','','lightMix');
+  scale.setAttribute('aria-hidden','true');
+  const values=[];
+  for(const [label,value] of [['direct',top.direct],['dappled',top.filtered],['shade',top.shade]]){
+    const bar=ecoNode('i');bar.style.flexGrow=value;scale.append(bar);values.push(value.toFixed(1)+' h '+label);
+  }
+  // Round the three contributions together so the displayed parts sum to the total.
+  const units=[top.directCredit,top.credit,Math.max(0,total-top.credit-top.directCredit)].map(n=>n*10);
+  const tenths=units.map(Math.floor);
+  const order=[0,1,2].sort((a,b)=>(units[b]-tenths[b])-(units[a]-tenths[a]));
+  const remainder=Math.round(Number(total.toFixed(1))*10)-tenths.reduce((a,b)=>a+b);
+  for(let i=0;i<remainder;i++)tenths[order[i]]++;
+  const [direct,filtered,dense]=tenths.map(n=>(n/10).toFixed(1));
+  light.append(scale,planText(values.join(' · '),'lightLegend'),
+    planText('Sun equivalent · '+direct+' h direct + '+filtered+' h dappled + '+dense+' h through dense shade.','fitCredit'));
+  const details=ecoNode('details');
+  details.append(ecoNode('summary','Summer light'+(height?' at '+height.toFixed(1)+' ft':' at ground level')),
+    planText('Morning '+top.am.toFixed(1)+' h · Afternoon '+(+total.toFixed(1)-top.am.toFixed(1)).toFixed(1)+' h equivalent.'),
+    planText('Excludes this plant’s own shade. Tree crowns can filter sunlight. Buildings and fences block it. Dappled means 10–90% gets through. An hour at 50% counts as half an hour. Even dense foliage can transmit a little light.'));
+  if(ground)details.append(planText('At ground level · '+(ground.am+ground.pm).toFixed(1)+' h equivalent at this spot.'));
+  details.append(planButton('View regular sun map',()=>{closeGardenPanel();inspectPlantLight(plant);}));
+  light.append(details);
+  const contributors=rootReport(point,plant,true).split(' · ').slice(1).join(' · ');
+  factor('Root competition',rootBand(pressure),contributors?'Most influence from '+contributors:'Little influence from nearby mapped plants.');
+  const zoneRow=factor('Hardiness zone',zone.label,zone.detail);
+  const select=ecoNode('select');select.setAttribute('aria-label','Garden USDA hardiness zone');
+  select.append(new Option('Atlanta estimate · 8a–8b',''));
+  for(let n=1;n<=13;n++)for(const letter of ['a','b'])select.append(new Option('USDA '+n+letter,n+letter));
+  select.value=ecoData.zone||'';
+  select.onchange=()=>{ecoData.zone=select.value;save();placementReport(box,plant,top,ground,height,need,preferred);};
+  const options=ecoNode('details');options.append(ecoNode('summary','Set garden zone'),select,ecoLink('https://planthardiness.ars.usda.gov/','Find USDA zone ↗'));zoneRow.append(options);
+  factor('Spacing',hard?'Check surface':fit.space?'Tight':'Clear',hard?hard.name+' overlaps this spot.':fit.space?'Inside '+limit.tree.name+' spacing by '+spacingFeet(-limit.margin)+'.':'Outside nearby planting setbacks.');
+  factor('Soil & water',!valid?'Unknown':clay.penalty?'Check moisture':'Lower risk',clay.notes.join('. ')+'.');
+  box.append(planText('Estimates use mapped plants and terrain. Unknown needs do not subtract points.'+(care?.specific===false?' Includes guidance from a related plant.':'')));
+}
+async function sampleSummer(plant,replacing,live,includeGround=true){
   const point=[plant.x,plant.y],terrain=native.terrain;
   const dates=datesFor('summer',reportDate),days=dates.reduce((sum,date)=>sum+sampleWeight(date),0);
   const base=clamp(Number(plant.crownBase)||0,0,plant.height);
   const height=!replacing&&plant.height>=2.5?base+(plant.height-base)*.65:0;
   const readings=[lightAtPlant(plant,height)];
-  if(height)readings.push(lightAtPlant(plant,0));
-  const box=document.createElement('div');box.className='sunReport';
-  box.setAttribute('role','status');box.textContent='Checking summer light…';
-  planningSheet('Sun · '+plant.name,box);
-  const live=()=>box.isConnected&&gardenDialog.open&&$('gardenBody').contains(box);
+  if(height&&includeGround)readings.push(lightAtPlant(plant,0));
   for(const day of dates){
     await new Promise(resolve=>requestAnimationFrame(resolve));
     if(!live())return;
@@ -5594,39 +5696,38 @@ async function analyzePlantSun(plant,replacing=false){
         const span=Math.min(10,end-t),position=sun(day,t+span/2);
         for(const entry of readings){
           const ray=shadeAt(point,position,day,entry.objects,entry.structures,terrain);
-          entry[part]+=(1-ray.blocked)*span/60*sampleWeight(day)/days;
+          samplePlantLight(entry,part,ray,span/60*sampleWeight(day)/days);
         }
       }
     }
   }
+  return {readings,height};
+}
+async function analyzePlantSun(plant,replacing=false){
+  if(!plant)return;
+  if(!canInspectPlantLight(plant)){
+    planningSheet(plant.name,planText('Placement analysis needs a point inside the garden and outside a building.'));
+    return;
+  }
+  const need=spacingFor(plant).sunNeed||'';
+  const preferred=sunPreferences(need);
+  const box=document.createElement('div');box.className='sunReport';
+  box.setAttribute('role','status');box.textContent='Checking summer light…';
+  planningSheet((replacing?'Sun · ':'Analyze · ')+plant.name,box);
+  const live=()=>box.isConnected&&gardenDialog.open&&$('gardenBody').contains(box);
+  const result=await sampleSummer(plant,replacing,live);
+  if(!result||!live())return;
+  const {readings,height}=result;
   const [top,ground]=readings,total=top.am+top.pm;
   if(replacing){nativeSuggestions(plant,total);return;}
-  const band=category(total),min=Math.min(...preferred),max=Math.max(...preferred);
-  const verdict=!preferred.length?'Light needs unknown':band<min?'Too little sun':band>max?'More sun than preferred':'Good sun match';
-  const why=!preferred.length?'Confirm the variety to compare its light needs.':
-    'Prefers '+need.toLowerCase()+'. '+(band<min?'Look for a brighter spot.':band>max?'Look for more shade'+(top.pm>top.am?' in the afternoon.':'.'):'This location falls within its preferred range.');
-  const title=document.createElement('strong');title.textContent=verdict;
-  const number=document.createElement('b');number.textContent=total.toFixed(1)+' h · '+labels[band];
-  box.replaceChildren(title,number,planText('Daily summer sun equivalent'+(height?' at '+height.toFixed(1)+' ft up':' at ground level')),planText(why,'sunWhy'));
-  for(const [label,key] of [['Morning','am'],['Afternoon','pm']]){
-    const bar=document.createElement('div');bar.className='lightBar';
-    const track=document.createElement('span'),fill=document.createElement('i');
-    fill.style.width=Math.min(100,top[key]/9*100)+'%';track.append(fill);
-    bar.append(label,track,top[key].toFixed(1)+' h');box.append(bar);
-  }
-  if(ground)box.append(planText('At ground level · '+(ground.am+ground.pm).toFixed(1)+' h at the same spot.'));
-  box.append(planText('Estimated without this plant’s own shade. Other trees, buildings and fences still cast shadows. Filtered light counts as partial sun hours.'));
-  if(height)box.append(planText('This estimate samples one point in the upper crown.'));
-  if(careForGardenPlant(plant)?.specific===false)box.append(planText('Light needs are based on a related plant profile.'));
-  box.append(planButton('View regular sun map',()=>{closeGardenPanel();inspectPlantLight(plant);}));
+  placementReport(box,plant,top,ground,height,need,preferred);
 }
 function plantActions(plant){
   const buttons=[
-    planButton('Edit plant profile',()=>editEcoProfile(ecoEditSeed(plant),plant)),
-    planButton('Ecology & replacement',()=>plantEcology(plant)),
-    planButton('Change plant',()=>showVarietyPicker(plant)),
     planButton('Move',()=>$('movePlant').click()),
-    planButton('Edit details & size',()=>showGardenPanel('editor','Edit plant'))
+    planButton('Edit details & size',()=>showGardenPanel('editor','Edit plant')),
+    planButton('Edit plant profile',()=>editEcoProfile(ecoEditSeed(plant),plant)),
+    planButton('Ecology & replacement',()=>plantEcology(plant))
   ];
   if(plantHighlight)buttons.push(planButton('Add another',()=>{closeGardenPanel();addAnotherGardenPlant();}));
   buttons.push(planButton(workingPlan?'Remove from plan':'Remove from Home',()=>{
@@ -5650,8 +5751,9 @@ function homePlantCard(plant,dimensions){
   const care=careForGardenPlant(plant),ref=galleryRef(care);
   const [light,water]=scheduleNeeds(plant,matchedStock(plant));
   $('gardenCard').classList.add('homePlant');
-  showGardenCard(plant.name,'','Edit plant',()=>plantActions(plant));
-  $('gardenSunHere').hidden=!canInspectPlantLight(plant);
+  showGardenCard(plant.name,'','Edit',()=>plantActions(plant));
+  $('gardenSunHere').hidden=$('gardenChange').hidden=false;
+  $('gardenChange').onclick=()=>showVarietyPicker(plant);
   const detail=planButton('',()=>showPlantCare(plant),'plantProfile');
   detail.id='plantProfile';
   const art=document.createElement('span');art.className='profileArt';
@@ -5694,13 +5796,20 @@ function updateGardenCard(){
   $('measureDistance').setAttribute('aria-pressed',String(!areaMode));
   $('measureArea').setAttribute('aria-pressed',String(areaMode));
   $('removeArea').hidden=!areaMode||!(areaBox||areaAnchor);
-  $('gardenCard').classList.remove('homePlant');
+  $('gardenCard').classList.remove('homePlant','historyCard');
+  $('undoHomeItem').hidden=true;
   $('gardenSummary').classList.remove('guideRating');
   $('gardenCard').hidden=true;
-  $('gardenSunHere').hidden=true;
+  $('gardenSunHere').hidden=$('gardenChange').hidden=true;
   $('gardenAddAnother').hidden=true;
   $('gardenPlantCare').hidden=true;
   $('gardenPreferredLight').hidden=true;
+  if(historyPin){
+    if(!plant&&!placing&&!pieceDraft&&mode==='edit'&&tool==='select'&&!workingPlan&&!spacingView()&&!ecoActive&&!plantHighlight&&!spot){
+      historyCard(historyPin.r);return;
+    }
+    historyPin=null;
+  }
   if(pieceDraft){
     $('pieceActions').hidden=false;
     $('pieceDelete').hidden=!pieceDraft.id;
@@ -5773,6 +5882,7 @@ function offerPlantCare(plant){
   light.hidden=false;
 }
 function dismissGardenCard(){
+  historyPin=null;
   rootPoint=null;recentRemoval=false;spot=null;gardenReadout=null;selected=null;traceId=null;
   plantHighlight=null;highlightedPlants.clear();
   cancelMapAction();setTool('select');renderEditor();renderList();renderMyPlants();updateGardenCard();
@@ -6247,10 +6357,179 @@ function recordPlanEdit(before,d){
   if(h.steps.length>30){h.steps.shift();h.trimmed=true;}
   h.at=h.steps.length;d.history=h;
 }
+// Only completed changes to Home belong here. A plan's working copy
+// and its timeline have their own lifecycle. Never store a whole yard per row.
+
+function validJournal(rows){
+  if(rows===undefined)return true;
+  return Array.isArray(rows)&&rows.length<=200&&rows.every(r=>{
+    if(!r||typeof r.id!=='string'||typeof r.name!=='string'||!Number.isFinite(r.time)||
+        (r.kind==='move'&&(!r.plant||!r.old||!r.next))||
+        typeof r.key!=='string'||!['p:','s:','h:'].includes(r.key.slice(0,2))||
+        r.key.slice(2)!==r.id||r.plant!==r.key.startsWith('p:')||
+        !['add','change','move','remove','site'].includes(r.kind)||!(r.old!==undefined||r.next!==undefined))return false;
+    return [r.old,r.next].every(v=>v===undefined||(r.plant?validPlants([v],1)&&v.id===r.id:
+      r.key.startsWith('s:')?validSiteChanges({[r.id]:v}):Number.isFinite(v)&&v>=0&&v<=250));
+  });
+}
+function logHomeEdits(before,now){
+  if(undoingHome)return;
+  const rows=planDiff({base:before,work:now});
+  if(!rows.length)return;
+  const priorEvents=new Set((before.ecology?.events||[]).map(e=>e.id));
+  const linked=new Map(ecoData.events.filter(e=>!priorEvents.has(e.id)&&['removed','planted'].includes(e.type)).map(e=>[e.plantId,e.id]));
+  const log=ecoData.journal||[],time=Date.now();
+  let base;
+  for(const r of rows){
+    // A shared library edit is applied to linked records in every workspace.
+    // Reversing it on one plant would leave the link inconsistent.
+    if(r.plant&&r.next?.profileId&&r.next.profileId===r.old?.profileId&&
+        !sameRecord(ecoProfile(r.next),before.ecology?.profiles.find(p=>p.id===r.next.profileId)))continue;
+    if(!r.plant){
+      base??=siteLayers({});
+      const feature=base.find(f=>f.id===r.id||f.name===r.id);
+      r.name=r.next?.name||r.old?.name||feature?.name||r.name;
+      if(!r.key.startsWith('h:')){
+        const had=r.old===undefined?!!feature:!!r.old,has=r.next===undefined?!!feature:!!r.next;
+        r.kind=!has?'remove':!had?'add':'change';
+      }
+    }
+    const entry=structuredClone({...r,time,eventId:r.plant?linked.get(r.id):undefined,plan:workingPlan?.name});
+    if(validJournal([entry]))log.push(entry);
+  }
+  // Limit both count and serialized size, including detailed site polygons.
+  let size=0,start=log.length;
+  while(start>0&&start>log.length-200){
+    size+=JSON.stringify(log[start-1]).length;
+    if(size>240000)break;
+    start--;
+  }
+  ecoData.journal=log.slice(start);
+  if(start)ecoData.trimmed=true;
+}
+function historyPoint(r,before=false){
+  if(r.legacy)return r;
+  const value=before?r.old:r.next;
+  if(r.plant)return value||r.old;
+  const feature=(r.key.startsWith('s:')&&(value||r.old))||siteLayers({}).find(f=>f.id===r.id||f.name===r.id);
+  if(feature?.box)return feature.box;
+  const path=feature?.paths?.[0];
+  if(!path)return null;
+  const [x,y]=path.reduce(([x,y],[a,b])=>[x+a/path.length,y+b/path.length],[0,0]);
+  return {x,y};
+}
+function historyLabel(r){
+  return changeNames[r.kind]+' '+r.name;
+}
+function historyDetail(r){
+  if(r.kind==='move')return spacingFeet(Math.hypot(r.old.x-r.next.x,r.old.y-r.next.y))+' from previous spot';
+  if(r.kind==='change'&&r.old?.name&&r.old.name!==r.name)return 'Previously '+r.old.name;
+  if(r.kind==='change'&&r.plant&&r.old&&r.next){
+    const edits=[['height','Height'],['width','Width'],['note','Notes'],['kind','Type'],['botanical','Identity']].filter(([k])=>r.old[k]!==r.next[k]).map(([,label])=>label);
+    if(edits.length)return edits.join(' · ');
+  }
+  return r.kind==='remove'?'Former location':'Recorded location';
+}
+function homeHistory(){
+  const log=ecoData.journal||[],links=new Set(log.map(r=>r.eventId));
+  const records=log.slice().reverse();
+  for(const e of ecoData.events)if(['removed','planted'].includes(e.type)&&!links.has(e.id)){
+    records.push({...e,legacy:true,time:Date.parse(e.date+'T12:00:00')||0,kind:e.type==='removed'?'remove':'add'});
+  }
+  records.sort((a,b)=>b.time-a.time);
+  const nodes=[planText('Home only · Choose a change to see its location or undo it.')];
+  if(!records.length)nodes.push(planText('New plantings, removals, moves and site edits will appear here. Draft plans stay separate.'));
+  let last='';
+  for(const r of records){
+    const date=new Date(r.time),day=date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    if(day!==last){nodes.push(ecoNode('h3',day,'historyDay'));last=day;}
+    const when=r.legacy?'Location only':date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    const line=planLine(historyLabel(r),[when,r.plan,historyDetail(r),r.undone?'Undone':''].filter(Boolean).join(' · '),()=>locateChange(r));
+    line.classList.add('historyRow');nodes.push(line);
+  }
+  if(ecoData.trimmed)nodes.push(planText('Showing recent changes and older restoration locations.'));
+  planningSheet('Garden history',...nodes);
+}
+function historyBlock(r){
+  if(r.legacy)return 'Location only · Original details unavailable.';
+  if(!ecoData.journal?.includes(r))return 'History changed. Open the latest entry.';
+  if(r.undone)return 'Already undone';
+  const current=yardRecords(homeYard||currentYard()).get(r.key);
+  if(!sameRecord(current,r.next)||ecoData.journal.slice(ecoData.journal.indexOf(r)+1).some(a=>!a.undone&&a.key===r.key))
+    return 'Undo newer changes to this item first.';
+  if(r.eventId&&ecoData.events.some(e=>e.siteId===r.eventId||e.replaces===r.id&&r.kind==='remove'))
+    return 'Later restoration records depend on this change.';
+  if(r.kind==='remove'&&r.plant&&(homeYard||currentYard()).plants.length>=plantLimit)return 'Plant limit reached.';
+  return '';
+}
+function locateChange(r){
+  const point=historyPoint(r);
+  if(!point){reviewHomeUndo(r);return;}
+  enterLayout(null);
+  historyPin={r,point};
+  const [x,y]=screenPoint(point.x,point.y),old=zoom;
+  const distance=r.kind==='move'?Math.hypot(r.old.x-r.next.x,r.old.y-r.next.y):0;
+  zoom=clamp(Math.min(frame.width,frame.height*.56)/Math.max(28,distance*2.6)/frame.k*old,1,64);
+  panX=(panX+frame.centerX-x)*zoom/old;
+  panY=(panY+frame.centerY-y)*zoom/old-frame.height*.075;
+  updateGardenCard();draw();
+}
+function paintHistory(){
+  if(!historyPin)return;
+  const {r,point}=historyPin,k=frame.k;
+  ctx.save();
+  const pin=(p,dashed)=>{
+    ctx.setLineDash(dashed?[5/k,4/k]:[]);
+    circle(p.x,p.y,15/k);ctx.lineWidth=6/k;ctx.strokeStyle='#fffef8';ctx.stroke();
+    ctx.lineWidth=3/k;ctx.strokeStyle=dashed?'#993a21':'#124e3d';ctx.stroke();
+    ctx.setLineDash([]);circle(p.x,p.y,3.5/k);ctx.fillStyle=ctx.strokeStyle;ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1/k;ctx.stroke();
+  };
+  if(r.kind==='move'){
+    ctx.beginPath();ctx.moveTo(r.old.x,r.old.y);ctx.lineTo(point.x,point.y);
+    ctx.strokeStyle='#773a22';ctx.lineWidth=2/k;ctx.setLineDash([5/k,4/k]);ctx.stroke();pin(r.old,true);
+  }
+  pin(point,r.kind==='remove');ctx.restore();
+}
+function historyCard(r){
+  const block=historyBlock(r);
+  $('gardenCard').classList.add('historyCard');
+  showGardenCard(historyLabel(r),block||historyDetail(r)+(r.kind==='move'?' · Dashed ring marks the old spot':''),'History',homeHistory);
+  const undo=$('undoHomeItem');
+  undo.hidden=!!block;undo.onclick=()=>reviewHomeUndo(r);
+}
+function reviewHomeUndo(r){
+  const block=historyBlock(r);
+  const description=r.kind==='add'?'Remove '+r.name+' from Home?':r.kind==='remove'?'Restore '+r.name+' to its former location in Home?':
+    r.kind==='move'?'Move '+r.name+' back '+spacingFeet(Math.hypot(r.old.x-r.next.x,r.old.y-r.next.y))+' in Home?':
+    'Restore the previous details of '+(r.old?.name||r.name)+' in Home?';
+  planningSheet('Undo this change?',planText(block||description,'planDest'),
+    ...(!block?[planText('Only this item will change. Saved plans stay as they are.'),planButton('Undo in Home',()=>undoHomeItem(r),'primary')]:[]),
+    planButton('Cancel',closeGardenPanel),planButton('Garden history',homeHistory));
+}
+function undoHomeItem(r){
+  if(historyBlock(r)){reviewHomeUndo(r);return;}
+  const next=structuredClone(homeYard||currentYard());
+  replaceRecord(next,r,r.old);
+  if(!validProject({...project(),...next})||!validLayouts([{id:'check',name:'Home',work:next,base:next}],plantLimit)){
+    toast('Cannot undo safely. Check garden limits.');return;
+  }
+  if(r.eventId)ecoData.events=ecoData.events.filter(e=>e.id!==r.eventId);
+  r.undone=true;
+  if(workingPlan)homeYard=next;
+  else{plants=next.plants;restoreSite(next);}
+  historyPin=null;speciesStyles.clear();undoingHome=true;
+  try{save();}finally{undoingHome=false;}
+  enterLayout(null);
+  if(r.plant&&r.old)choose(r.id);
+  toast('Undone in Home · '+r.name);
+}
+
 function captureEdit(){
   if(previousSave&&!replayingPlan){
+    const prior=JSON.parse(previousSave);
+    logHomeEdits(prior,project());
     if(workingPlan){
-      const before=JSON.parse(previousSave).layouts.find(d=>d.id===workingPlan.id);
+      const before=prior.layouts.find(d=>d.id===workingPlan.id);
       if(before)recordPlanEdit(before,workingPlan);
     }
     if(JSON.stringify(project())!==previousSave){
@@ -6505,6 +6784,7 @@ function paintPlan(){
 
 function trialPlant(){return pending||movingForSpacing();}
 function startTrial(point=null){
+  trialReading=null;
   trialPoint=point;trialDrag=null;trialScore=null;
   if(!gardenView)return;
   pickingBed=false;
@@ -6513,6 +6793,7 @@ function startTrial(point=null){
   void refreshHeat();
 }
 function stopTrial(){
+  trialReading=null;
   trialPoint=null;trialDrag=null;trialScore=null;
   if(pendingGuide&&!inGuide()){cancelStudy();$('busy').textContent='';}
 }
@@ -6544,7 +6825,7 @@ function showTrialScore(score,summary,detail,partial,blocked){
   $('gardenCard').hidden=false;$('gardenAction').hidden=true;
   box.classList.add('guideRating');
   const ratingEl=document.createElement('strong'),label=document.createElement('span');
-  label.textContent=partial?'Site only':'Plant fit';ratingEl.append(label,rating);
+  label.textContent=!blocked&&(trialDrag||!trialReading?.top)?'Preview':partial?'Site only':'Plant fit';ratingEl.append(label,rating);
   const info=document.createElement('small');info.textContent=advice+' · '+summary;
   box.replaceChildren(ratingEl,info);
 }
@@ -6593,6 +6874,7 @@ function dragTrial(e){
   });
 }
 function endTrial(e){
+  trialReading=null;
   if(e.type==='pointerup')dragTrial(e);else trialPoint=trialDrag.point;
   trialDrag=null;testLocation(trialPoint);
 }
@@ -6696,6 +6978,7 @@ function planDrawing(){
 }
 function initPlanner(){
   ecoSetup();
+  $('gardenHistory').onclick=homeHistory;
   $('yardPicker').onclick=$('gardenPlans').onclick=planList;
   $('planCount').onclick=showPlanChanges;
   $('planUndo').onclick=()=>restorePoint(planTimeline(workingPlan).at-1);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=9d5998e583ea">
+<link rel="stylesheet" href="style.css?v=194add596cd5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="leaf-16.png">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=d7785997cbdb">
+<link rel="modulepreload" href="app.js?v=29134e0ff041">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://api.inaturalist.org https://servescape.com https://raw.githubusercontent.com/skankest-ux/garden-atlas/plant-reference/; img-src 'self' blob: data: https://cdn.shopify.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -52,6 +52,7 @@
     <button id="gardenMeasure">Measure</button>
     <button id="gardenSchedule">Plant schedule</button>
     <button id="gardenPlans">Home and plans</button>
+    <button id="gardenHistory">Garden history</button>
     <button id="ecoMenu">Ecology map</button><button id="ecoLibrary">Plant library</button>
     <button id="gardenSite">Edit paths and ground covers</button>
     <hr>
@@ -85,7 +86,7 @@
         <button type="button" id="removeArea" hidden>Remove</button>
       </div>
       <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><button id="rootPreview" hidden></button><div id="gardenPreferredLight" hidden></div></div>
-      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Analyze sun</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button></div>
+      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Analyze</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button><button id="gardenChange" hidden>Change</button><button id="undoHomeItem" hidden>Undo</button></div>
       <button id="gardenDismiss" aria-label="Dismiss">×</button>
     </div>
     <div id="guideTools" class="garden-paper" hidden>
@@ -413,6 +414,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=fbd932197d8d"></script>
+<script type="module" src="pages-entry.js?v=3514e701cc61"></script>
 </body>
 </html>
