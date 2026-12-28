@@ -1,0 +1,44 @@
+name: Public plant references
+on:
+  push:
+    branches: [main]
+    paths: [".github/reference.py", ".github/workflows/plant-reference.yml"]
+  schedule:
+    - cron: '23 7 5 * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [plant-reference]
+permissions:
+  contents: write
+concurrency: garden-reference
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build reference facts
+        env:
+          SPECIES: ${{ github.event.client_payload.slug }}
+        run: |
+          set -eu
+          python -m pip install beautifulsoup4==4.15.0
+          if [ -n "$SPECIES" ]; then
+            [[ "$SPECIES" =~ ^[a-z]{2,32}-[a-z]{2,35}(-[a-z0-9]{1,24}){0,5}$ ]] || exit 1
+            python .github/reference.py "$RUNNER_TEMP/facts.json" "$SPECIES"
+          else
+            python .github/reference.py "$RUNNER_TEMP/facts.json"
+          fi
+          if git ls-remote --exit-code origin refs/heads/plant-reference; then
+            git fetch origin plant-reference
+            git switch -c plant-reference FETCH_HEAD
+          else
+            git switch --orphan plant-reference
+          fi
+          file="${SPECIES:-georgia}.json"
+          cp "$RUNNER_TEMP/facts.json" "$file"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$file"
+          git diff --cached --quiet || git commit -m 'Refresh botanical facts'
+          git push origin HEAD:plant-reference
