@@ -25,6 +25,8 @@ const glyphs=new Map();
 let siteChanges={},structureHeights={},siteItems=[],buildings=[],fences=[],roads=[],covers=[],orderedAreas=[],roofs=[],shadowFences=[];
 let siteSelected=null,siteDrawing=null,siteEditing=false,siteVertex=null;
 const siteHistory=[],siteFuture=[];
+const areaCorners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+const gymSize={w:177/12,h:71/12};
 rebuildSite();
 import {sun,shadowProjection,fenceSegments,datesFor,daylightWindow,path,inside,compileShadowScene,pointDepth,rasterDepth,integrateDay,newStudy,sampleWeight,studyWorker,shadeAt,labels,category} from './solar.js';
 const shadeStructures=()=>[...buildings,...shadowFences];
@@ -1161,7 +1163,7 @@ function restoreSite(data){
   rebuildSite();
 }
 function rebuildSite(){
-  siteItems=siteLayers(siteChanges);
+  siteItems=siteLayers(siteChanges).map(displayFurniture);
   buildings=siteItems.filter(f=>f.kind==='roof').map(f=>{
     const custom=structureHeights[f.id]??structureHeights[f.name];
     const measured=!Object.hasOwn(siteChanges,f.id)&&Number.isFinite(custom)&&custom>=1&&custom<=80;
@@ -3737,7 +3739,6 @@ function touchCenter(){
 }
 // Temporary area measurement. Geometry stays in garden feet, handles in screen pixels.
 let areaMode=false,areaBox=null,areaAnchor=null,areaDrag=null;
-const areaCorners=[[-1,-1],[1,-1],[1,1],[-1,1]];
 function areaAxes(angle,x,y){
   const c=Math.cos(angle),s=Math.sin(angle);
   return [x*c-y*s,x*s+y*c];
@@ -3796,8 +3797,9 @@ function drawArea(){
     ctx.fillStyle=primary?'white':'#174e40';ctx.fillText(text,0,0);
     ctx.restore();
   }
-  label(areaNumber(b.w)+' ft',0,h/2+16,angle);
-  label(areaNumber(b.h)+' ft',w/2+16,0,angle+Math.PI/2);
+  const dimension=pieceDraft?.key==='gym'?gymDimension:n=>areaNumber(n)+' ft';
+  label(dimension(b.w),0,h/2+16,angle);
+  label(dimension(b.h),w/2+16,0,angle+Math.PI/2);
   ctx.font='700 14px system-ui';
   const text=areaTotal(b),length=ctx.measureText(text).width+18;
   const room=w>=length&&h>=34;
@@ -5813,7 +5815,7 @@ function updateGardenCard(){
   if(pieceDraft){
     $('pieceActions').hidden=false;
     $('pieceDelete').hidden=!pieceDraft.id;
-    showGardenCard(pieceDraft.name+' · '+areaNumber(areaBox.w)+' × '+areaNumber(areaBox.h)+' ft','Drag the footprint or corners. Tap a new spot.',workingPlan?'Save in plan':'Save in Home',savePiece);
+    showGardenCard(pieceDraft.name+' · '+furnitureSize(pieceDraft.key,areaBox.w,areaBox.h),'Drag the footprint or corners. Tap a new spot.',workingPlan?'Save in plan':'Save in Home',savePiece);
   }else if(placing&&mode==='edit'){
     showTrial();
   }else if(placing){
@@ -6322,7 +6324,7 @@ function planDiff(d){
     if(sameRecord(old,next))continue;
     const plant=key.startsWith('p:'),id=key.slice(2);
     const kind=!plant?'site':!old?'add':!next?'remove':old.x!==next.x||old.y!==next.y?'move':'change';
-    rows.push({key,id,old,next,kind,plant,name:next?.name||old?.name||siteItems.find(f=>f.id===id)?.name||id});
+    rows.push({key,id,old,next,kind,plant,name:displayFurniture(next)?.name||displayFurniture(old)?.name||siteItems.find(f=>f.id===id)?.name||id});
   }
   return rows;
 }
@@ -6388,7 +6390,7 @@ function logHomeEdits(before,now){
     if(!r.plant){
       base??=siteLayers({});
       const feature=base.find(f=>f.id===r.id||f.name===r.id);
-      r.name=r.next?.name||r.old?.name||feature?.name||r.name;
+      r.name=displayFurniture(r.next)?.name||displayFurniture(r.old)?.name||feature?.name||r.name;
       if(!r.key.startsWith('h:')){
         const had=r.old===undefined?!!feature:!!r.old,has=r.next===undefined?!!feature:!!r.next;
         r.kind=!has?'remove':!had?'add':'change';
@@ -6419,7 +6421,8 @@ function historyPoint(r,before=false){
   return {x,y};
 }
 function historyLabel(r){
-  return changeNames[r.kind]+' '+r.name;
+  const name=r.name==='Growplay Large'&&((r.next||r.old)?.piece==='gym')?'Jungle gym':r.name;
+  return changeNames[r.kind]+' '+name;
 }
 function historyDetail(r){
   if(r.kind==='move')return spacingFeet(Math.hypot(r.old.x-r.next.x,r.old.y-r.next.y))+' from previous spot';
@@ -7052,7 +7055,7 @@ function cornerTools(){
 }
 const pieces=[
  ['sofa','Outdoor couch',7,3],['chair','Chair',2.5,2.5],['table','Table',6,3],
- ['pit','Fire pit',3,3],['gym','Growplay Large',16,12],['house','Playhouse',5,5],
+ ['pit','Fire pit',3,3],['gym','Jungle gym',gymSize.w,gymSize.h],['house','Playhouse',5,5],
  ['slide','Slide',8,3],['bench','Bench',5,2],['lounge','Lounger',6,2.5],['custom','Other furniture',4,3]
 ];
 function addMenu(){
@@ -7061,17 +7064,77 @@ function addMenu(){
     planLine('Path, bed or ground cover','Draw the outline or a path',planDrawing),
     planLine('Furniture & play','Chairs, couches, fire pits, play equipment and more',pieceList));
 }
+// Adapt only the previous stock preset. Leave saved snapshots and custom sizes intact.
+function displayFurniture(f){
+  if(f?.kind!=='furniture'||f.piece!=='gym'||f.name!=='Growplay Large'||!f.box)return f;
+  const item={...f,name:'Jungle gym'};
+  if(f.box.w===16&&f.box.h===12){
+    item.box={...f.box,...gymSize};
+    item.paths=[areaCorners.map(([u,v])=>areaPoint(item.box,u,v))];
+  }
+  return item;
+}
+function gymDimension(value){
+  const inches=Math.round(value*12);
+  return Math.floor(inches/12)+' ft'+(inches%12?' '+inches%12+' in':'');
+}
+function furnitureSize(key,w,h){
+  return key==='gym'?gymDimension(w)+' × '+gymDimension(h):areaNumber(w)+' × '+areaNumber(h)+' ft';
+}
 function pieceList(){
   const grid=document.createElement('div');grid.className='pieceGrid';
   for(const [key,name,w,h] of pieces){
-    const b=planLine(name,w+' × '+h+' ft',()=>startPiece({key,name,w,h}));
+    const b=planLine(name,furnitureSize(key,w,h),()=>startPiece({key,name,w,h}));
     const c=document.createElement('canvas');c.width=160;c.height=88;
     const pen=c.getContext('2d');pen.translate(80,44);const k=Math.min(140/w,78/h);
     drawPieceIcon(pen,key,w*k,h*k,2);b.prepend(c);grid.append(b);
   }
   planningSheet('Furniture & play',planText('Starting sizes are estimates. Check the actual footprint and allow extra clearance for play or fire.'),grid);
 }
+// Plan view in inches. Thin out secondary fittings at whole-yard scale.
+function drawJungleGym(c,w,h){
+  const px=w*Math.hypot(c.getTransform().a,c.getTransform().b);
+  const detailed=px>=94,small=px<55;
+  c.save();c.translate(-w/2,-h/2);c.scale(w/177,h/71);
+  c.lineCap='round';c.lineJoin='round';
+  const ink='#293f3b',green='#82b672',steel='#dae1dc';
+  const thickness=small?6:4;
+  function rail(x,y,X,Y,color=steel,size=thickness){
+    c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);
+    c.strokeStyle=ink;c.lineWidth=size+1.6;c.stroke();
+    c.strokeStyle=color;c.lineWidth=size;c.stroke();
+  }
+  function joint(x,y,r=3){
+    c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=ink;c.fill();
+    if(!small){c.fillStyle='#f7f2d8';c.beginPath();c.arc(x,y,r*.48,0,2*Math.PI);c.fill();}
+  }
+  // End extensions, dip bars, and the transverse end frames.
+  rail(4,65,39,65);rail(137,40,173,40);rail(137,64,173,64);
+  rail(39,5,39,65);rail(137,5,137,65);
+  if(detailed){
+    rail(39,14,39,30,green,6);
+    rail(137,13,137,31,'#b79c66',6);
+    for(const y of [14,22,30])rail(134,y,140,y,green,1.5);
+  }
+  // One green sling below the upper rail, offset to keep both legible.
+  c.fillStyle=green;c.strokeStyle=ink;c.lineWidth=2;
+  c.beginPath();c.roundRect(74,11,28,11,4);c.fill();c.stroke();
+  for(const x of [76,100])rail(x,5,x,15,'#e7d4a0',1.5);
+  rail(39,5,137,5);
+  // 98-inch monkey bars with 24-inch rungs, parallel to the swing beam.
+  const n=small?4:8;
+  for(let i=1;i<n;i++){
+    const x=39+98*i/n;
+    rail(x,40,x,64,green,small?5:2.7);
+  }
+  for(const y of [40,64])rail(39,y,137,y,green);
+  for(const x of [39,137])for(const y of [5,40,64])joint(x,y,4);
+  for(const [x,y] of [[4,65],[173,40],[173,64]])joint(x,y);
+  c.restore();
+}
+
 function drawPieceIcon(c,key,w,h,stroke){
+  if(key==='gym'){drawJungleGym(c,w,h);return;}
   c.save();c.strokeStyle='#4a4233';c.lineWidth=stroke;c.lineJoin='round';
   c.scale(w,h);
   function part(x,y,a,b,color='#f5ecd7',ellipse=false){
@@ -7089,11 +7152,6 @@ function drawPieceIcon(c,key,w,h,stroke){
     for(let i=0;i<n;i++)part(-.4+i*.8/n,-.19,.8/n,.64,'#e2e7ce');
   }
   if(key==='table'||key==='bench')for(let i=0;i<4;i++)part(-.45,-.43+i*.22,.9,.19,'#e8c493');
-  if(key==='gym'){
-    part(-.43,-.4,.54,.8,'#72918a');
-    for(let i=0;i<4;i++)part(-.38+i*.12,-.35,.06,.7,pad);
-    for(const y of [-.33,.1])part(.16,y,.28,.22,'#e6b157');
-  }
   if(key==='house'){part(-.44,-.44,.88,.88,'#b6714f');part(-.04,-.5,.08,1,pad)}
   if(key==='slide'){part(-.43,-.36,.84,.72,'#8fbaa5');part(-.42,-.36,.18,.72,pad)}
   c.restore();
@@ -7130,14 +7188,22 @@ function sizePiece(){
     const field=document.createElement('label');field.className='field';field.textContent=label;
     const input=document.createElement('input');input.id='piece'+key;
     if(key==='name'){input.value=pieceDraft.name;input.maxLength=90;}
-    else{input.type='number';input.min=.25;input.max=250;input.step='any';input.value=+areaBox[key].toFixed(2);input.required=true;}
+    else{input.type='number';input.min=.25;input.max=250;input.step='any';input.defaultValue=+areaBox[key].toFixed(2);input.required=true;}
     field.append(input);return field;
   };
   planningSheet('Furniture size',make('Name','name'),make('Width (ft)','w'),make('Depth (ft)','h'),
+    ...(pieceDraft.key==='gym'?[planButton('Use '+furnitureSize('gym',gymSize.w,gymSize.h),()=>{
+      Object.assign(areaBox,gymSize);pieceDraft.name=$('piecename').value.trim()||pieceDraft.name;
+      closeGardenPanel();updateGardenCard();draw();
+    })]:[]),
     planText('Footprint only. Verify dimensions and safety clearances before installation.'),
     planButton('Use dimensions',()=>{
       if(!$('piecew').reportValidity()||!$('pieceh').reportValidity())return;
-      areaBox.w=$('piecew').valueAsNumber;areaBox.h=$('pieceh').valueAsNumber;
+      // The decimal editor is rounded. Preserve unedited fractional inches.
+      for(const key of ['w','h']){
+        const input=$('piece'+key);
+        if(input.valueAsNumber!==Number(input.defaultValue))areaBox[key]=input.valueAsNumber;
+      }
       pieceDraft.name=$('piecename').value.trim()||pieceDraft.name;
       closeGardenPanel();updateGardenCard();draw();
     },'primary'));
