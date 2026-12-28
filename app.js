@@ -5490,13 +5490,84 @@ function replaceRecord(yard,row,value){
     else Object.defineProperty(dict,id,{value:structuredClone(value),enumerable:true,writable:true,configurable:true});
   }
 }
+// History stores only changed records in each plan. Never replay Home or another plan.
+let replayingPlan=false;
+function planTimeline(d){
+  const h=d?.history;
+  return h&&Array.isArray(h.steps)&&Number.isInteger(h.at)&&h.at>=0&&h.at<=h.steps.length?h:{steps:[],at:0};
+}
+function recordPlanEdit(before,d){
+  if(!sameRecord(before.base,d.base)){delete d.history;return;}
+  const rows=planDiff({base:before.work,work:d.work});
+  if(!rows.length)return;
+  const h=planTimeline(d);
+  h.steps.length=h.at;
+  const r=rows[0];
+  const verb=r.plant?changeNames[r.kind]:!r.next?'Removed':!r.old?'Added':'Edited';
+  const label=verb+' '+r.name+(rows.length>1?' + '+(rows.length-1)+' more':'');
+  h.steps.push({label,rows,time:Date.now()});
+  if(h.steps.length>30){h.steps.shift();h.trimmed=true;}
+  h.at=h.steps.length;d.history=h;
+}
 function captureEdit(){
-  const next=JSON.stringify(project());
-  if(previousSave&&next!==previousSave){
-    gardenUndo.push({data:previousSave,plan:workingPlan?.id});
-    if(gardenUndo.length>10)gardenUndo.shift();
+  if(previousSave&&!replayingPlan){
+    if(workingPlan){
+      const before=JSON.parse(previousSave).layouts.find(d=>d.id===workingPlan.id);
+      if(before)recordPlanEdit(before,workingPlan);
+    }
+    if(JSON.stringify(project())!==previousSave){
+      gardenUndo.push({data:previousSave,plan:workingPlan?.id});
+      if(gardenUndo.length>10)gardenUndo.shift();
+    }
   }
-  previousSave=next;
+  previousSave=JSON.stringify(project());
+}
+function restorePoint(index){
+  const d=workingPlan,h=planTimeline(d);
+  if(!d||index<0||index>h.steps.length||index===h.at)return;
+  const next=structuredClone(d.work),dir=index<h.at?-1:1;
+  try{
+    for(let pos=h.at;pos!==index;pos+=dir){
+      const step=h.steps[dir<0?pos-1:pos],records=yardRecords(next);
+      for(const r of step.rows){
+        if(!/^[psh]:/.test(r.key)||r.key.slice(2)!==r.id||r.plant!==r.key.startsWith('p:')||
+          !sameRecord(records.get(r.key),dir<0?r.next:r.old))throw Error();
+        replaceRecord(next,r,dir<0?r.old:r.next);
+      }
+    }
+    if(!validLayouts([{...d,work:next}],plantLimit))throw Error();
+  }catch{toast('History does not match this plan. Nothing changed.');return;}
+  const label=h.steps[dir<0?index:h.at].label;
+  const multiple=Math.abs(index-h.at)>1;
+  h.at=index;
+  closeGardenPanel();dismissGardenCard();
+  plants=next.plants;restoreSite(next);d.work=next;
+  replayingPlan=true;
+  try{save();enterLayout(d);}finally{replayingPlan=false;}
+  gardenUndo=[];
+  toast(multiple?'Plan restored':(dir<0?'Undid · ':'Redid · ')+label);
+}
+function showHistory(){
+  const d=workingPlan,h=planTimeline(d);
+  const controls=document.createElement('div');controls.className='historyActions';
+  const undo=planButton('↶ Undo',()=>restorePoint(h.at-1)),redo=planButton('↷ Redo',()=>restorePoint(h.at+1));
+  undo.disabled=h.at===0;redo.disabled=h.at===h.steps.length;
+  controls.append(undo,redo);
+  const nodes=[controls,planText('Last 30 edits since starting or updating Home. Editing after undo replaces later steps. Home stays unchanged.')];
+  for(let i=h.steps.length;i>=0;i--){
+    const step=h.steps[i-1],label=step?step.label:h.trimmed?'Earliest saved state':'Starting state';
+    const when=step?new Date(step.time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+    const b=planLine(label,i===h.at?'Current · '+when:when||'View this point',()=>{
+      const changes=h.steps.slice(Math.min(i,h.at),Math.max(i,h.at));
+      planningSheet('Restore plan?',planText(d.name+' · '+label,'planDest'),
+        planText((i<h.at?'Undo ':'Redo ')+changes.length+' steps. Home stays unchanged.'),
+        ...changes.map(s=>planText(s.label)),
+        planButton('Restore plan',()=>restorePoint(i),'primary'),planButton('Cancel',showHistory));
+    });
+    if(i===h.at){b.disabled=true;b.setAttribute('aria-current','step');}
+    nodes.push(b);
+  }
+  planningSheet('History · '+d.name,...nodes);
 }
 function undoGardenEdit(){
   const last=gardenUndo.pop();
@@ -5550,8 +5621,8 @@ function planList(){
     nodes.push(planText('Earlier drafts · open as a new plan'));
     for(const d of drafts)nodes.push(planLine(d.name,d.plants.length+' proposed plants',()=>nameLayout(null,false,d)));
   }
-  if(workingPlan)nodes.push(planButton('My plants in this plan',()=>$('gardenPlants').click()));
-  if(gardenUndo.length)nodes.push(planButton('Undo last garden change',undoGardenEdit));
+  if(workingPlan)nodes.push(planButton('Plan history',showHistory),planButton('My plants in this plan',()=>$('gardenPlants').click()));
+  if(gardenUndo.length&&(!workingPlan||!planTimeline(workingPlan).steps.length))nodes.push(planButton('Undo last garden change',undoGardenEdit));
   planningSheet('Home and plans',...nodes);
 }
 function layoutOptions(d){
@@ -5598,7 +5669,9 @@ function updatePlanUI(){
   const mapEdit=inPlan&&mode==='edit'&&!spacingView()&&!pending&&!movingPlant&&tool==='select';
   $('planTools').hidden=!mapEdit||!!selected||!!plantHighlight||recentRemoval||!$('gardenOptions').hidden;
   $('planCount').textContent='Changes · '+layoutRows.length;
-  $('planUndo').disabled=!gardenUndo.length;
+  const h=planTimeline(workingPlan);
+  $('planUndo').disabled=!h.at;
+  $('planRedo').disabled=h.at===h.steps.length;
   for(const b of $('planTools').querySelectorAll('[data-compare]'))b.setAttribute('aria-pressed',String(planView===b.dataset.compare));
   $('planExitSite').hidden=!(mode==='site'&&!siteDrawing&&!siteEditing);
   $('myPlantSchedule').hidden=inPlan;
@@ -5878,7 +5951,9 @@ function planDrawing(){
 function initPlanner(){
   $('yardPicker').onclick=$('gardenPlans').onclick=planList;
   $('planCount').onclick=showPlanChanges;
-  $('planUndo').onclick=undoGardenEdit;
+  $('planUndo').onclick=()=>restorePoint(planTimeline(workingPlan).at-1);
+  $('planRedo').onclick=()=>restorePoint(planTimeline(workingPlan).at+1);
+  $('planHistory').onclick=showHistory;
   $('planDraw').onclick=planDrawing;
   $('planExitSite').onclick=()=>setGardenTask('edit');
   $('planPlant').onclick=openPlantLibrary;

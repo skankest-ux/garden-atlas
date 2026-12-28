@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=96e9e7b5bece">
+<link rel="stylesheet" href="style.css?v=b1a1c934792b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="leaf-16.png">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=5d66bc15f030">
+<link rel="modulepreload" href="app.js?v=03499a9ac80f">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://cdn.shopify.com/s/files/1/0629/8422/4991/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -143,8 +143,8 @@
 
     <button class="garden-paper" id="planExitSite" hidden>Done editing site</button>
     <div id="planTools" class="garden-paper" hidden>
-      <div><button data-compare="all">Plan</button><button data-compare="add">＋ Added</button><button data-compare="remove">− Removed</button></div>
-      <div><button id="planPlant" class="primary">＋ Plant</button><button id="planDraw">Draw</button><button id="planCount">Changes</button><button id="planUndo" aria-label="Undo" title="Undo">↶</button><button id="planViewTools" aria-label="View settings" title="View settings">☰</button></div>
+      <div><button data-compare="all">Plan</button><button data-compare="add">＋ Added</button><button data-compare="remove">− Removed</button><button id="planHistory">History</button></div>
+      <div><button id="planPlant" class="primary">＋ Plant</button><button id="planDraw">Draw</button><button id="planCount">Changes</button><button id="planUndo" aria-label="Undo" title="Undo">↶</button><button id="planRedo" aria-label="Redo" title="Redo">↷</button><button id="planViewTools" aria-label="View settings" title="View settings">☰</button></div>
     </div>
     <nav id="gardenBar" class="garden-paper" aria-label="Map views">
       <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7C6 14 3 11 3 5q9 0 9 9Zm0 0C12 7 15 4 22 3q0 10-10 11Z"/></svg>Plants</button>
@@ -407,6 +407,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=55679afe8a24"></script>
+<script type="module" src="pages-entry.js?v=57547640d4f6"></script>
 </body>
 </html>

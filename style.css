@@ -1318,7 +1318,7 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #planTools button,#gardenUI #planItemActions button,#gardenUI #pieceActions button,#gardenUI #trialActions button{flex:auto;padding:0 9px;min-height:43px;font-size:14px;white-space:nowrap}
 #gardenUI #planTools [aria-pressed=true]{background:#1e503e;color:white}
 #gardenUI #planTools [data-compare=remove][aria-pressed=true]{background:#90442f}
-#gardenUI #planTools :is(#planUndo,#planViewTools){font-size:20px;flex:0 0 42px}
+#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){font-size:20px;flex:0 0 42px}
 #gardenUI #planTools:not([hidden])~#gardenBar,#gardenUI #gardenBottom:has(#trialActions:not([hidden]),#pieceActions:not([hidden])) #gardenBar,#gardenUI.inPlan #gardenBottom:has(#planItemActions:not([hidden])) #gardenBar{display:none!important}
 #gardenUI #gardenBottom:has(#gardenOptions:not([hidden])) #planTools{display:none}
 #gardenUI.inPlan :is(#myPlantSchedule,#myMaples,#gardenSchedule){display:none!important}
@@ -1355,8 +1355,8 @@ body.map-only .site-draw-hud { display: none; }
 #cornerTools{flex-wrap:wrap;justify-content:center}
 #cornerTools button{padding:6px 10px;min-height:40px}
 #siteDrawHud:has(#cornerTools:not([hidden])){flex-wrap:wrap;max-width:min(95vw,490px);width:max-content;justify-content:center}
-@media(max-width:630px){#gardenUI #yardPicker{max-width:calc(100vw - 263px);padding:0 7px;font-size:13px}#gardenUI.inPlan #yardPicker{max-width:calc(100vw - 205px)}#gardenUI.inPlan #gardenLibrary #gardenPlants{display:none}#gardenUI #planTools button{padding:0 6px;font-size:13px}#gardenUI #planTools :is(#planUndo,#planViewTools){flex-basis:35px}}
-@media(max-width:365px){#gardenUI #gardenLibrary #gardenPlants{width:31px}#gardenUI #yardPicker{max-width:calc(100vw - 229px)}#gardenUI #planTools button{padding:0 4px;font-size:12px}#gardenUI #planTools :is(#planUndo,#planViewTools){flex-basis:31px}}
+@media(max-width:630px){#gardenUI #yardPicker{max-width:calc(100vw - 263px);padding:0 7px;font-size:13px}#gardenUI.inPlan #yardPicker{max-width:calc(100vw - 205px)}#gardenUI.inPlan #gardenLibrary #gardenPlants{display:none}#gardenUI #planTools button{padding:0 6px;font-size:13px}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:35px}}
+@media(max-width:365px){#gardenUI #gardenLibrary #gardenPlants{width:31px}#gardenUI #yardPicker{max-width:calc(100vw - 229px)}#gardenUI #planTools button{padding:0 4px;font-size:12px}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:31px}}
 @media(max-height:530px) and (min-width:600px){#gardenUI #gardenBottom:has(:is(#trialActions,#planTools,#pieceActions,#planItemActions):not([hidden])){left:var(--safe-left);transform:none;bottom:var(--safe-bottom);width:330px}#gardenUI #gardenBottom #gardenCard:has(:is(#pieceActions,#trialActions,#planItemActions):not([hidden])){max-height:calc(100dvh - 80px);overflow:auto;min-width:0}}
 
 #gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions button{min-height:44px!important;background:#ecf1e7;color:#24533f;font-size:13px}
@@ -1399,6 +1399,12 @@ body.garden-view:has(#siteDrawHud:not([hidden])) #toast{top:calc(var(--safe-top)
 #gardenUI #gardenBody #results:has(.planLine) .planLine strong{font-weight:600}
 #gardenUI #gardenBody #results:has(.planLine) .planLine :is(small,strong){max-width:100%;min-width:0}
 
+
+.historyActions{display:flex;gap:8px}
+.historyActions button{flex:1}
+#planningSheet button[aria-current=step]{background:#d7ebd9;opacity:1;color:#163d2f;box-shadow:inset 4px 0 #20573f}
+#gardenUI #planTools #planHistory{font-weight:600;background:#e7efe5}
+@media(max-width:420px),(max-height:530px){#gardenUI #planTools button{padding:0 3px;font-size:12px;min-width:0}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:33px}}
 body.pages-locked {
   display:grid;
   place-items:center;
