@@ -1407,6 +1407,49 @@ body.garden-view:has(#siteDrawHud:not([hidden])) #toast{top:calc(var(--safe-top)
 @media(max-width:420px),(max-height:530px){#gardenUI #planTools button{padding:0 3px;font-size:12px;min-width:0}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:33px}}
 
 form.plantLookup{display:contents}
+
+#gardenUI #gardenBottom #gardenCard.homePlant{display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:start;gap:6px 0;padding:12px 12px 10px;margin:0 auto 8px}
+#gardenCard.homePlant .garden-card-copy{grid-column:1/-1;grid-row:1}
+#gardenUI #gardenCard.homePlant #gardenDismiss{z-index:1;min-width:38px;padding:0}
+#gardenUI #gardenCard.homePlant #plantProfile{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:transparent;width:100%;padding:0 34px 0 0;white-space:normal;color:#203e33;border-radius:12px}
+#gardenUI #gardenCard.homePlant #plantProfile strong{font:600 19px/1.12 Georgia,serif}
+#gardenUI #gardenCard.homePlant #plantProfile small{font:400 13px/1.26 system-ui;margin-top:3px}
+#plantProfile .profileArt{position:relative;display:block;border-radius:14px;overflow:hidden;width:100%;aspect-ratio:1;background:#edf1e4}
+#plantProfile .profileArt :is(img,svg){width:100%;height:100%;object-fit:cover;display:block;border-radius:0}
+#plantProfile .profileArt svg{padding:10px}
+#plantProfile .profileArt span{position:absolute;bottom:0;left:0;right:0;background:#193a2fcc;color:white;text-align:center;padding:2px;font-size:11px}
+#plantProfile .careLink{display:block;margin-top:4px;font-weight:650;font-size:13px;color:#196243}
+#gardenSummary .plantTipText{font:400 13px/1.35 system-ui;color:#40563f;background:#f0f4e9;border-radius:10px;padding:7px 10px;margin:9px 0 1px}
+#gardenUI #gardenCard.homePlant #gardenCardActions{grid-column:1/-1;display:flex;gap:6px}
+#gardenUI #gardenCard.homePlant #gardenCardActions button{flex:1;min-height:44px}
+#gardenUI #gardenCard.homePlant #gardenSunHere{background:#f9edcc;color:#72430d}
+#gardenUI #gardenCard.homePlant #gardenAction{background:#e4efe5;color:#194b39}
+#planningSheet .sunReport{display:grid;gap:10px;line-height:1.4;color:#203e33;padding:4px}
+.sunReport strong{font:600 23px Georgia,serif}
+.sunReport b{font:500 20px system-ui;color:#83551d}
+.sunReport p{margin:0}
+.sunReport .sunWhy{border-radius:14px;padding:12px;background:#edf3e7}
+.lightBar{display:grid;grid-template-columns:82px 1fr 54px;align-items:center;gap:9px;font-size:14px}
+.lightBar span,.lightBar i{display:block;height:10px;border-radius:6px;background:#f4eddc}
+.lightBar i{background:#d99c39}
+#gardenUI #planTools [data-compare][aria-pressed=true]::before{content:"✓";font-weight:bold}
+#gardenUI #planTools [data-compare]{gap:2px}
+#gardenUI #planTools #planFurniture{background:#eee9dc;color:#644927}
+@media(max-width:365px){#gardenUI #gardenCard.homePlant #plantProfile{grid-template-columns:62px minmax(0,1fr);gap:8px}#gardenUI #planTools button{padding:0 2px}}
+@media(max-height:530px) and (min-width:600px){#gardenUI #gardenBottom:has(.homePlant:not([hidden])){left:var(--safe-left);transform:none;width:340px;bottom:var(--safe-bottom)}#gardenUI #gardenBottom #gardenCard.homePlant{max-height:calc(100dvh - 103px)}}
+
+@media(max-height:530px) and (min-width:600px){
+ #gardenUI:has(.homePlant:not([hidden])) #plantLens{display:none}
+ #gardenUI #gardenBottom #gardenCard.homePlant{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 126px)}
+}
+
+@media(max-height:530px) and (min-width:600px){
+  #gardenUI #gardenBottom #gardenCard.homePlant{padding:8px 10px;gap:4px}
+  #gardenUI #gardenCard.homePlant #plantProfile{grid-template-columns:64px minmax(0,1fr);gap:8px}
+  #gardenUI #gardenCard.homePlant #plantProfile small{margin-top:2px}
+  #gardenSummary .plantTipText{padding:5px 9px;margin-top:5px}
+  #gardenUI #gardenCard.homePlant #gardenCardActions{position:sticky;bottom:0;background:#fffef8}
+}
 body.pages-locked {
   display:grid;
   place-items:center;
