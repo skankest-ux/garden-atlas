@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=b1a1c934792b">
+<link rel="stylesheet" href="style.css?v=c5563a567539">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="leaf-16.png">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=03499a9ac80f">
+<link rel="modulepreload" href="app.js?v=ce4c90dabfcd">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://cdn.shopify.com/s/files/1/0629/8422/4991/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -172,7 +172,8 @@
 <li>Under <b>Permissions</b>, give <b>Contents</b> read and write access. Generate and copy the token.</li>
 <li>Paste it below and tap <b>Enable shared editing</b>. This browser stores the token encrypted.</li>
 </ol>
-<label>GitHub token<input type="password" id="editorToken" autocomplete="off" autocapitalize="none"></label>
+<template id="tokenTemplate"><label>GitHub token<input type="password" id="editorToken" autocomplete="off" autocapitalize="none" data-1p-ignore data-lpignore="true" data-bwignore></label></template>
+<form id="tokenField" autocomplete="off"></form>
 <button id="enableEditing">Enable shared editing</button><button id="forgetEditor" hidden>Forget token</button>
 </details></div><div id="gardenSyncConflict" hidden>
       <p>Both devices have changes. Export your device’s copy before choosing which version to keep.</p>
@@ -195,7 +196,7 @@
   </section>
   <section id="gardenVarietyPanel" hidden>
     <p id="gardenVarietyTarget" class="muted"></p>
-    <label class="field">Name or ServeScape link<input id="gardenVarietySearch" type="search" placeholder="Common or botanical name"></label>
+    <form class="plantLookup" role="search" autocomplete="off"><label class="field">Name or ServeScape link<input id="gardenVarietySearch" type="search" name="plant-variety-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Common or botanical name"></label></form>
     <div id="gardenVarietyResults" class="plant-results" role="group" aria-label="Matching plant varieties"></div>
     <details class="garden-extra" id="gardenCustomVariety">
       <summary>Enter a different plant</summary>
@@ -309,7 +310,7 @@
       </details>
       <details class="dock-section" id="myPlants" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l-2 11H8L6 9Zm6 0V4m0 3c1-3 3-4 6-4-1 3-3 4-6 4Zm0 1C11 5 9 4 6 4c1 3 3 4 6 4Z"/></svg><span>My Plants</span></summary><div class="dock-body">
         <div id="gardenPlantIntro"><p>Choose a plant to see where it’s growing.</p><div class="garden-flex"><button type="button" id="myMaples">My Maples</button><button type="button" id="myPlantSchedule">Plant schedule</button><button type="button" id="gardenNewPlant">+ Add new</button></div></div>
-        <label class="field">Search my plants<input id="mySearch" type="search" placeholder="Plant name"></label>
+        <form class="plantLookup" role="search" autocomplete="off"><label class="field">Search my plants<input id="mySearch" type="search" name="garden-plants-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Plant name"></label></form>
         <div class="plant-filters">
           <label class="field">Sort by<select id="myPlantSort"></select></label>
           <label class="field">Type<select id="myPlantType"></select></label>
@@ -324,7 +325,7 @@
         <div class="actions"><button id="placeInventory" class="mobile-only" hidden>Place on map</button><button id="assignPlant" hidden>Identify selected symbol</button><button id="clearHighlight" hidden>Clear highlight</button></div>
       </div></details>
       <details class="dock-section" id="palette" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v15H4zm5 0h5v15H9zm5 1 4-1 3 14-4 1z"/></svg><span>Plant Library</span></summary><div class="dock-body">
-        <label class="field" for="search">Plant name or ServeScape link</label><input id="search" type="search" placeholder="Name, flower color, butterfly…">
+        <form class="plantLookup" role="search" autocomplete="off"><label class="field" for="search">Plant name or ServeScape link</label><input id="search" type="search" name="plant-catalog-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Name, flower color, butterfly…"></form>
         <div id="fieldFilters">
           <select id="fieldType" aria-label="Plant type"><option value="">All plants</option><option value="tree">Trees</option><option value="shrub">Shrubs</option><option value="perennial">Flowers &amp; herbs</option><option value="grass">Grasses &amp; sedges</option><option value="fern">Ferns</option><option value="mass">Ground covers</option><option value="evergreen">Evergreens</option><option value="pollinators">Pollinators</option></select>
           <select id="fieldLight" aria-label="Light preference"><option value="">Any light</option><option>Full sun</option><option>Part sun</option><option>Part shade</option><option value="Dappled">Dappled</option><option>Deep shade</option></select>
@@ -381,7 +382,7 @@
     </div>
     <div class="schedule-controls">
       <div class="segmented" aria-label="Schedule view"><button data-schedule="groups" aria-pressed="true">Schedule</button><button data-schedule="plants" aria-pressed="false">Plant details</button><button data-schedule="inventory" aria-pressed="false">Inventory reference</button><button data-schedule="maples" aria-pressed="false">My Maples</button></div>
-      <label class="field">Search<input id="scheduleSearch" type="search" placeholder="Plant, location, or source"></label>
+      <form class="plantLookup" role="search" autocomplete="off"><label class="field">Search<input id="scheduleSearch" type="search" name="plant-schedule-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Plant, location, or source"></label></form>
       <div class="plant-filters">
         <label class="field">Sort by<select id="scheduleSort"></select></label>
         <label class="field">Type<select id="scheduleType"></select></label>
@@ -407,6 +408,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=57547640d4f6"></script>
+<script type="module" src="pages-entry.js?v=39da4385b6c8"></script>
 </body>
 </html>

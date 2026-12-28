@@ -3981,6 +3981,13 @@ let gardenPeriod='day',gardenWindow='both',gardenShadows=false;
 let scheduleFromPlants=false;
 let recentRemoval=false;
 
+// Give each live filter a separate form owner so password managers don't pair it with login fields.
+for(const form of document.querySelectorAll('form.plantLookup')){
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    form.querySelector('input').blur();
+  });
+}
 function closeGardenPanel(){
   if(!gardenPanel)return;
   gardenDialog.close();
@@ -3989,6 +3996,10 @@ function closeGardenPanel(){
 function releaseGardenSection(){
   const {section,marker,open,hidden}=gardenPanel;
   gardenPanel=null;
+  if(section.id==='gardenSharedPanel'){
+    const details=section.querySelector('#githubSettings details');
+    if(details){details.open=false;details.querySelector('#tokenField').replaceChildren();}
+  }
   marker.replaceWith(section);
   section.hidden=hidden;
   if(section instanceof HTMLDetailsElement)section.open=open;

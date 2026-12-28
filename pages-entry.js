@@ -125,7 +125,14 @@ async function runtime(key,{data,files,state}){
         else report(token&&[401,403,404].includes(e.status)?'Check GitHub editing permission · saved on device':local.pending?'GitHub unavailable · saved on device':'GitHub sync unavailable · using device copy');
       }finally{busy=false;}
     }
+    const tokenField=$('tokenField'),settings=tokenField.closest('details');
+    tokenField.onsubmit=event=>event.preventDefault();
+    settings.addEventListener('toggle',()=>{
+      tokenField.replaceChildren();
+      if(settings.open)tokenField.append($('tokenTemplate').content.cloneNode(true));
+    });
     $('enableEditing').onclick=async()=>{
+      if(!$('editorToken'))return;
       if(busy){report('Sync in progress. Try again in a moment.');return;}
       const input=$('editorToken'),value=input.value.trim();
       input.value='';
@@ -198,7 +205,7 @@ async function openGarden(key,saveKey=false){
   if(!file.ok)throw Error('Missing data');
   const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
   usePagesGarden(await runtime(key,seed));
-  await import('./app.js?v=03499a9ac80f');
+  await import('./app.js?v=ce4c90dabfcd');
   if(saveKey){
     try{await remembered('put',key);}
     catch{alert('This browser could not remember the device. You can still use the garden.');}

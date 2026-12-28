@@ -1405,6 +1405,8 @@ body.garden-view:has(#siteDrawHud:not([hidden])) #toast{top:calc(var(--safe-top)
 #planningSheet button[aria-current=step]{background:#d7ebd9;opacity:1;color:#163d2f;box-shadow:inset 4px 0 #20573f}
 #gardenUI #planTools #planHistory{font-weight:600;background:#e7efe5}
 @media(max-width:420px),(max-height:530px){#gardenUI #planTools button{padding:0 3px;font-size:12px;min-width:0}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:33px}}
+
+form.plantLookup{display:contents}
 body.pages-locked {
   display:grid;
   place-items:center;
