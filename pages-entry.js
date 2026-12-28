@@ -170,7 +170,12 @@ async function runtime(key,{data,files,state}){
       }catch{report('Could not retrieve shared copy');}finally{busy=false;}
     }};
   }
-  return {data,request,connect,project:local.project};
+  async function lookup(slug){
+    if(!token||!(/^[a-z]{2,32}-[a-z]{2,35}$/).test(slug))throw Error();
+    const r=await fetch('https://api.github.com/repos/skankest-ux/garden-atlas/dispatches',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({event_type:'plant-reference',client_payload:{slug}})});
+    if(!r.ok)throw Error();
+  }
+  return {data,request,connect,lookup,project:local.project};
 }
 // Store a non-extractable browser key only with explicit consent.
 const deviceKey='garden-atlas-device-v1';
@@ -205,7 +210,7 @@ async function openGarden(key,saveKey=false){
   if(!file.ok)throw Error('Missing data');
   const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
   usePagesGarden(await runtime(key,seed));
-  await import('./app.js?v=23122da715ad');
+  await import('./app.js?v=d7785997cbdb');
   if(saveKey){
     try{await remembered('put',key);}
     catch{alert('This browser could not remember the device. You can still use the garden.');}

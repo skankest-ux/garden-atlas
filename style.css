@@ -1450,6 +1450,65 @@ form.plantLookup{display:contents}
   #gardenSummary .plantTipText{padding:5px 9px;margin-top:5px}
   #gardenUI #gardenCard.homePlant #gardenCardActions{position:sticky;bottom:0;background:#fffef8}
 }
+
+#gardenUI #gardenBar #gardenEco[aria-pressed=true]{background:#1e503e;color:#fff}
+#gardenUI #gardenBar #gardenEco{font-weight:600}
+#gardenUI:is([data-task=site],[data-task=plan]) #gardenEco{display:none}
+#gardenUI #ecoBar{display:flex;gap:3px;padding:5px;width:min(420px,100%);border-radius:20px;margin:0 auto 6px}
+#gardenUI #ecoBar button{min-height:44px;padding:0 8px;font-size:13px;flex:auto}
+#gardenUI #ecoBar #ecoFilter{background:#20513d;color:white;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#gardenUI #ecoBar #ecoClose{flex:0 0 36px;font-size:19px}
+#gardenUI #ecoPreview{position:fixed;top:32%;left:50%;transform:translateX(-50%);z-index:15;border:2px solid #fff;color:white;background:#20513d;max-width:94vw;min-height:48px;box-shadow:0 4px 26px #14291e44}
+#gardenUI #ecoPreview:not([hidden]){top:auto;bottom:calc(var(--safe-bottom) + 12px)}
+#gardenUI:has(#ecoPreview:not([hidden])) #gardenBottom{display:none}
+#gardenUI.ecoMap #plantLens,#gardenUI.ecoMap #planTools{display:none!important}
+#gardenUI.ecoMap.inPlan #ecoBar:not([hidden])~#gardenBar{display:none!important}
+#gardenUI #gardenBody .ecoForm,.ecoHits{display:grid;gap:9px;min-width:0}
+.ecoForm .field{display:grid;gap:4px;font-size:13px;min-width:0}
+#gardenUI #planningSheet .ecoForm :is(input:not([hidden]),select,textarea),#gardenUI #planningSheet>input{width:100%;min-width:0;min-height:44px;font-size:16px;border-radius:12px;background:white;color:#203e33;border:1px solid #b8c8b9;padding:9px}
+.ecoForm summary{padding:12px 0;cursor:pointer;font-weight:600}
+.ecoPhoto,.ecoPair{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ecoPhoto>div:empty,.ecoPhoto small:empty,.ecoHits:empty{display:none}
+.ecoPhoto>div img{width:65px;height:65px;object-fit:cover;border-radius:12px}
+.ecoPhoto small{flex-basis:100%}
+.ecoPair>*{flex:1}
+.ecoBadge{font-size:13px;font-weight:650}
+#gardenUI #gardenCard #ecoPlantButton{width:100%;display:flex;align-items:center;justify-content:space-between;background:#eef3e8;padding:7px 12px;margin-top:6px;min-height:42px;font-size:13px}
+#gardenUI #gardenCard #ecoPlantButton.alert{background:#f9e8da}
+#gardenUI #planningSheet .ecoResult:has(img),#gardenUI #gardenBody :is(#results,#gardenVarietyResults) button.ecoResult:has(img){display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 10px}
+#gardenUI .ecoResult img{width:52px;height:52px;object-fit:cover;border-radius:11px;grid-row:1/3}
+#planningSheet>img,#gardenCarePanel>.personalPhoto{max-width:100%;max-height:245px;border-radius:15px;object-fit:contain}
+#gardenUI #gardenBody #gardenVarietyResults button.ecoResult{width:100%;text-align:left;white-space:normal;background:#eef3e8;min-height:48px}
+#gardenUI #gardenBody #gardenVarietyResults button.ecoResult small{display:block}
+#gardenUI #gardenBody :is(#lookupPlant,#custom,#ecoChange){font-size:13px;min-height:42px;padding:0 8px;white-space:normal}
+#gardenUI #gardenCustomVariety{display:none}
+#gardenUI #gardenBody #ecoChange{width:100%}
+#gardenUI #gardenBody #results .ecoResult{min-height:60px}
+@media(max-width:460px){#gardenUI #gardenBar button{padding:0 8px;gap:4px;font-size:13px}#gardenUI #gardenBar #gardenSettings{width:35px}}
+@media(max-width:389px){#gardenUI #gardenBar button{padding:0 6px;font-size:13px}#gardenUI #gardenBar :is(#gardenHome,#gardenLight,#gardenWater) svg{display:none}#gardenUI #ecoBar button{font-size:12px;padding:0 5px}}
+@media(max-height:530px) and (min-width:600px){#gardenUI.ecoMap #gardenBottom{left:var(--safe-left);transform:none;width:350px;bottom:var(--safe-bottom)}}
+
+#gardenUI #gardenBody #planningSheet .ecoResult,#gardenUI #gardenBody #planningSheet .planLine,#gardenUI #gardenBody #planningSheet .planLine :is(small,strong),#gardenUI #gardenBody #gardenVarietyResults .ecoResult :is(small,strong){white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;min-width:0}
+#gardenUI #planningSheet .ecoResult small{line-height:1.4}
+#gardenUI #gardenBody #results:has(.ecoResult){grid-auto-rows:max-content}
+#gardenUI #gardenBody #results .ecoResult{min-height:64px;padding:9px 12px}
+
+#gardenUI .ecoForm .field{margin:0}
+#gardenUI #gardenBody #planningSheet .ecoPhoto button{padding:6px 8px}
+#gardenUI #gardenBody #planningSheet .ecoPhoto small,#gardenUI #planningSheet p{overflow-wrap:anywhere;white-space:normal}
+#gardenUI #planningSheet .ecoForm{grid-template-columns:minmax(0,1fr)}
+#gardenUI #gardenBody #planningSheet button{white-space:normal}
+#planningSheet>.ecoHits{grid-template-columns:minmax(0,1fr)}
+#gardenUI #gardenBody #planningSheet .ecoResult img{align-self:start}
+#gardenUI #gardenBody #planningSheet .planRow button:not(.planLine){flex-shrink:0}
+
+#gardenUI #planningSheet #applySize{min-height:44px;max-width:100%;width:100%;font-size:15px;border:1px solid #96ac92;border-radius:12px;background:#fff;padding:8px}
+#gardenUI #gardenBar #gardenSettings{flex:0 0 40px;padding:0;justify-content:center}
+@media(max-width:370px),(max-height:530px) and (min-width:600px){
+#gardenUI #gardenBar button{padding:0 7px;gap:3px;font-size:13px}
+#gardenUI #gardenBar :is(#gardenHome,#gardenLight,#gardenWater) svg{display:none}}
+#gardenUI #gardenBody #gardenVarietyResults button.ecoResult{display:grid;gap:2px;justify-content:stretch;padding:8px;text-align:left;grid-template-columns:minmax(0,1fr)}
+#gardenUI #ecoPreview{width:max-content;font-size:14px;padding:8px 16px;white-space:normal}
 body.pages-locked {
   display:grid;
   place-items:center;

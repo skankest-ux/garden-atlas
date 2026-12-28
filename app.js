@@ -31,6 +31,558 @@ const shadeStructures=()=>[...buildings,...shadowFences];
 const $ = id => document.getElementById(id);
 const map=$('map'), ctx=map.getContext('2d');
 const storage='garden-atlas-project-v2';
+let ecoData={profiles:[],events:[]},ecoPreview=null;
+let ecoSeed={"date": "2026-12-28", "species": {"Acer barbatum": ["ga", "Florida or Southern Sugar Maple"], "Acer floridanum": ["piedmont", ""], "Acer leucoderme": ["piedmont", ""], "Acer negundo": ["piedmont", ""], "Acer rubrum": ["piedmont", "Red Maple"], "Acer saccharum": ["ga", "Sugar Maple"], "Achyranthes japonica": ["watch", "Japanese chaff flower"], "Actaea racemosa": ["piedmont", ""], "Adiantum pedatum": ["piedmont", ""], "Aesculus flava": ["ga", "Yellow Buckeye"], "Aesculus parviflora": ["ga", "Bottlebrush Buckeye"], "Aesculus pavia": ["piedmont", "Red Buckeye"], "Aesculus sylvatica": ["piedmont", "Painted Buckeye"], "Agarista populifolia": ["ga", "Fetterbush or Pipestem"], "Ageratina altissima": ["piedmont", ""], "Ailanthus altissima": ["invasive", "tree-of-heaven"], "Ajuga reptans": ["invasive", "carpet bugle"], "Akebia quinata": ["invasive", "chocolate vine"], "Albizia julibrissin": ["invasive", "mimosa"], "Alliaria petiolata": ["watch", "garlic mustard"], "Allium vineale": ["invasive", "wild garlic"], "Alnus serrulata": ["piedmont", ""], "Alternanthera philoxeroides": ["invasive", "alligatorweed"], "Alternanthera sessilis": ["invasive", "sessile joyweed"], "Alysicarpus vaginalis": ["invasive", "alyceclover"], "Amauropelta noveboracensis": ["piedmont", ""], "Amelanchier arborea": ["piedmont", "Downy Serviceberry"], "Amianthium muscitoxicum": ["piedmont", ""], "Amorpha fruticosa": ["piedmont", ""], "Amsonia tabernaemontana": ["piedmont", ""], "Andropogon gerardii": ["piedmont", ""], "Andropogon ternarius": ["piedmont", ""], "Anemone virginiana": ["piedmont", ""], "Angelica venenosa": ["piedmont", ""], "Antennaria plantaginifolia": ["piedmont", ""], "Anthoxanthum odoratum": ["invasive", "sweet vernalgrass"], "Apios americana": ["piedmont", ""], "Aralia spinosa": ["piedmont", "Devil’s Walkingstick"], "Ardisia crenata": ["invasive", "coral ardisia"], "Arisaema triphyllum": ["piedmont", ""], "Aronia arbutifolia": ["piedmont", ""], "Artemisia vulgaris": ["invasive", "mugwort"], "Arthraxon hispidus": ["watch", "small carpetgrass"], "Arundinaria gigantea": ["piedmont", ""], "Arundo donax": ["invasive", "giant reed"], "Asclepias incarnata": ["piedmont", ""], "Asclepias tuberosa": ["piedmont", ""], "Asclepias variegata": ["piedmont", ""], "Asimina parviflora": ["piedmont", ""], "Asimina triloba": ["piedmont", ""], "Asplenium platyneuron": ["piedmont", ""], "Athyrium asplenioides": ["piedmont", ""], "Baccharis halimifolia": ["ga", "Groundsel Bush"], "Baptisia australis": ["piedmont", ""], "Benthamidia florida": ["piedmont", ""], "Berberis thunbergii": ["invasive", "Japanese barberry"], "Betula nigra": ["piedmont", "River Birch"], "Bidens pilosa": ["invasive", "hairy beggarticks"], "Bignonia capreolata": ["piedmont", "Crossvine"], "Botrypus virginianus": ["piedmont", ""], "Bromus secalinus": ["invasive", "rye brome"], "Bromus tectorum": ["invasive", "cheatgrass, downy brome"], "Broussonetia papyrifera": ["invasive", "paper-mulberry"], "Buddleja davidii": ["invasive", "butterfly bush"], "Callicarpa americana": ["piedmont", "American Beautyberry"], "Calycanthus floridus": ["piedmont", "Sweetshrub"], "Campsis radicans": ["piedmont", "Trumpetcreeper"], "Cardamine concatenata": ["piedmont", ""], "Cardamine diphylla": ["piedmont", ""], "Carduus nutans": ["invasive", "musk thistle, nodding thistle"], "Carpinus caroliniana": ["piedmont", "American Hornbeam, Ironwood or Musclewood"], "Carya alba": ["piedmont", ""], "Carya glabra": ["piedmont", "Pignut"], "Carya ovalis": ["piedmont", ""], "Carya ovata": ["ga", "Shagbark"], "Carya pallida": ["piedmont", ""], "Carya tomentosa": ["ga", "Mockernut"], "Castanea pumila": ["piedmont", ""], "Ceanothus americanus": ["piedmont", ""], "Celastrus orbiculatus": ["watch", "round leaf bittersweet"], "Celtis laevigata": ["piedmont", "Sugarberry"], "Centaurea cyanus": ["invasive", "cornflower"], "Centrosema virginianum": ["piedmont", ""], "Cephalanthus occidentalis": ["piedmont", "Button Bush"], "Cercis canadensis": ["piedmont", "Eastern Redbud"], "Chamaelirium luteum": ["piedmont", ""], "Chasmanthium latifolium": ["piedmont", ""], "Chasmanthium sessiliflorum": ["piedmont", ""], "Chelone glabra": ["piedmont", ""], "Chimaphila maculata": ["piedmont", ""], "Chionanthus virginicus": ["piedmont", "Fringetree or Grancy-Greybeard"], "Chrysogonum repens": ["piedmont", ""], "Chrysopsis mariana": ["piedmont", ""], "Cinnamomum camphora": ["invasive", "camphortree"], "Cirsium vulgare": ["invasive", "bull thistle"], "Citrus trifoliata": ["invasive", "trifoliate orange"], "Cladrastis kentukea": ["ga", "American Yellowwood"], "Clematis terniflora": ["invasive", "sweet autumn virginsbower"], "Clematis viorna": ["piedmont", ""], "Clematis virginiana": ["piedmont", ""], "Clethra alnifolia": ["ga", "Summersweet Clethra, Sweet Pepperbush"], "Cliftonia monophylla": ["ga", "Black Titi, Buckwheat Tree"], "Clinopodium coccinea": ["ga", "Red Basil, Scarlet Calamint"], "Clinopodium georgianum": ["ga", "Georgia Basil"], "Collinsonia canadensis": ["piedmont", ""], "Colocasia esculenta": ["invasive", "coco yam, wild taro"], "Commelina benghalensis": ["invasive", "Benghal dayflower"], "Conoclinium coelestinum": ["piedmont", ""], "Coreopsis auriculata": ["piedmont", ""], "Cornus florida": ["ga", "Flowering Dogwood"], "Corylus americana": ["piedmont", ""], "Crataegus aestivalis": ["ga", "Mayhaw"], "Crataegus marshallii": ["piedmont", "Parsley Hawthorn"], "Crataegus phaenopyrum": ["ga", "Washington Hawthorn"], "Crataegus spathulata": ["piedmont", "Littlehip Hawthorn"], "Crataegus uniflora": ["piedmont", ""], "Crotalaria lanceolata": ["invasive", "lanceleaf crotalaria"], "Crotalaria pallida": ["invasive", "smooth crotalaria"], "Crotalaria spectabilis": ["invasive", "showy rattlebox"], "Cynodon dactylon": ["invasive", "bermudagrass"], "Cyrilla racemiflora": ["ga", "Red Titi, Swamp Cyrilla"], "Cytisus scoparius": ["invasive", "Scotch broom"], "Danthonia spicata": ["piedmont", ""], "Daucus carota": ["invasive", "Queen Anne's lace, wild carrot"], "Decumaria barbara": ["ga", "Climbing Hydrangea"], "Delphinium carolinianum": ["piedmont", ""], "Dioscorea alata": ["invasive", "winged yam"], "Dioscorea bulbifera": ["invasive", "air-potato"], "Dioscorea polystachya": ["invasive", "Chinese yam"], "Dioscorea villosa": ["piedmont", ""], "Diospyros virginiana": ["piedmont", ""], "Dryopteris erythrosora": ["invasive", "autumn fern"], "Echinacea purpurea": ["piedmont", ""], "Egeria densa": ["invasive", "Brazilian waterweed"], "Eichhornia crassipes": ["invasive", "common water hyacinth"], "Elaeagnus pungens": ["invasive", "thorny olive"], "Elaeagnus umbellata": ["invasive", "autumn olive"], "Elymus virginicus": ["piedmont", ""], "Eragrostis curvula": ["invasive", "weeping lovegrass"], "Eragrostis spectabilis": ["piedmont", ""], "Erianthus alopecuroides": ["piedmont", ""], "Erigeron pulchellus": ["piedmont", ""], "Eryngium yuccifolium": ["piedmont", ""], "Euonymus alatus": ["invasive", "winged burning bush"], "Euonymus americanus": ["piedmont", "Strawberry-Bush"], "Euonymus fortunei": ["invasive", "winter creeper"], "Eupatorium perfoliatum": ["piedmont", ""], "Eupatorium serotinum": ["piedmont", ""], "Eurybia divaricata": ["piedmont", ""], "Eutrochium fistulosum": ["piedmont", ""], "Fagus grandifolia": ["piedmont", "American Beech"], "Fatoua villosa": ["invasive", "mulberryweed"], "Festuca arundinacea": ["invasive", "tall fescue"], "Firmiana simplex": ["invasive", "Chinese parasoltree"], "Fothergilla gardenii": ["ga", "Dwarf Fothergilla"], "Fothergilla major": ["piedmont", ""], "Frangula caroliniana": ["ga", "Carolina Buckthorn"], "Fraxinus americana": ["piedmont", "White Ash"], "Fraxinus pennsylvanica": ["piedmont", "Green Ash"], "Galax urceolata": ["piedmont", ""], "Gelsemium sempervirens": ["piedmont", "Carolina Yellow Jessamine"], "Gentiana saponaria": ["piedmont", ""], "Geranium maculatum": ["piedmont", ""], "Gordonia lasianthus": ["ga", "Loblolly Bay"], "Halesia diptera": ["ga", "Two-Winged Silverbell"], "Halesia tetraptera": ["piedmont", "Carolina Silverbell"], "Hamamelis virginiana": ["piedmont", "Common Witchhazel"], "Hedera helix": ["invasive", "English ivy"], "Helenium autumnale": ["piedmont", ""], "Helenium flexuosum": ["piedmont", ""], "Helianthus angustifolius": ["piedmont", ""], "Heliopsis helianthoides": ["piedmont", ""], "Hemerocallis fulva": ["invasive", "tawny daylily"], "Hepatica americana": ["piedmont", ""], "Heuchera americana": ["piedmont", ""], "Hexastylis arifolia": ["piedmont", ""], "Hexastylis shuttleworthii": ["piedmont", ""], "Hibiscus moscheutos": ["piedmont", ""], "Hibiscus syriacus": ["invasive", "rose of Sharon"], "Hydrangea arborescens": ["piedmont", ""], "Hydrangea barbara": ["piedmont", ""], "Hydrangea quercifolia": ["piedmont", "Oakleaf Hydrangea"], "Hydrilla verticillata": ["invasive", "hydrilla"], "Hypericum hypericoides": ["piedmont", ""], "Ilex cornuta": ["invasive", "Chinese holly"], "Ilex crenata": ["invasive", "Japanese holly"], "Ilex decidua": ["piedmont", "Possumhaw"], "Ilex glabra": ["ga", "Gallberry or Inkberry"], "Ilex opaca": ["piedmont", "American Holly"], "Ilex verticillata": ["piedmont", "Winterberry"], "Ilex vomitoria": ["ga", "Yaupon Holly"], "Illicium floridanum": ["ga", "Florida Anise-Tree"], "Illicium parviflorum": ["ga", "Small Anise-Tree or Yellow Anise-Tree"], "Impatiens capensis": ["piedmont", ""], "Imperata cylindrica": ["watch", "cogongrass"], "Indigofera hirsuta": ["invasive", "hairy indigo"], "Ipomoea coccinea": ["invasive", "red morning-glory"], "Ipomoea purpurea": ["invasive", "tall morning-glory"], "Iris cristata": ["piedmont", ""], "Itea virginica": ["piedmont", "Virginia Sweetspire"], "Jacquemontia tamnifolia": ["invasive", "smallflower morningglory"], "Juglans nigra": ["piedmont", "Black Walnut"], "Juncus effusus": ["piedmont", ""], "Juniperus virginiana": ["piedmont", "Eastern Red Cedar"], "Kalmia latifolia": ["piedmont", "Mountain Laurel"], "Kummerowia stipulacea": ["invasive", "Korean lespedeza"], "Kummerowia striata": ["invasive", "Japanese clover"], "Lantana camara": ["invasive", "largeleaf lantana"], "Lespedeza bicolor": ["invasive", "shrubby lespedeza"], "Lespedeza cuneata": ["invasive", "sericea lespedeza"], "Lespedeza thunbergii": ["invasive", "Thunberg lespedeza"], "Leucanthemum vulgare": ["invasive", "oxeye daisy"], "Leucothoe fontanesiana": ["ga", "Drooping Leucothoe"], "Liatris pilosa": ["piedmont", ""], "Liatris spicata": ["piedmont", ""], "Ligustrum japonicum": ["invasive", "Japanese privet"], "Ligustrum lucidum": ["invasive", "glossy privet"], "Ligustrum sinense": ["invasive", "Chinese privet"], "Lilium michauxii": ["piedmont", ""], "Limnophila sessiliflora": ["invasive", "limnophila"], "Lindera benzoin": ["piedmont", "Spice-Bush"], "Liquidambar styraciflua": ["piedmont", "Sweetgum"], "Liriodendron tulipifera": ["piedmont", "Tulip Poplar or Yellow Poplar"], "Liriope muscari": ["invasive", "monkeygrass"], "Liriope spicata": ["invasive", "creeping liriope"], "Lobelia cardinalis": ["piedmont", ""], "Lobelia siphilitica": ["piedmont", ""], "Lonicera fragrantissima": ["invasive", "sweet breath of spring"], "Lonicera japonica": ["invasive", "Japanese honeysuckle"], "Lonicera maackii": ["invasive", "Amur honeysuckle"], "Lonicera sempervirens": ["piedmont", "Trumpet Honeysuckle"], "Lorinseria areolata": ["piedmont", ""], "Lygodium japonicum": ["invasive", "Japanese climbing fern"], "Lygodium microphyllum": ["watch", "old world climbing fern"], "Lyonia lucida": ["ga", "Fetterbush"], "Magnolia acuminata": ["piedmont", ""], "Magnolia grandiflora": ["ga", "Southern Magnolia"], "Magnolia macrophylla": ["piedmont", "Big-Leaf Magnolia"], "Magnolia tripetala": ["piedmont", ""], "Magnolia virginiana": ["piedmont", ""], "Mahonia bealei": ["invasive", "leatherleaf mahonia"], "Maianthemum racemosum": ["piedmont", ""], "Malus angustifolia": ["piedmont", "Narrow-Leaf Crabapple"], "Marsilea minuta": ["invasive", "dwarf waterclover"], "Matelea carolinensis": ["piedmont", ""], "Melia azedarach": ["invasive", "chinaberry"], "Melinis repens": ["invasive", "natalgrass"], "Microstegium vimineum": ["invasive", "Japanese stiltgrass"], "Mimulus ringens": ["piedmont", ""], "Miscanthus sinensis": ["invasive", "Chinese silvergrass"], "Mitchella repens": ["piedmont", ""], "Morella cerifera": ["ga", "Southern Wax Myrtle"], "Morus alba": ["invasive", "white mulberry"], "Morus rubra": ["piedmont", ""], "Mosla dianthera": ["invasive", "miniature beefsteakplant"], "Muhlenbergia capillaris": ["piedmont", ""], "Murdannia keisak": ["invasive", "marsh dayflower"], "Muscadinia rotundifolia": ["piedmont", ""], "Myriophyllum aquaticum": ["invasive", "parrotfeather"], "Myriophyllum spicatum": ["invasive", "Eurasian watermilfoil"], "Najas minor": ["invasive", "brittleleaf naiad"], "Nandina domestica": ["invasive", "Nandina, sacred bamboo"], "Nasturtium officinale": ["invasive", "watercress"], "Nyssa ogeche": ["ga", "Ogeechee Lime, Ogeechee Tupelo"], "Nyssa sylvatica": ["piedmont", "Black Gum or Tupelo"], "Onoclea sensibilis": ["piedmont", ""], "Orobanche minor": ["invasive", "small broomrape"], "Osmanthus americanus": ["ga", "Wild Olive or Devilwood"], "Osmorhiza claytonii": ["piedmont", ""], "Osmunda spectabilis": ["piedmont", ""], "Osmundastrum cinnamomeum": ["piedmont", ""], "Ostrya virginiana": ["piedmont", "Eastern Hophornbeam"], "Oxydendrum arboreum": ["piedmont", "Sourwood"], "Packera aurea": ["piedmont", ""], "Paederia foetida": ["watch", "skunk-vine"], "Panicum repens": ["invasive", "torpedograss"], "Panicum virgatum": ["piedmont", ""], "Parthenocissus quinquefolia": ["piedmont", "Virginia Creeper"], "Paspalum notatum": ["invasive", "bahiagrass"], "Paspalum quadrifarium": ["invasive", "tussock paspalum"], "Paspalum urvillei": ["invasive", "vaseygrass"], "Passiflora incarnata": ["piedmont", ""], "Passiflora lutea": ["piedmont", ""], "Paulownia tomentosa": ["invasive", "princesstree"], "Penstemon australis": ["piedmont", ""], "Penstemon digitalis": ["piedmont", ""], "Perilla frutescens": ["invasive", "perilla mint/beefsteak plant"], "Persea borbonia": ["ga", "Red Bay"], "Persicaria longiseta": ["invasive", "Oriental lady's thumb"], "Persicaria maculosa": ["invasive", "ladysthumb"], "Phegopteris hexagonoptera": ["piedmont", ""], "Phlox divaricata": ["piedmont", ""], "Phragmites australis": ["invasive", "common reed"], "Phyllostachys aurea": ["invasive", "golden bamboo"], "Physocarpus opulifolius": ["piedmont", ""], "Pinckneya bracteata": ["ga", "Pinckneya, Feverbark"], "Pinus echinata": ["piedmont", "Shortleaf Pine"], "Pinus elliottii": ["ga", "Slash Pine"], "Pinus glabra": ["ga", "Spruce Pine"], "Pinus palustris": ["piedmont", "Longleaf Pine"], "Pinus strobus": ["ga", "White Pine"], "Pinus taeda": ["piedmont", "Loblolly Pine"], "Pinus virginiana": ["piedmont", "Virginia Pine"], "Pityopsis graminifolia": ["piedmont", ""], "Platanus occidentalis": ["piedmont", "Sycamore"], "Poa annua": ["invasive", "annual bluegrass"], "Podophyllum peltatum": ["piedmont", ""], "Polygonatum biflorum": ["piedmont", ""], "Polystichum acrostichoides": ["piedmont", ""], "Potamogeton crispus": ["invasive", "curly leaf pondweed"], "Primula meadia": ["piedmont", ""], "Prunus americana": ["piedmont", ""], "Prunus caroliniana": ["ga", "Cherry Laurel"], "Prunus serotina": ["piedmont", ""], "Ptelea trifoliata": ["piedmont", "Hoptree, Wafer-Ash"], "Pycnanthemum incanum": ["piedmont", ""], "Pyracantha coccinea": ["invasive", "scarlet firethorn"], "Pyrus calleryana": ["invasive", "Callery pear (Bradford pear)"], "Quercus acutissima": ["invasive", "sawtooth oak"], "Quercus alba": ["piedmont", "White Oak"], "Quercus coccinea": ["piedmont", "Scarlet Oak"], "Quercus falcata": ["piedmont", "Southern Red Oak"], "Quercus georgiana": ["ga", "Georgia Oak"], "Quercus hemisphaerica": ["ga", "Laurel Oak"], "Quercus laevis": ["ga", "Turkey Oak"], "Quercus marilandica": ["piedmont", ""], "Quercus michauxii": ["piedmont", "Swamp Chestnut Oak or Basket Oak"], "Quercus montana": ["piedmont", ""], "Quercus nigra": ["piedmont", "Water Oak"], "Quercus phellos": ["piedmont", "Willow Oak"], "Quercus prinus": ["ga", "Chestnut Oak"], "Quercus rubra": ["piedmont", "Northern Red Oak"], "Quercus shumardii": ["piedmont", "Shumard Oak"], "Quercus stellata": ["piedmont", "Post Oak"], "Quercus velutina": ["piedmont", ""], "Quercus virginiana": ["ga", "Live Oak"], "Reynoutria japonica": ["watch", "Japanese knotweed"], "Reynoutria sachalinensis": ["invasive", "giant knotweed"], "Rhapidophyllum hystrix": ["ga", "Needle Palm"], "Rhododendron canescens": ["piedmont", ""], "Rhododendron flammeum": ["piedmont", ""], "Rhododendron minus": ["piedmont", ""], "Rhus aromatica": ["piedmont", ""], "Rhus copallina": ["ga", "Winged Sumac"], "Rhus copallinum": ["piedmont", ""], "Rhus glabra": ["piedmont", ""], "Rosa laevigata": ["invasive", "Cherokee rose"], "Rosa multiflora": ["invasive", "multiflora rose"], "Rottboellia cochinchinensis": ["invasive", "itchgrass"], "Rubus armeniacus": ["invasive", "Himalayan blackberry"], "Rubus phoenicolasius": ["invasive", "wine raspberry"], "Rudbeckia fulgida": ["piedmont", ""], "Rudbeckia hirta": ["piedmont", ""], "Rudbeckia laciniata": ["piedmont", ""], "Sabal minor": ["ga", "Dwarf Palmetto (Bluestem Palmetto)"], "Sabal palmetto": ["ga", "Palmetto Palm or Cabbage Palm"], "Salix nigra": ["piedmont", ""], "Salvia lyrata": ["piedmont", ""], "Salvinia minima": ["invasive", "waterfern/common salvinia"], "Salvinia molesta": ["invasive", "giant salvinia"], "Sambucus canadensis": ["piedmont", ""], "Sanguinaria canadensis": ["piedmont", ""], "Sassafras albidum": ["piedmont", "Sassafras"], "Saururus cernuus": ["piedmont", ""], "Schinus terebinthifolia": ["watch", "Brazilian peppertree"], "Schizachyrium scoparium": ["piedmont", ""], "Scutellaria integrifolia": ["piedmont", ""], "Securigera varia": ["invasive", "purple crown-vetch"], "Sedum ternatum": ["piedmont", ""], "Serenoa repens": ["ga", "Saw Palmetto"], "Sesbania punicea": ["invasive", "red sesbania"], "Setaria faberi": ["invasive", "giant foxtail"], "Setaria pumila": ["invasive", "yellow foxtail"], "Sideroxylon lycioides": ["ga", "Buckthorn Bully"], "Silene stellata": ["piedmont", ""], "Silene virginica": ["piedmont", ""], "Silphium asteriscus": ["piedmont", ""], "Silphium compositum": ["piedmont", ""], "Sisyrinchium angustifolium": ["piedmont", ""], "Smilax pumila": ["ga", "Dwarf Smilax (Sarsaparilla Vine)"], "Smilax smallii": ["ga", "Lanceleaf Smilax, Sweet-Scented Smilax"], "Solanum viarum": ["invasive", "tropical soda apple"], "Solidago caesia": ["piedmont", ""], "Sonchus asper": ["invasive", "spiny sowthistle"], "Sonchus oleraceus": ["invasive", "annual sowthistle"], "Sorghastrum nutans": ["piedmont", ""], "Sorghum halepense": ["invasive", "johnsongrass"], "Spigelia marilandica": ["piedmont", ""], "Spiraea japonica": ["invasive", "Japanese spiraea"], "Staphylea trifolia": ["ga", "American Bladdernut"], "Stellaria pubera": ["piedmont", ""], "Stewartia ovata": ["ga", "Mountain Stewartia"], "Styrax americanus": ["piedmont", "American Snowbell"], "Styrax grandifolius": ["piedmont", "Bigleaf Snowbell"], "Swida alternifolia": ["piedmont", ""], "Swida amomum": ["piedmont", ""], "Symphyotrichum dumosum": ["piedmont", ""], "Symphyotrichum georgianum": ["piedmont", ""], "Symphyotrichum lateriflorum": ["piedmont", ""], "Symphyotrichum patens": ["piedmont", ""], "Symphyotrichum racemosum": ["piedmont", ""], "Symplocos tinctoria": ["piedmont", "Horse-Sugar, Sweetleaf"], "Tamarix gallica": ["invasive", "French tamarisk"], "Taxodium distichum": ["ga", "Bald Cypress"], "Thalictrum thalictroides": ["piedmont", ""], "Tiarella cordifolia": ["piedmont", ""], "Tilia americana": ["piedmont", ""], "Torilis arvensis": ["invasive", "spreading hedgeparsley"], "Tradescantia ohiensis": ["piedmont", ""], "Tradescantia virginiana": ["piedmont", ""], "Triadica sebifera": ["invasive", "Chinese tallowtree"], "Trillium catesbaei": ["piedmont", ""], "Trillium cuneatum": ["piedmont", ""], "Trillium rugelii": ["piedmont", ""], "Tsuga canadensis": ["ga", "Eastern Hemlock"], "Ulmus alata": ["piedmont", ""], "Ulmus americana": ["piedmont", ""], "Vaccinium arboreum": ["piedmont", "Sparkleberry"], "Vaccinium corymbosum": ["piedmont", "Southern Highbush Blueberry"], "Vaccinium darrowii": ["ga", "Darrow’s Blueberry or Glaucous Blueberry"], "Vaccinium elliotii": ["piedmont", ""], "Vaccinium elliottii": ["ga", "Mayberry"], "Vaccinium pallidum": ["piedmont", "Hillside Blueberry or Blue Ridge Blueberry"], "Vaccinium stamineum": ["piedmont", "Deerberry"], "Vaccinium virgatum": ["ga", "Rabbiteye Blueberry Cultivars"], "Verbena bonariensis": ["invasive", "tall vervain"], "Verbena incompta": ["invasive", "purpletop/Brazilian vervain"], "Vernicia fordii": ["invasive", "tungoil tree"], "Viburnum acerifolium": ["piedmont", "Mapleleaf Viburnum"], "Viburnum dentatum": ["piedmont", "Arrowwood Viburnum"], "Viburnum nudum": ["piedmont", "Swamp-Haw"], "Viburnum prunifolium": ["piedmont", "Blackhaw Viburnum"], "Viburnum rufidulum": ["piedmont", "Rusty Blackhaw"], "Vinca major": ["invasive", "big periwinkle"], "Vinca minor": ["invasive", "common periwinkle"], "Viola pedata": ["piedmont", ""], "Vitex rotundifolia": ["invasive", "beach vitex"], "Vitis aestivalis": ["piedmont", ""], "Wisteria floribunda": ["invasive", "Japanese wisteria"], "Wisteria frutescens": ["piedmont", "American Wisteria"], "Wisteria sinensis": ["invasive", "Chinese Wisteria"], "Xanthorhiza simplicissima": ["ga", "Yellow-Root"], "Yucca filamentosa": ["piedmont", "Adam’s Needle, Beargrass, Spanish Bayonet, Curly Leaf Yucca"], "Zenobia pulverulenta": ["ga", "Honeycup"], "Zizia aurea": ["piedmont", ""]}};
+const ecoAmur={"bloom": "Spring", "botanical": "Lonicera maackii", "evergreen": false, "height": 15, "kind": "shrub", "name": "Amur honeysuckle", "soil": "Clay, High Organic Matter, Loam (Silt), Sand, Shallow Rocky", "source": "https://plants.ces.ncsu.edu/plants/lonicera-maackii/", "sunNeed": "Dappled light / Deep shade / Full sun / Part shade", "waterNeed": "Good Drainage / Moist / Occasionally Dry", "width": 15, "aliases": "Amore honeysuckle Amur bush honeysuckle", "tip": "Check for shoots at previously cut stems and seedlings under nearby trees.", "photo": "https://inaturalist-open-data.s3.amazonaws.com/photos/277949422/medium.jpg", "credit": "Andrew Conboy \u00b7 CC BY \u00b7 https://www.inaturalist.org/photos/277949422"};
+// Ecology records travel only with the encrypted project and its backups.
+const ecoLabels={piedmont:'Piedmont native',ga:'Georgia native',na:'North American native',introduced:'Introduced',invasive:'Invasive',watch:'Watchlist',unknown:'Needs review'};
+const ecoColors={piedmont:'#12563c',ga:'#56852b',na:'#135a99',introduced:'#65656a',invasive:'#b5281e',watch:'#985500',unknown:'#464953'};
+const ecoLinks={piedmont:'https://gnps.org/wp-content/uploads/2025/04/GNPS-Piedmont-Landscaping-Brochure-2025.pdf',ga:'https://fieldreport.caes.uga.edu/publications/B987/native-plants-for-georgia-part-i-trees-shrubs-and-woody-vines/',invasive:'https://gainvasivespeciescouncil.org/list/invasive-plants/',watch:'https://gainvasivespeciescouncil.org/list/invasive-plants/'};
+const ecoPublic='https://raw.githubusercontent.com/skankest-ux/garden-atlas/plant-reference/';
+const ecoIndex=new Map(),ecoNames=new Map();
+let ecoFilter='all',ecoActive=false,ecoFetched=false,ecoMemo=new WeakMap();
+function ecoNode(tag,text='',cls=''){
+  const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;
+}
+function indexEcology(ref){
+  ecoMemo=new WeakMap();
+  ecoIndex.clear();ecoNames.clear();
+  // NC State Plant Toolbox, Country or Region of Origin.
+  for(const taxon of ['Prunus x yedoensis','Podocarpus macrophyllus','Hydrangea paniculata','Acer palmatum','Fatsia japonica','Cyrtomium falcatum','Quercus texana']){
+    const key=plantKey(taxon);
+    ecoIndex.set(key,{code:key==='quercus texana'?'na':'introduced',botanical:taxon,source:'https://plants.ces.ncsu.edu/plants/'+key.replaceAll(' ','-')+'/'});
+  }
+  for(const [taxon,[code,name]] of Object.entries(ref.species)){
+    if(!Object.hasOwn(ecoLabels,code))continue;
+    const key=plantKey(taxon),entry={code,name,botanical:taxon,source:ecoLinks[code]};
+    ecoIndex.set(key,entry);
+    if(name)ecoNames.set(plantKey(name),entry);
+  }
+}
+function ecoProfile(p){return p?.profileId&&ecoData.profiles.find(x=>x.id===p.profileId);}
+function ecoStatus(p){
+  const profile=ecoProfile(p);
+  const botanical=profile?.botanical||p.botanical||'';
+  const cached=ecoMemo.get(p);
+  if(cached&&cached.bot===botanical&&cached.name===p.name&&cached.profile===profile)return cached.result;
+  const b=plantKey(botanical),species=b.split(' ').slice(0,2).join(' ');
+  const item=ecoIndex.get(b)||(!b&&ecoNames.get(plantKey(p.name)))||(!/\s(x|hybrid)\s|×/i.test(botanical)&&ecoIndex.get(species));
+  let result=item||{code:'unknown'};
+  if(profile?.status&&profile.status!=='auto'&&item?.code!=='invasive')result={code:profile.status,source:profile.source,manual:true};
+  ecoMemo.set(p,{bot:botanical,name:p.name,profile,result});
+  return result;
+}
+const ecoNative=p=>['piedmont','ga'].includes(ecoStatus(p).code);
+const ecoFlag=p=>['invasive','watch'].includes(ecoStatus(p).code);
+const ecoLabel=p=>ecoLabels[ecoStatus(p).code];
+function validEco(d){
+  if(d===undefined)return true;
+  const str=x=>typeof x==='string'&&x.length<=2000;
+  const media=x=>!x||typeof x==='string'&&x.length<90000&&(/^(https:\/\/(inaturalist-open-data\.s3\.amazonaws\.com|static\.inaturalist\.org|cdn\.shopify\.com)\/[^\s]+|data:image\/jpeg;base64,[A-Za-z0-9+/=]+)$/.test(x));
+  return !!d&&Array.isArray(d.profiles)&&d.profiles.length<=3000&&new Set(d.profiles.map(p=>p?.id)).size===d.profiles.length&&d.profiles.every(p=>p&&str(p.id)&&p.id&&str(p.name)&&p.name.trim()&&str(p.botanical)&&plantKinds.includes(p.kind)&&['height','width'].every(k=>p[k]==null||Number.isFinite(p[k])&&p[k]>0&&p[k]<=250)&&
+    (p.status==='auto'||Object.hasOwn(ecoLabels,p.status))&&media(p.photo)&&['source','tip','soil','credit','waterNeed','sunNeed','bloom','aliases'].every(k=>p[k]===undefined||str(p[k])))&&
+    Array.isArray(d.events)&&d.events.every(e=>e&&str(e.id)&&str(e.name)&&str(e.date)&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&['removed','planted','check','regrowth'].includes(e.type)&&str(e.note||'')&&media(e.photo));
+}
+function photoBytes(){
+  return [...ecoData.events,...ecoData.profiles].reduce((a,p)=>a+(p.photo?.startsWith('data:')?p.photo.length:0),0);
+}
+function ecoImage(x){
+  const img=ecoNode('img');img.alt=x.name||'Plant photo';img.src=x.photo;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();return img;
+}
+function ecoLink(url,text){
+  if(!/^https:\/\/[a-z0-9.-]+\//i.test(url||''))return planText('Source not linked');
+  return plantSourceLink(url,text);
+}
+function photoControl(d){
+  const wrap=ecoNode('div','','ecoPhoto'),thumb=ecoNode('div'),message=ecoNode('small');
+  const input=ecoNode('input');input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic';input.hidden=true;
+  const draw=()=>{thumb.replaceChildren(...(d.photo?[ecoImage(d)]:[]));remove.hidden=!d.photo;};
+  async function use(file){
+    if(!file)return;
+    try{
+      if(file.size>24000000)throw Error('Choose an image under 24 MB.');
+      const bitmap=await createImageBitmap(file);
+      const canvas=ecoNode('canvas'),scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+      let data=canvas.toDataURL('image/jpeg',.78);
+      for(let q=.65;q>.1&&data.length>64000;q-=.1)data=canvas.toDataURL('image/jpeg',q);
+      if(data.length>88000||photoBytes()+data.length-(ecoProfile({profileId:d.id})?.photo?.length||0)>580000)throw Error('Photo storage limit reached. Remove a photo first.');
+      d.photo=data;d.credit='Personal photo';message.textContent='Photo ready';draw();
+    }catch(e){message.textContent=e.message||'Choose a JPEG or PNG.';}
+  }
+  const remove=planButton('Remove photo',()=>{d.photo=d.credit='';message.textContent='';draw()});
+  input.onchange=()=>use(input.files[0]);
+  const paste=async()=>{try{for(const item of await navigator.clipboard.read()){
+    const type=item.types.find(t=>t.startsWith('image/'));if(type)return use(await item.getType(type));
+  }}catch{}message.textContent='Use Paste in the editor or choose a photo.';};
+  wrap.append(thumb,input,planButton('Add photo',()=>input.click()),planButton('Paste',paste),remove,message);
+  wrap.onPhoto=use;draw();return wrap;
+}
+document.addEventListener('paste',e=>{
+  const box=$('gardenBody').querySelector('.ecoPhoto'),file=e.clipboardData?.files[0];
+  if(box&&file?.type.startsWith('image/')){e.preventDefault();box.onPhoto(file);}
+});
+function profilePlant(p){
+  const v=catalogPlant([p.name,p.botanical,p.height||4,p.width||4,p.kind,p.evergreen,p.sunNeed,p.waterNeed]);
+  v.profileId=p.id;v.note=p.tip||'';v.spacingFromLibrary=!!p.width;
+  v.crownBase=Math.min(v.crownBase,v.height*.8);
+  return v;
+}
+function attachProfile(target,p){
+  const {name,botanical,kind,evergreen,sunNeed,waterNeed}=p;
+  const oldKind=target.kind;
+  applyPlantVariety(target,{name,botanical,care:plantCareFor({name,botanical})});
+  Object.assign(target,{profileId:p.id,kind,evergreen,sunNeed,waterNeed});
+  if(p.width&&!target.matureWidthManual)target.matureWidth=p.width;
+  if(oldKind!==kind)target.crownBase=kind==='tree'?target.height*.36:0;
+  delete target.nurseryUrl;delete target.custom;
+}
+function ecoEditSeed(p){
+  const profile=ecoProfile(p);
+  if(profile)return {...profile};
+  const [sunNeed,waterNeed]=scheduleNeeds(p,matchedStock(p));
+  return {name:p.name,botanical:p.botanical||'',kind:p.kind,evergreen:p.evergreen,width:p.matureWidth||p.width,height:p.height,sunNeed,waterNeed,status:'auto'};
+}
+function useProfile(p,target){
+  if(!target){startPlant(profilePlant(p));return;}
+  const matches=plants.filter(x=>x.name.trim().toLowerCase()===target.name.trim().toLowerCase()&&!!x.neighbor===!!target.neighbor);
+  const sizeChoice=ecoNode('select');sizeChoice.id='applySize';sizeChoice.setAttribute('aria-label','Plant dimensions');
+  const conflict=p.height&&p.width&&(target.kind!==p.kind||target.width>1.4*p.width||target.height>1.4*p.height);
+  if(conflict)sizeChoice.append(new Option('Choose dimensions…',''));
+  sizeChoice.append(new Option('Keep existing measurements','keep'));
+  if(p.width&&p.height)sizeChoice.append(new Option('Use profile size · '+p.height+' × '+p.width+' ft','reset'));
+  const warn=planText((conflict?'Check size · ':'')+'Selected plant is '+target.height+' × '+target.width+' ft. '+(p.width&&p.height?'Profile is '+p.height+' × '+p.width+' ft at maturity.':''));
+  const apply=rows=>{
+    if(!plants.includes(target)||!rows.length)return;
+    if(!sizeChoice.value){sizeChoice.focus();warn.textContent='Choose which dimensions to use.';return;}
+    for(const x of rows){
+      if(sizeChoice.value==='reset'){
+        x.height=p.height;x.width=p.width;x.matureWidth=p.width;
+        x.crownBase=p.kind==='tree'?p.height*.36:0;x.estimated=true;
+        for(const k of ['trunkDiameter','trunkDiameterCleared','treeClearance','treeClearanceManual','matureWidthManual','shrubClearanceManual'])delete x[k];
+      }
+      attachProfile(x,p);
+    }
+    speciesStyles.clear();closeGardenPanel();save();choose(target.id);clearTimeout(toastTimer);$('toast').textContent='';
+  };
+  planningSheet('Apply identification',planText(target.name+' → '+p.name,'planDest'),
+    planText('In '+yardName()+'. Locations stay the same.'),warn,sizeChoice,
+    planButton('Change this plant',()=>apply([target]),'primary'),
+    ...(matches.length>1?[planButton('Change all '+matches.length+' matching plants',()=>{if(confirm('Update '+matches.length+' plants named '+target.name+' in '+yardName()+'?'))apply(matches)})]:[]),
+    planButton('Cancel',closeGardenPanel));
+}
+function ecoInput(form,label,key,value,options,type='text'){
+  const el=ecoNode('label',label,'field'),input=ecoNode(options?'select':type==='area'?'textarea':'input');
+  input.name=key;input.id='eco-'+key;
+  if(options)for(const [v,n] of Object.entries(options))input.append(new Option(n,v));
+  else{if(type!=='area')input.type=type;input.maxLength=type==='area'?1200:240;input.autocomplete='off';}
+  if(type==='number'){input.step='any';input.min='.01';input.max='250';}
+  input.value=value??'';el.append(input);form.append(el);return input;
+}
+function editEcoProfile(seed={},target=null){
+  const d={...seed},form=ecoNode('form','','ecoForm');form.autocomplete='off';
+  const photo=photoControl(d);form.append(photo);
+  const name=ecoInput(form,'Plant name','name',d.name);name.required=true;name.maxLength=100;
+  const bot=ecoInput(form,'Botanical name','botanical',d.botanical);bot.maxLength=120;
+  const preview=planText('');form.append(preview);
+  const details=ecoNode('details');details.append(ecoNode('summary','More details & sources'));
+  const fields={name,botanical:bot};
+  const field=(label,k,opts,type,parent=form)=>fields[k]=ecoInput(parent,label,k,d[k],opts,type);
+  field('Plant type','kind',Object.fromEntries(plantKinds.map(k=>[k,plantKindLabel(k)||k]))).value=d.kind||'shrub';
+  field('Foliage','evergreen',{no:'Deciduous',yes:'Evergreen'}).value=d.evergreen?'yes':'no';
+  const size=ecoNode('div','','ecoPair');form.append(size);
+  field('Mature height (ft)','height',null,'number',size);field('Spread (ft)','width',null,'number',size);
+  field('Sun','sunNeed').placeholder='Full sun / Part shade';
+  field('Water','waterNeed').placeholder='Moderate';
+  field('Ecology','status',{auto:'Use regional lists',...ecoLabels}).value=d.status||'auto';
+  function read(){
+    const p={...d};for(const [k,input] of Object.entries(fields))p[k]=input.value.trim();
+    p.width=+p.width||null;p.height=+p.height||null;p.evergreen=p.evergreen==='yes';return p;
+  }
+  field('Soil','soil',null,'text',details);field('Bloom season','bloom',null,'text',details);
+  field('Care tip / notes','tip',null,'area',details);field('Other names','aliases',null,'text',details);
+  field('Source link','source',null,'url',details);
+  form.append(details);
+  if(d.credit)form.append(planText(d.credit));
+  if(d.source)form.append(ecoLink(d.source,'View source ↗'));
+  const update=()=>{const known=ecoIndex.get(plantKey(bot.value).split(' ').slice(0,2).join(' '));preview.textContent=known?'Regional list · '+ecoLabels[known.code]:'No exact regional match · verify identity';};
+  bot.oninput=update;update();
+  const submit=planButton(d.id?'Save profile':'Save to library',null,'primary');submit.type='submit';
+  const zone=planText(d.id?'Shared profile · updates linked plants in Home and plans.':'Save once and reuse in Home or any plan. Missing sizes use a 4 ft preview.');
+  form.append(zone,submit);
+  form.onsubmit=e=>{
+    e.preventDefault();const p=read();
+    if(!p.name){name.focus();return;}
+    const dup=ecoData.profiles.find(x=>x.id!==p.id&&plantKey(x.name)===plantKey(p.name)&&plantKey(x.botanical)===plantKey(p.botanical));
+    if(dup){zone.textContent='Already saved.';form.append(planButton('Open saved profile',()=>editEcoProfile(dup,target)));return;}
+    const exists=!!p.id;p.id=p.id||newId();
+    const profiles=ecoData.profiles.filter(x=>x.id!==p.id).concat(p);
+    if(!validEco({...ecoData,profiles})){zone.textContent='Check the profile fields and photo.';return;}
+    ecoData.profiles=profiles;
+    if(exists){
+      const updatePlant=t=>{if(t?.profileId===p.id)attachProfile(t,p);};
+      for(const list of [plants,homeYard?.plants,...layouts.flatMap(x=>[x.base.plants,x.work.plants]),...drafts.map(x=>x.plants)])list?.forEach(updatePlant);
+      for(const l of layouts)for(const step of l.history?.steps||[])for(const row of step.rows)if(row.plant){updatePlant(row.old);updatePlant(row.next);}
+    }
+    speciesStyles.clear();save();updatePlantPanels();updateGardenCard();draw();
+    if(exists&&target?.profileId===p.id){closeGardenPanel();toast('Profile updated');return;}
+    if(target)useProfile(p,target);
+    else planningSheet('Saved to library',planText(p.name+' · '+ecoLabel(profilePlant(p))),planButton('Try a spot',()=>useProfile(p),'primary'),planButton('Done',closeGardenPanel));
+  };
+  planningSheet(d.id?'Edit profile':'New plant profile',form);
+}
+
+function findProfiles(raw){
+  const q=plantKey(raw).replace(/\bamore\b/g,'amur'),words=q.split(' ').filter(Boolean);
+  return [...ecoData.profiles,...(ecoData.profiles.some(p=>p.botanical===ecoAmur.botanical)?[]:[ecoAmur])].filter(p=>words.every(w=>plantKey([p.name,p.botanical,p.aliases].join(' ')).includes(w))).sort((a,b)=>Number(!!b.id)-Number(!!a.id));
+}
+function profileListRow(p,target){
+  const row=planLine(p.name,(p.botanical||'Custom profile')+' · '+ecoLabel(profilePlant(p)),()=>p.id?useProfile(p,target):editEcoProfile(p,target));
+  row.classList.add('ecoResult');
+  if(p.photo)row.prepend(ecoImage(p));
+  return row;
+}
+function lookupLibrary(raw='',target=null){
+  const query=ecoNode('input');query.type='search';query.autocomplete='off';query.placeholder='Plant name or ServeScape link';query.value=raw;query.maxLength=450;query.setAttribute('aria-label','Plant name or product link');query.dataset.lpignore='true';query.dataset['1pIgnore']='';
+  const hits=ecoNode('div','','ecoHits'),extra=ecoNode('div','','ecoHits');
+  let generation=0;
+  const online=planButton('Search online',async()=>{
+    const term=query.value.trim(),id=++generation;
+    if(!term){query.focus();return;}
+    extra.replaceChildren(planText('Looking up public plant information…'));
+    try{
+      if(/^https?:/i.test(term)){
+        const p=await nurseryImport(term);
+        if(id===generation&&$('gardenBody').contains(query))editEcoProfile(p,target);return;
+      }
+      const q=term.replace(/amore honeysuckle/i,'Amur honeysuckle');
+      const data=await publicJSON('https://api.inaturalist.org/v1/taxa?taxon_id=47126&per_page=8&q='+encodeURIComponent(q));
+      if(id!==generation)return;
+      const entries=data.results.filter(t=>t.is_active!==false&&['species','subspecies','variety','hybrid'].includes(t.rank));
+      extra.replaceChildren(planText(entries.length?'iNaturalist · check the species before saving':'No match. Try the botanical name or create a profile.'));
+      for(const t of entries){
+        const pic=t.default_photo;
+        const d={name:t.preferred_common_name||t.name,botanical:t.name,source:'https://www.inaturalist.org/taxa/'+t.id};
+        if(pic&&['cc0','cc-by','cc-by-sa'].includes(pic.license_code)&&/^https:\/\/(inaturalist-open-data\.s3\.amazonaws\.com|static\.inaturalist\.org)\//.test(pic.medium_url)){
+          d.photo=pic.medium_url;d.credit=pic.attribution+' · https://www.inaturalist.org/photos/'+pic.id;
+        }
+        const button=profileListRow(d,target);
+        button.onclick=()=>enrichProfile(d,target);extra.append(button);
+      }
+    }catch(e){if(id===generation)extra.replaceChildren(planText('Lookup unavailable. Try again or enter the details below. '+(e.message==='link'?'Only ServeScape product links are supported.':'')));}
+  },'primary');
+  const create=planButton('Create profile',()=>editEcoProfile({name:/^https?:/i.test(query.value)?'':query.value.trim()},target));
+  function show(){
+    generation++;extra.replaceChildren();
+    const text=query.value.trim(),matches=findProfiles(text);
+    hits.replaceChildren();
+    for(const p of matches.slice(0,50)){
+      const row=ecoNode('div','','planRow');
+      row.append(profileListRow(p,target));
+      if(p.id)row.append(planButton('Edit',()=>editEcoProfile(p,target)));
+      hits.append(row);
+    }
+    online.textContent=/^https?:/i.test(text)?'Import ServeScape link':'Search online';
+    if(text.length>2&&!/^https?:/i.test(text)){
+      const q=plantKey(text);
+      for(const entry of [...ecoIndex.values()].filter(x=>x.name&&plantKey(x.name+' '+x.botanical).includes(q)&&!matches.some(m=>m.botanical===x.botanical)).slice(0,6)){
+        hits.append(planLine(entry.name,entry.botanical+' · '+ecoLabels[entry.code],()=>enrichProfile({name:entry.name,botanical:entry.botanical,source:entry.source},target)));
+      }
+    }
+  }
+  query.oninput=show;query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();online.click();}};
+  show();
+  planningSheet('Plant library',query,online,extra,create,hits,planText('Online search sends only your query to iNaturalist or the product handle to ServeScape. Your yard and photos stay private.'));
+  if(/^https?:/i.test(raw))online.click();
+}
+async function publicJSON(url){
+  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(11000)});
+  if(!r.ok)throw Error('Lookup unavailable');return r.json();
+}
+async function nurseryImport(raw){
+  const url=new URL(raw),handle=url.pathname.match(/\/products\/([\w-]+)\/?$/i)?.[1];
+  if(!handle||! /^(www\.)?servescape\.com$/.test(url.hostname))throw Error('link');
+  const source='https://servescape.com/products/'+handle;
+  const product=await publicJSON(source+'.js'),tags=product.tags||[];
+  const [first,last]=product.title.split(/\s*~\s*/);
+  const size=k=>{const m=tags.join(' ').match(new RegExp('(?:^| )(?:[0-9.]+-)?([0-9.]+)ft-'+k));return m?Number(m[1]):null;};
+  const pick=keys=>tags.filter(t=>keys.includes(t)).map(t=>t.replaceAll('-',' ')).join(' / ');
+  const p={name:last||first,botanical:last?first:'',source,height:size('height'),width:size('spread'),
+    kind:plantKinds.find(k=>tags.includes(k))||'shrub',evergreen:tags.includes('evergreen'),
+    sunNeed:pick(['part-sun','full-sun','part-shade','full-shade','deep-shade']),waterNeed:pick(['moderate-water','low-water','high-water']),bloom:pick(['spring-bloom','summer-bloom','fall-bloom','winter-bloom'])};
+  const photo=product.featured_image?.replace(/^\/\//,'https://');
+  if(/^https:\/\/cdn\.shopify\.com\//.test(photo)){p.photo=photo;p.credit='ServeScape · product photo';}return p;
+}
+async function enrichProfile(d,target){
+  const known=catalog.find(r=>plantKey(r[1])===plantKey(d.botanical));
+  const local=known?ecoEditSeed(catalogPlant(known)):d.botanical==='Lonicera maackii'?ecoAmur:null;
+  if(local){editEcoProfile({...local,...d,source:local.source||d.source},target);return;}
+  const slug=plantKey(d.botanical).replaceAll(' ','-');
+  if(!/^[a-z]{2,32}-[a-z]{2,35}$/.test(slug)){editEcoProfile(d,target);return;}
+  const status=planText('Checking saved references…');
+  const proceed=planButton('Enter details now',()=>editEcoProfile(d,target));
+  const check=async()=>{
+    const data=await publicJSON(ecoPublic+slug+'.json?v='+Math.floor(Date.now()/30000));
+    if(plantKey(data.botanical)!==plantKey(d.botanical))throw Error('Different taxon');
+    if($('gardenBody').contains(status)&&gardenDialog.open)editEcoProfile({...d,...data,name:d.name},target);
+  };
+  const request=planButton('Request public lookup',async()=>{
+    request.disabled=true;
+    try{
+      await pagesGarden.lookup(slug);
+      status.textContent='Checking NC State on GitHub. You can leave and search again later.';
+      for(let i=0;i<12;i++){
+        await new Promise(r=>setTimeout(r,5500));
+        if(!$('gardenBody').contains(status))return;
+        try{await check();return;}catch{}
+      }
+      status.textContent='No matching reference yet. Try later or enter details now.';
+    }catch{status.textContent='Shared editing access is needed to request new GitHub lookups. You can still save details yourself.';}
+    request.disabled=false;
+  },'primary');
+  request.hidden=true;
+  planningSheet(d.name,planText(d.botanical),status,request,proceed);
+  try{await check();}catch{
+    status.textContent='Search NC State for growing details. Only the botanical name will be public on GitHub. Requires shared editing.';
+    request.hidden=!pagesGarden?.lookup;
+  }
+}
+
+function ecoPlants(){return plants.filter(p=>!p.neighbor&&p.status==='existing');}
+function ecoMatches(p){
+  return ecoFilter==='all'||ecoFilter==='native'&&ecoNative(p)||ecoFilter==='alerts'&&ecoFlag(p)||ecoFilter===ecoStatus(p).code||ecoFilter==='planned'&&p.replacementFor;
+}
+function ecoSites(){return ecoData.events.filter(e=>e.type==='removed');}
+function badge(p){
+  const info=ecoStatus(p),text=ecoLabels[info.code];
+  const b=ecoNode('span',text+(info.manual?' · manual':''),'ecoBadge');
+  b.style.color=ecoColors[info.code];return b;
+}
+function ecologyMode(on,filter='all'){
+  closeGardenPanel();
+  if(on){setGardenTask('edit');chooseGardenView('plants');}
+  ecoActive=on;ecoFilter=filter;
+  updateGardenCard();draw();
+  if(on&&!ecoFetched&&pagesGarden){
+    ecoFetched=true;
+    publicJSON(ecoPublic+'georgia.json').then(r=>{
+      if(!r?.species||Object.keys(r.species).length<180||r.date<ecoSeed.date||r.species['Lonicera maackii']?.[0]!=='invasive')return;
+      ecoSeed=r;indexEcology(r);updateGardenCard();draw();
+    }).catch(()=>{});
+  }
+}
+function ecoToolbar(){
+  const visible=ecoActive&&mode==='edit'&&!pending&&!movingPlant&&tool==='select'&&!spacingView();
+  $('ecoBar').hidden=!visible||!!selected||!!plantHighlight||!$('gardenOptions').hidden;
+  $('gardenEco').setAttribute('aria-pressed',String(visible));
+  if(mode==='edit')$('gardenHome').setAttribute('aria-pressed',String(!visible));
+  $('gardenUI').classList.toggle('ecoMap',visible);
+  if($('ecoBar').hidden)return;
+  const labels={all:'All',native:'Native',alerts:'Invasive + watch',unknown:'Review',sites:'Removed',planned:'Replacements'};
+  const count=ecoFilter==='sites'?ecoSites().length:ecoPlants().filter(ecoMatches).length;
+  $('ecoFilter').textContent=(labels[ecoFilter]||ecoLabels[ecoFilter])+' · '+count+' ▾';
+  $('ecoProgress').textContent=workingPlan?'Plan ecology':'Progress';
+}
+function paintEcology(){
+  if(ecoPreview||!gardenView||!ecoActive||mode!=='edit'||pending||movingPlant||tool!=='select'||spacingView())return;
+  const k=frame.k;
+  ctx.save();
+  if(ecoFilter!=='sites')for(const p of ecoPlants().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected))){
+    if(!ecoMatches(p))continue;
+    const code=ecoStatus(p).code,r=(p.id===selected?10:ecoFilter==='all'?3.9:7)/k;
+    ctx.save();ctx.globalAlpha=selected&&p.id!==selected ? .35:code==='unknown'&&ecoFilter==='all' ? .7:1;ctx.translate(p.x,p.y);ctx.rotate(-frame.angle);
+    ctx.lineWidth=1.6/k;ctx.strokeStyle='#fffef7';ctx.fillStyle=ecoColors[code];
+    ctx.beginPath();
+    if(ecoFlag(p)){ctx.moveTo(0,-r*1.4);ctx.lineTo(r*1.2,r);ctx.lineTo(-r*1.2,r);ctx.closePath();}
+    else if(['introduced','na'].includes(code))ctx.rect(-r,-r,2*r,2*r);
+    else ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fill();ctx.stroke();
+    if(code==='unknown'||ecoFlag(p)){ctx.fillStyle='white';ctx.font='bold '+r*1.6+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(code==='unknown'?'?':'!',0,.05*r);}
+    if(p.id===selected){circle(0,0,r+4/k);ctx.strokeStyle='#142f28';ctx.stroke();}
+    ctx.restore();
+  }
+  if(ecoFilter==='sites')for(const site of ecoSites()){
+    circle(site.x,site.y,10/k);ctx.fillStyle='#fff8eb';ctx.fill();ctx.strokeStyle='#90442f';ctx.lineWidth=2/k;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(site.x-4/k,site.y);ctx.lineTo(site.x+4/k,site.y);ctx.stroke();
+  }
+  ctx.restore();
+}
+function ecoHit(point){
+  const sites=ecoFilter==='sites';
+  const hit=(sites?ecoSites():ecoPlants().filter(ecoMatches)).map(p=>({p,d:Math.hypot(p.x-point[0],p.y-point[1])})).sort((a,b)=>a.d-b.d)[0];
+  if(!hit||hit.d>20/frame.k){choose(null);return;}
+  if(sites)siteLog(hit.p);else choose(hit.p.id);
+}
+function focusEco(p){
+  closeGardenPanel();
+  if(!ecoActive)ecologyMode(true);
+  const [x,y]=screenPoint(p.x,p.y);panX+=frame.width*.5-x;panY+=frame.height*.36-y;
+  if(p.type==='removed'){ecoFilter='sites';updateGardenCard();draw();siteLog(p);}
+  else{if(!ecoMatches(p))ecoFilter='all';choose(p.id);}
+}
+function ecoFilters(){
+  const items=ecoPlants(),nodes=[];
+  for(const [key,label] of Object.entries({all:'All mapped plants',native:'Native in Georgia',alerts:'Invasive + watchlist',...ecoLabels,planned:'Planned replacements',sites:'Removal locations'})){
+    if(key==='planned'&&!workingPlan)continue;
+    const count=key==='sites'?ecoSites().length:items.filter(p=>key==='all'||key==='native'&&ecoNative(p)||key==='alerts'&&ecoFlag(p)||key==='planned'&&p.replacementFor||key===ecoStatus(p).code).length;
+    const b=planButton(label+' · '+count,()=>ecologyMode(true,key),key===ecoFilter?'primary':'');b.dataset.filter=key;
+    if(ecoColors[key])b.style.borderLeft='8px solid '+ecoColors[key];nodes.push(b);
+  }
+  planningSheet('Map filters',planText('Circles show local natives. Triangles flag concerns. Squares show other origins. ? means unverified.'),...nodes);
+}
+function reviewEcology(filter='unknown'){
+  const list=ecoPlants().filter(p=>filter==='unknown'?ecoStatus(p).code==='unknown':filter==='alerts'?ecoFlag(p):ecoMatches(p));
+  const groups=new Map();
+  for(const p of list){const k=p.name+' '+p.botanical;const group=groups.get(k)||[];group.push(p);groups.set(k,group);}
+  planningSheet(filter==='unknown'?'Review plants':'Map results',
+    planText(list.length+' plants · '+groups.size+' names. Select a name to locate or correct it.'),
+    ...Array.from(groups.values(),items=>planLine(items[0].name,(items[0].botanical||'Unidentified')+' · '+items.length+' mapped',()=>{
+      planningSheet(items[0].name,planButton('Review identification',()=>{focusEco(items[0]);showVarietyPicker(items[0])},'primary'),planButton('Set profile & status',()=>editEcoProfile(ecoEditSeed(items[0]),items[0])),
+        ...items.map((p,i)=>planLine('Locate '+(i+1),p.location||ecoLabel(p),()=>focusEco(p))));
+    })),planButton('Back to map',closeGardenPanel));
+}
+function canopyEstimate(items){
+  const trees=items.filter(p=>p.kind==='tree'&&p.width>0).sort((a,b)=>b.height-a.height);
+  let n=0,total=0;
+  for(let y=rect.y;y<rect.y+rect.h;y+=3)for(let x=rect.x;x<rect.x+rect.w;x+=3){
+    if(!inside(x,y,gardenLot))continue;
+    const t=trees.find(p=>(x-p.x)**2+(y-p.y)**2<=(p.width/2)**2);
+    if(t){total++;if(ecoNative(t))n++;}
+  }
+  return total?Math.round(n/total*100)+'%':'—';
+}
+function ecoDashboard(){
+  const list=ecoPlants(),native=list.filter(ecoNative).length,unknown=list.filter(p=>ecoStatus(p).code==='unknown').length;
+  const events=ecoData.events,year=today().slice(0,4),inYear=events.filter(e=>e.date.startsWith(year));
+  const nodes=[planText(workingPlan?'Preview · '+yardName():'Home · Georgia Piedmont','planDest'),
+    planLine((list.length?Math.round(100*native/list.length):0)+'% Georgia native',native+' of '+list.length+' mapped plants · '+canopyEstimate(list)+' of tree canopy',()=>ecologyMode(true,'native')),
+    planLine(list.filter(ecoFlag).length+' invasive or on watch','Explore native replacements',()=>reviewEcology('alerts')),
+    planLine('Review plants · '+unknown,'Missing or uncertain regional classification',()=>reviewEcology()),
+    planButton('Plant library',()=>lookupLibrary()),
+    planLine('Restoration history',year+' · '+inYear.filter(e=>e.type==='removed'&&e.invasive).length+' invasives removed · '+inYear.filter(e=>e.type==='planted'&&e.native).length+' native replacements',historyEco),
+    planText('Excludes neighbors. Tree canopy is a 3 ft grid estimate using the tallest mapped crown at each point. Unknowns count in the totals. History starts with recorded work.'),
+    planText('Species-level guidance · '+ecoSeed.date+'. Unlisted plants need review. Cultivars can differ from the species.'),
+    ecoLink(ecoLinks.invasive,'Georgia Invasive Species Council ↗'),ecoLink(ecoLinks.piedmont,'Georgia Native Plant Society ↗'),ecoLink(ecoLinks.ga,'UGA Extension ↗')];
+  planningSheet('Ecology',...nodes);
+}
+function eventEco(p,type){
+  const d={id:newId(),plantId:p.id,name:p.name,x:p.x,y:p.y,date:today(),type,native:ecoNative(p),invasive:ecoStatus(p).code==='invasive',replaces:p.replacementFor||''};
+  ecoData.events.push(d);return d;
+}
+function historyEco(){
+  const names={removed:'Removed',planted:'Replacement planted',regrowth:'Regrowth',check:'Checked'};
+  const events=ecoData.events.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
+  planningSheet('Restoration history',planButton('Map removal sites',()=>ecologyMode(true,'sites')),
+    ...(!events.length?[planText('Completed removals and replacements will appear here.')]:[]),
+    ...events.map(e=>planLine(names[e.type]+' · '+e.name,e.date+(e.note?' · '+e.note:''),()=>{
+      const site=ecoSites().find(a=>a.id===e.id||a.id===e.siteId||a.plantId===e.replaces);
+      if(site)focusEco(site);else planningSheet(e.name,planText(e.date+' · '+names[e.type]),planButton('Back',historyEco));
+    })));
+}
+function siteLog(site){
+  const records=ecoData.events.filter(e=>e.siteId===site.id||e.replaces===site.plantId);
+  const log=type=>{
+    const f=ecoNode('form','','ecoForm'),d={};
+    const date=ecoInput(f,'Date','logDate',today(),null,'date');date.required=true;date.max=today();
+    const note=ecoInput(f,'Notes','logNotes','',null,'area');f.append(photoControl(d));
+    const saveLog=planButton('Save record',null,'primary');saveLog.type='submit';f.append(saveLog);
+    f.onsubmit=e=>{e.preventDefault();if(!ecoData.events.includes(site))return;
+      ecoData.events.push({...d,date:date.value,note:note.value,id:newId(),siteId:site.id,name:site.name,type,x:site.x,y:site.y});
+      save();siteLog(site);};
+    planningSheet(type==='check'?'Site check':'Log regrowth',f);
+  };
+  planningSheet(site.name,planText('Removed '+site.date+' · Home'),planButton('Log regrowth',()=>log('regrowth'),'primary'),planButton('No regrowth',()=>log('check')),
+    ...records.reverse().flatMap(e=>[planText(e.date+' · '+(e.type==='check'?'No regrowth':e.type==='planted'?'Planted '+e.name:'Regrowth')+' '+(e.note||'')),...(e.photo?[ecoImage(e)]:[])]),planButton('View history',historyEco));
+}
+
+function nativeSuggestions(plant,hours){
+  const band=category(hours),seen=new Set(),options=[];
+  const w=waterIndex(plant.x,plant.y),wet=w>=0&&waterBands[w+2]!==255&&(waterBands[w]/255>.75||waterBands[w+1]/255>.5);
+  const pool=[...ecoData.profiles.filter(p=>p.width&&p.height).map(profilePlant),...catalog.map(catalogPlant)];
+  for(const p of pool){
+    const key=plantKey(p.botanical);
+    if(!ecoNative(p)||!key||seen.has(key)||key===plantKey(plant.botanical)||p.kind==='mass'||p.width<=0)continue;
+    const care=plantCareFor(p),ref=care?.profile.regional;
+    const [sun,water]=scheduleNeeds(p);
+    const prefs=sunPreferences(sun);
+    if(!prefs.length||band<Math.min(...prefs)||band>Math.max(...prefs))continue;
+    seen.add(key);
+    const limit=spacingLimit([plant.x,plant.y],spacingFor(p,care),plant);
+    const tight=limit&&limit.margin<0,similar=p.kind===plant.kind;
+    const moisture=/wet|moist|flood/i.test(water),clay=ref?.texture?.includes('Clay');
+    const wildlife=ref?.visitors?.filter(t=>/birds|butterflies|bees|pollinator/i.test(t)).slice(0,2).join(', ');
+    const overlap=Math.abs(Math.log(p.width/Math.max(plant.width,1)));
+    const score=(similar?5:0)+(ecoStatus(p).code==='piedmont'?2:0)+(wildlife?1:0)+(clay?1:0)-(tight?3:0)-overlap+(wet?(moisture?2:-3):0);
+    const reasons=[labels[band]+' fit',clay?'Tolerates clay':'',wildlife,tight?'Check spacing by '+limit.tree.name:''].filter(Boolean);
+    options.push({score,p,reasons});
+  }
+  const ranked=options.sort((a,b)=>b.score-a.score);
+  const rows=ranked.slice(0,6).map(({p,reasons})=>{
+    const b=planLine(p.name,ecoLabel(p)+' · '+p.height+' × '+p.width+' ft · '+reasons.join(' · '),()=>planRestoration(plant,p));
+    const ref=galleryRef(plantCareFor(p));
+    if(ecoProfile(p)?.photo)b.prepend(ecoImage(ecoProfile(p)));else if(ref)b.prepend(fieldImage(ref,true));
+    b.classList.add('ecoResult');return b;
+  });
+  planningSheet('Native replacements',planText(hours.toFixed(1)+' h · '+labels[band]+' after removal','planDest'),
+    planText('Estimated summer light at ground level without '+plant.name+'. Ranked by plant type, regional origin, spread, spacing and available site information.'+(wet?' Check drainage at this low or high-runoff spot.':'')),
+    ...rows,...(!rows.length?[planText('No confirmed local light match. Review the site or plan removal first.')]:[]),
+    planButton('Plan removal only',()=>planRestoration(plant)));
+}
+function planRestoration(p,replacement){
+  const nodes=[planText('Remove '+p.name+(replacement?' and add '+replacement.name+' at the same point.':'.')+' Home stays unchanged until you confirm completed work.')];
+  function addTo(d){
+    if(!d){
+      const base=structuredClone(homeYard||currentYard());
+      let i=1;while(layouts.some(l=>l.name==='Restoration '+i))i++;
+      d={id:newId(),name:'Restoration '+i,base,work:structuredClone(base)};
+      layouts.push(d);save();
+    }
+    enterLayout(d);
+    const idx=plants.findIndex(t=>t.id===p.id);
+    if(idx<0){toast('This plant is no longer in the plan.');return;}
+    const [old]=plants.splice(idx,1);
+    if(replacement)plants.push({...replacement,id:newId(),status:'existing',neighbor:false,x:old.x,y:old.y,replacementFor:old.id});
+    save();enterLayout(d);planLayers.add('remove');if(replacement)planLayers.add('add');
+    updatePlanUI();draw();toast('Saved in '+d.name+' · review in Changes');
+  }
+  if(replacement)nodes.push(planButton('Preview on map',()=>{
+    clearTimeout(toastTimer);$('toast').textContent='';closeGardenPanel();const [x,y]=screenPoint(p.x,p.y);panX+=frame.width/2-x;panY+=frame.height*.37-y;
+    ecoPreview={...replacement,x:p.x,y:p.y};draw();
+    $('ecoPreview').hidden=false;$('ecoPreview').textContent='Preview only · '+replacement.name+' · Back to choices';
+    $('ecoPreview').onclick=()=>{ecoPreview=null;$('ecoPreview').hidden=true;draw();planRestoration(p,replacement);};
+  }));
+  if(workingPlan)nodes.push(planButton('Add to '+workingPlan.name,()=>addTo(workingPlan),'primary'));
+  else{
+    nodes.push(planButton('Create restoration plan',()=>addTo(null),'primary'));
+    for(const d of layouts)if(d.work.plants.some(x=>x.id===p.id&&x.name===p.name))nodes.push(planButton('Add to '+d.name,()=>addTo(d)));
+  }
+  nodes.push(planButton('Cancel',closeGardenPanel));
+  planningSheet(replacement?'Plan replacement':'Plan removal',...nodes);
+}
+function plantEcology(p){
+  const status=ecoStatus(p);
+  const nodes=[badge(p),planText(p.botanical||'Confirm the botanical name to check regional lists.')];
+  if(status.source)nodes.push(ecoLink(status.source,'View classification source ↗'));
+  if(status.code==='invasive')nodes.push(planText('Listed in Georgia. Avoid new planting and check removal sites for regrowth.'));
+  if(plantKey(p.botanical)==='lonicera maackii')nodes.push(ecoLink('https://www.treesatlanta.org/how-to-remove-amur-honeysuckle/','Trees Atlanta · management guide ↗'));
+  if(canInspectPlantLight(p))nodes.push(planButton('Explore native replacements',()=>analyzePlantSun(p,true),'primary'));
+  nodes.push(planButton('Plan removal',()=>planRestoration(p)),planButton('Edit plant profile',()=>editEcoProfile(ecoEditSeed(p),p)),planButton('Change identification',()=>showVarietyPicker(p)));
+  planningSheet(p.name,...nodes);
+}
+function ecoSetup(){
+  $('gardenEco').onclick=()=>ecologyMode(!ecoActive);
+  $('ecoFilter').onclick=ecoFilters;
+  $('ecoProgress').onclick=ecoDashboard;
+  $('ecoResults').onclick=()=>ecoFilter==='sites'?historyEco():reviewEcology('results');
+  $('ecoLibrary').onclick=()=>lookupLibrary();
+  $('ecoMenu').onclick=()=>ecologyMode(true);
+  $('lookupPlant').onclick=()=>lookupLibrary($('search').value);
+  $('ecoClose').onclick=()=>ecologyMode(false);
+}
+
+indexEcology(ecoSeed);
+
 function today(){
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const fields=Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -64,7 +616,7 @@ function validProject(value,limit=plantLimit){
       Object.entries(fields).every(([field,v])=>stockScheduleFields.includes(field)&&
         (!['method','pot','note'].includes(field)||mapleKeys.has(key)&&(field==='method'?['pot','ground'].includes(v):typeof v==='string'))&&
         (field==='evergreen'?typeof v==='boolean':field==='kind'?plantKinds.includes(v):typeof v==='string'||Number.isFinite(v))))))return false;
-  if(!validLayouts(value.layouts,limit))return false;
+  if(!validEco(value.ecology)||!validLayouts(value.layouts,limit))return false;
   if(value.drafts===undefined)return true;
   if(!Array.isArray(value.drafts))return false;
   const draftIds=new Set(),names=new Set(),plantIds=new Set(value.plants.map(p=>p.id));
@@ -638,6 +1190,7 @@ function editablePlants(){
   return mode==='plan'?visibleDraftPlants():plants;
 }
 function loadDrafts(data){
+  ecoData=data.ecology??{profiles:[],events:[]};ecoMemo=new WeakMap();
   layouts=data.layouts??[];
   drafts=(data.drafts??[]).map(d=>data.siteRevision>=10?d:{...d,plants:includeFrontage(d.plants)});
   activeDraftId=drafts.some(draft=>draft.id===data.activeDraftId)?data.activeDraftId:null;
@@ -731,7 +1284,7 @@ $('showDraft').onchange=e=>applyDraftSelection(activeDraftId,e.target.checked);
 $('simulateDraft').onchange=()=>{refreshHeat();renderSpot();draw();};
 function project(){
   rememberWorkspace();
-  return {version:2,siteRevision:10,...(homeYard||currentYard()),layouts,drafts,activeDraftId,draftVisible,observations,inventoryEdits,mapleRecords};
+  return {version:2,siteRevision:10,...(homeYard||currentYard()),layouts,drafts,activeDraftId,draftVisible,observations,inventoryEdits,mapleRecords,ecology:ecoData};
 }
 function save(sync=true){
   const valid=validProject(project());
@@ -1519,7 +2072,12 @@ function draw(){
     ctx.fillStyle='#af6b3b';ctx.strokeStyle='#fffdf3';ctx.lineWidth=1.1/k;
     circle(...o.point,3.1/k);ctx.fill();ctx.stroke();
   }
-  drawPieces();paintPlan();drawTrial();
+  drawPieces();paintPlan();drawTrial();paintEcology();
+  if(ecoPreview){
+    const p=ecoPreview,r=Math.max(13/frame.k,p.width/2);
+    circle(p.x,p.y,r+4/frame.k);ctx.fillStyle='#fffef8';ctx.fill();
+    globalThis.GardenArt.draw(ctx,plantStyle(p),p.x,p.y,r,r*frame.k,'replacement','summer');
+  }
   if(areaMode)drawArea();
   else if(tool==='measure'){
     const markers=touchMeasure?.points??measurement;
@@ -1970,7 +2528,8 @@ function removeSelectedPlant(){
   const index=scopedPlants.findIndex(p=>p.id===selected);
   if(index<0)return;
   const [plant]=scopedPlants.splice(index,1);
-  removedPlants.push({plant,index,draftId:mode==='plan'?activeDraftId:null});
+  const log=!workingPlan&&mode==='edit'&&!plant.neighbor?eventEco(plant,'removed'):null;
+  removedPlants.push({plant,index,logId:log?.id,draftId:mode==='plan'?activeDraftId:null});
   if(removedPlants.length>30)removedPlants.shift();
   if(gardenView){closeGardenPanel();recentRemoval=true;plantHighlight=null;}
   selected=null;save();renderEditor();
@@ -1982,6 +2541,7 @@ function undoPlantRemoval(){
   if(!roomForPlant(editablePlants()))return;
   const [entry]=removedPlants.splice(index,1);
   editablePlants().splice(entry.index,0,entry.plant);
+  if(entry.logId)ecoData.events=ecoData.events.filter(e=>e.id!==entry.logId&&e.siteId!==entry.logId);
   if(gardenView)plantHighlight=plantEntryFor(entry.plant);
   selected=entry.plant.id;save();renderEditor();
   toast(`Restored ${entry.plant.name}`);
@@ -2013,6 +2573,7 @@ function choose(id){
   draw();
 }
 function startPlant(values,{keepHighlight=false}={}){
+  if(ecoActive)ecologyMode(false);
   rootPoint=null;
   if(gardenView){
     closeGardenPanel();
@@ -2054,7 +2615,7 @@ const stockKey=p=>p.kind+'-'+plantKey(p.name);
 function actualStock(p){return {...p,stock:stockSizes.get(stockKey(p))??p.stock};}
 function spacingFor(p,care=careForGardenPlant(p)){
   const [sunNeed,waterNeed]=scheduleNeeds(p,matchedStock(p));
-  const soil=care?.profile.soil??[];
+  const soil=ecoProfile(p)?.soil?.split(/, */)||care?.profile.soil||[];
   return {...spacingProfile(p,care),sunNeed:sunNeed||care?.profile.light.join(' / '),
     waterNeed:waterNeed||(care?plantWaterLevel(care.profile):''),soil,
     general:care&&!care.specific&&!p.sunNeed, named:true};
@@ -2609,7 +3170,9 @@ function search(more=false){
   if($('palette').hidden||!$('gardenBody').contains($('palette')))return;
   if(!more)fieldLimit=28;
   const name=$('search').value.trim();
-  if(linkResult(name))return;
+  if(linkResult(name)){
+    $('results').prepend(planButton('Import product details',()=>lookupLibrary(name),'primary'));return;
+  }
   const query=plantKey(name),terms=query?query.split(' '):[];
   const type=$('fieldType').value,light=$('fieldLight').value,soil=$('fieldSoil').value;
   const resultsKey=JSON.stringify([name,type,light,soil,fieldLimit]);
@@ -2666,6 +3229,14 @@ function search(more=false){
       results.textContent='No match in the plant library.';
       results.append(plantSourceLink(url,'Look up this plant ↗'));
     }else results.textContent='No catalog match. Add a custom plant.';
+  }
+  if(!type&&!light&&!soil){
+    const personal=findProfiles(name).filter(p=>name||p.id);
+    if(personal.length){
+      if(!entries.length)$('results').replaceChildren();
+      $('results').prepend(...personal.slice(0,10).map(p=>profileListRow(p)));
+      $('fieldCount').textContent=(personal.length+entries.length)+((personal.length+entries.length)===1?' result':' results')+' · including profiles';
+    }
   }
 }
 $('placeLibrary').onclick=()=>{
@@ -3451,6 +4022,8 @@ map.addEventListener('pointerup',e=>{
   activatePoint(world(e));
 });
 function activatePoint(point,touch=false){
+  if(ecoPreview)return;
+  if(ecoActive&&mode==='edit'&&tool==='select'&&!pending&&!movingPlant&&!spacingView()){ecoHit(point);return;}
   if(pieceDraft&&areaBox){[areaBox.x,areaBox.y]=point;draw();return;}
   if(gardenView&&mode==='edit'&&(pending||movingPlant)){testLocation(point);return;}
   if(gardenView&&mode==='edit'&&tool==='select'&&!spacingView()&&!pickingBed){
@@ -3546,7 +4119,7 @@ $('search').oninput=()=>{
   libraryPicked=null;$('placeLibrary').hidden=true;search();
 };
 
-$('custom').onclick=()=>startPlant({...catalogPlant(['Custom plant','',4,4,'shrub',false]),note:''});
+$('custom').onclick=()=>editEcoProfile({name:$('search').value.trim()});
 function changeTime(value,scrubbing=false){
   minute=Number(value);
   timeline();
@@ -4068,6 +4641,7 @@ function showVarietyPicker(plant,fromEditor=false){
   const search=$('gardenVarietySearch');
   const results=$('gardenVarietyResults');
   const confirm=$('gardenVarietyConfirm');
+  $('ecoChange').onclick=()=>lookupLibrary($('gardenVarietySearch').value,plant);
   const custom=$('gardenCustomVariety');
   const customName=$('gardenCustomVarietyName'),customBotanical=$('gardenCustomVarietyBotanical');
   const choices=availableVarieties();
@@ -4098,7 +4672,7 @@ function showVarietyPicker(plant,fromEditor=false){
     const query=plantKey(search.value);
     const typed=search.value.trim();
     if(row===null&&terms.length>1&&typed.length<=90&&!matches.some(m=>plantKey(m.name)===query||plantKey(m.botanical||'')===query)){
-      matches.push({name:typed,botanical:'',source:'Use this label · species unconfirmed'});
+      if(!findProfiles(typed).length)matches.push({name:typed,botanical:'',create:true,source:'Create profile · add details and photo'});
     }
     if(!row)matches.sort((a,b)=>Number(plantKey(b.name).startsWith(query))-Number(plantKey(a.name).startsWith(query)));
     results.replaceChildren(...matches.slice(0,75).map(entry=>{
@@ -4116,6 +4690,7 @@ function showVarietyPicker(plant,fromEditor=false){
       if(ref)button.append(fieldImage(ref,true));
       button.append(text);
       button.onclick=()=>{
+        if(entry.create){editEcoProfile({name:typed},plant);return;}
         $('gardenVarietyTarget').textContent=plant.name+' → '+entry.name;
         search.blur();
         results.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
@@ -4126,7 +4701,9 @@ function showVarietyPicker(plant,fromEditor=false){
       };
       return button;
     }));
-    if(!matches.length)results.textContent='No match. Try another name or enter the variety below.';
+    const personal=findProfiles(typed).filter(p=>typed||p.id);
+    if(!matches.length&&!personal.length)results.textContent='No match. Search online or create a profile.';
+    results.prepend(...personal.slice(0,8).map(p=>profileListRow(p,plant)));
     confirm.disabled=!choice;
   }
   const back=()=>fromEditor?showGardenPanel('editor','Edit plant'):showPlantCare(plant);
@@ -4161,6 +4738,7 @@ function showVarietyPicker(plant,fromEditor=false){
   if(!mobileQuery.matches)search.focus();
 }
 function applyPlantVariety(plant,choice){
+  delete plant.profileId;
   delete plant.spacingFromLibrary;
   plant.name=plant.varietyName=choice.name;
   plant.botanical=choice.botanical??'';
@@ -4653,6 +5231,13 @@ function showPlantCare(plant,returnPanel,place,mapleAction){
   const panel=$('gardenCarePanel');
   photoLayout?.disconnect();
   panel.replaceChildren();
+  const profile=ecoProfile(plant);
+  panel.append(badge(plant),planButton('Edit plant profile',()=>editEcoProfile(ecoEditSeed(plant),plants.includes(plant)?plant:null)));
+  if(profile){
+    if(profile.photo){const img=ecoImage(profile);img.className='personalPhoto';panel.append(img);}
+    for(const t of [profile.credit,profile.tip,profile.soil,profile.bloom])if(t)panel.append(planText(t));
+    if(profile.source)panel.append(ecoLink(profile.source,'Profile source ↗'));
+  }
   const [sunNeed,waterNeed]=scheduleNeeds(plant,matchedStock(plant));
   const botanical=plant.botanical||care?.profile.botanical;
   if(botanical){
@@ -4986,14 +5571,14 @@ function sunPreferences(value){
   if(preferred.includes(0))preferred.push(1);
   return preferred;
 }
-async function analyzePlantSun(plant){
+async function analyzePlantSun(plant,replacing=false){
   if(!canInspectPlantLight(plant))return;
   const [need]=scheduleNeeds(plant,matchedStock(plant));
   const preferred=sunPreferences(need);
   const point=[plant.x,plant.y],terrain=native.terrain;
   const dates=datesFor('summer',reportDate),days=dates.reduce((sum,date)=>sum+sampleWeight(date),0);
   const base=clamp(Number(plant.crownBase)||0,0,plant.height);
-  const height=plant.height>=2.5?base+(plant.height-base)*.65:0;
+  const height=!replacing&&plant.height>=2.5?base+(plant.height-base)*.65:0;
   const readings=[lightAtPlant(plant,height)];
   if(height)readings.push(lightAtPlant(plant,0));
   const box=document.createElement('div');box.className='sunReport';
@@ -5015,6 +5600,7 @@ async function analyzePlantSun(plant){
     }
   }
   const [top,ground]=readings,total=top.am+top.pm;
+  if(replacing){nativeSuggestions(plant,total);return;}
   const band=category(total),min=Math.min(...preferred),max=Math.max(...preferred);
   const verdict=!preferred.length?'Light needs unknown':band<min?'Too little sun':band>max?'More sun than preferred':'Good sun match';
   const why=!preferred.length?'Confirm the variety to compare its light needs.':
@@ -5036,13 +5622,15 @@ async function analyzePlantSun(plant){
 }
 function plantActions(plant){
   const buttons=[
+    planButton('Edit plant profile',()=>editEcoProfile(ecoEditSeed(plant),plant)),
+    planButton('Ecology & replacement',()=>plantEcology(plant)),
     planButton('Change plant',()=>showVarietyPicker(plant)),
     planButton('Move',()=>$('movePlant').click()),
     planButton('Edit details & size',()=>showGardenPanel('editor','Edit plant'))
   ];
   if(plantHighlight)buttons.push(planButton('Add another',()=>{closeGardenPanel();addAnotherGardenPlant();}));
-  buttons.push(planButton('Remove from Home',()=>{
-    if(selected===plant.id&&confirm('Remove '+plant.name+' from Home?'))removeSelectedPlant();
+  buttons.push(planButton(workingPlan?'Remove from plan':'Remove from Home',()=>{
+    if(selected===plant.id&&confirm('Remove '+plant.name+' from '+yardName()+'?'))removeSelectedPlant();
   },'danger'));
   planningSheet(plant.name,...buttons);
 }
@@ -5067,7 +5655,9 @@ function homePlantCard(plant,dimensions){
   const detail=planButton('',()=>showPlantCare(plant),'plantProfile');
   detail.id='plantProfile';
   const art=document.createElement('span');art.className='profileArt';
-  if(ref){
+  const profile=ecoProfile(plant);
+  if(profile?.photo){const img=ecoImage(profile);img.onerror=()=>art.replaceChildren(plantIcon(plant));art.append(img);}
+  else if(ref){
     const image=fieldImage(ref,true);image.loading='eager';
     image.onerror=()=>art.replaceChildren(plantIcon(plant));
     art.append(image);
@@ -5085,8 +5675,12 @@ function homePlantCard(plant,dimensions){
   if(light||water)line([light,water].filter(Boolean).join(' · '));
   const more=document.createElement('span');more.textContent='Care & details ›';more.className='careLink';copy.append(more);
   detail.append(art,copy);
-  const tip=planText(plantTip(plant,care?.profile,light),'plantTipText');
+  const tip=planText(profile?.tip||plantTip(plant,care?.profile,light),'plantTipText');
   $('gardenSummary').replaceChildren(detail,tip);
+  if(ecoFlag(plant)||ecoActive){
+    const b=planButton(ecoFlag(plant)?'Find replacements ›':'Ecology & options ›',()=>plantEcology(plant),ecoFlag(plant)?'alert':'');
+    b.id='ecoPlantButton';b.prepend(badge(plant));$('gardenSummary').insertBefore(b,tip);
+  }
 }
 
 function updateGardenCard(){
@@ -5141,7 +5735,7 @@ function updateGardenCard(){
   }else if(mode==='edit'&&plant){
     const feet=value=>Number.isFinite(+value)?Number((+value).toFixed(2)):value;
     const dimensions=feet(plant.height)+' ft tall · '+feet(plant.width)+' ft wide';
-    if(!workingPlan&&!spacingView()){
+    if((!workingPlan||ecoActive)&&!spacingView()){
       homePlantCard(plant,dimensions);return;
     }
     offerPlantCare(plant);
@@ -5343,6 +5937,7 @@ function setGardenTask(task){
   batchMapDraw(()=>applyGardenTask(task));
 }
 function applyGardenTask(task){
+  ecoActive=false;ecoPreview=null;$('ecoPreview').hidden=true;
   pickingBed=false;
   toggleOptions(false);
   if(mode==='edit')lastPlantView=rootView()?'roots':$('setbacks').checked?'space':'plants';
@@ -5417,7 +6012,7 @@ $('spaceOptions').onclick=()=>{
   toggleOptions(false);toggleGardenMenu(false);
   showGardenPanel('clearanceField','Planting Guide');
 };
-$('gardenHome').onclick=()=>chooseWorkspace('edit');
+$('gardenHome').onclick=()=>ecoActive?ecologyMode(false):chooseWorkspace('edit');
 $('gardenLight').onclick=()=>chooseWorkspace('study');
 $('gardenPlants').onclick=()=>{
   $('mySearch').value='';showGardenPanel('myPlants','Plants in your garden');
@@ -5806,11 +6401,12 @@ function refreshPlanRows(){
 }
 function updatePlanUI(){
   if(!gardenView)return;
+  ecoToolbar();
   const inPlan=!!workingPlan;
   $('yardPicker').textContent=(inPlan?'Plan · ':'')+yardName()+' ▾';
   $('yardPicker').title=yardName()+' · Home and plans';
   $('gardenUI').classList.toggle('inPlan',inPlan);
-  const mapEdit=inPlan&&mode==='edit'&&!spacingView()&&!pending&&!movingPlant&&tool==='select';
+  const mapEdit=inPlan&&!ecoActive&&mode==='edit'&&!spacingView()&&!pending&&!movingPlant&&tool==='select';
   $('planTools').hidden=!mapEdit||!!selected||!!plantHighlight||recentRemoval||!$('gardenOptions').hidden;
   $('planCount').textContent='Changes · '+layoutRows.length;
   const h=planTimeline(workingPlan);
@@ -5857,6 +6453,11 @@ function reviewPlan(rows){
       const next=structuredClone(homeYard);
       for(const r of rows)replaceRecord(next,r,r.next);
       if(!validLayouts([{...workingPlan,work:next}],plantLimit)){alert('Cannot apply. Check the 3,000 plant limit and site geometry.');return;}
+      for(const r of rows)if(r.plant){
+        const prior=home.get(r.key);
+        if(prior&&!r.next&&!prior.neighbor)eventEco(prior,'removed');
+        if(!prior&&r.next?.replacementFor)eventEco(r.next,'planted');
+      }
       homeYard=next;
       for(const r of rows)replaceRecord(workingPlan.base,r,r.next);
       const done=rows.length===layoutRows.length;
@@ -5918,7 +6519,7 @@ function stopTrial(){
 function showTrial(){
   const p=trialPlant();if(!p)return;
   const name=p.varietyName||p.name;
-  const title=yardName()+' · '+name;
+  const title=yardName()+' · '+name+(ecoFlag(p)?' · '+ecoLabel(p)+' in Georgia':'');
   const button=$('placeConfirm');
   $('trialActions').hidden=false;
   button.textContent=movingPlant?'Move plant':workingPlan?'Add to plan':'Plant in Home';
@@ -5997,6 +6598,7 @@ function endTrial(e){
 }
 function plantTrial(){
   if(!trialPoint||$('placeConfirm').disabled||!trialPlant())return;
+  if(pending&&ecoFlag(pending)&&!confirm(ecoLabel(pending)+' in Georgia. Record this plant anyway?'))return;
   const point=trialPoint;
   if(pending&&!roomForPlant(plants))return;
   stopTrial();
@@ -6093,6 +6695,7 @@ function planDrawing(){
     planButton('Edit site features',()=>$('gardenSite').click()));
 }
 function initPlanner(){
+  ecoSetup();
   $('yardPicker').onclick=$('gardenPlans').onclick=planList;
   $('planCount').onclick=showPlanChanges;
   $('planUndo').onclick=()=>restorePoint(planTimeline(workingPlan).at-1);

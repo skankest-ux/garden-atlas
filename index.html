@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=6fa3042b58b8">
+<link rel="stylesheet" href="style.css?v=9d5998e583ea">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="leaf-16.png">
@@ -13,10 +13,10 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=23122da715ad">
+<link rel="modulepreload" href="app.js?v=d7785997cbdb">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://cdn.shopify.com/s/files/1/0629/8422/4991/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://api.inaturalist.org https://servescape.com https://raw.githubusercontent.com/skankest-ux/garden-atlas/plant-reference/; img-src 'self' blob: data: https://cdn.shopify.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 </head>
 <body class="garden-view pages-locked">
 <form id="pagesSignin" class="checking">
@@ -52,6 +52,7 @@
     <button id="gardenMeasure">Measure</button>
     <button id="gardenSchedule">Plant schedule</button>
     <button id="gardenPlans">Home and plans</button>
+    <button id="ecoMenu">Ecology map</button><button id="ecoLibrary">Plant library</button>
     <button id="gardenSite">Edit paths and ground covers</button>
     <hr>
     <button id="gardenTools">All tools</button>
@@ -146,15 +147,18 @@
       <div><button id="planCount">Changes</button><button data-compare="add">Added</button><button data-compare="remove">Removed</button><button id="planHistory">History</button></div>
       <div><button id="planPlant" class="primary">＋ Plant</button><button id="planDraw">Draw</button><button id="planFurniture">Furniture</button><button id="planUndo" aria-label="Undo" title="Undo">↶</button><button id="planRedo" aria-label="Redo" title="Redo">↷</button><button id="planViewTools" aria-label="View settings" title="View settings">☰</button></div>
     </div>
+    <div class="garden-paper" id="ecoBar" hidden><button id="ecoFilter">All</button><button id="ecoResults">List</button><button id="ecoProgress">Progress</button><button id="ecoClose" aria-label="Exit ecology">×</button></div>
     <nav id="gardenBar" class="garden-paper" aria-label="Map views">
       <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7C6 14 3 11 3 5q9 0 9 9Zm0 0C12 7 15 4 22 3q0 10-10 11Z"/></svg>Plants</button>
       <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sun</button>
       <button id="gardenWater" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 4.8 11 4.8 15a7.2 7.2 0 0 0 14.4 0C19.2 11 14 6 12 2Z"/><path d="M8.5 15a3.5 3.5 0 0 0 3.5 3.5"/></svg>Water</button>
+      <button id="gardenEco" aria-pressed="false">Ecology</button>
       <button id="gardenTaskTools" hidden></button>
       <button id="gardenSettings" aria-label="View settings" title="View settings" aria-controls="gardenOptions" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
     </nav>
   </div>
   <button id="gardenReveal" hidden>Show controls</button>
+  <button id="ecoPreview" hidden></button>
   <dialog id="gardenDialog" aria-labelledby="gardenTitle">
     <div class="garden-flex"><h2 id="gardenTitle"></h2><button id="gardenClose" aria-label="Close">×</button></div>
     <div id="gardenBody"></div>
@@ -197,6 +201,7 @@
   <section id="gardenVarietyPanel" hidden>
     <p id="gardenVarietyTarget" class="muted"></p>
     <form class="plantLookup" role="search" autocomplete="off"><label class="field">Name or ServeScape link<input id="gardenVarietySearch" type="search" name="plant-variety-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Common or botanical name"></label></form>
+    <button type="button" id="ecoChange">Search online or create profile</button>
     <div id="gardenVarietyResults" class="plant-results" role="group" aria-label="Matching plant varieties"></div>
     <details class="garden-extra" id="gardenCustomVariety">
       <summary>Enter a different plant</summary>
@@ -331,7 +336,7 @@
           <select id="fieldLight" aria-label="Light preference"><option value="">Any light</option><option>Full sun</option><option>Part sun</option><option>Part shade</option><option value="Dappled">Dappled</option><option>Deep shade</option></select>
           <select id="fieldSoil" aria-label="Soil condition"><option value="">Any soil</option><option value="clay">Clay</option><option value="dry">Dry spells</option><option value="wet">Wet spells</option><option value="flood">Flooding</option><option value="moist">Moist</option></select>
         </div><div class="field-status"><span id="fieldCount" aria-live="polite"></span><button type="button" id="fieldClear">Reset</button></div>
-        <div id="results" class="plant-results"></div><div class="actions"><button id="placeLibrary" hidden>Place another</button><button id="custom">+ Custom plant</button></div><p class="muted" id="placement" aria-live="polite"></p>
+        <div id="results" class="plant-results"></div><div class="actions"><button id="placeLibrary" hidden>Place another</button><button id="lookupPlant">Search online</button><button id="custom">+ Create profile</button></div><p class="muted" id="placement" aria-live="polite"></p>
       </div></details>
       <details class="dock-section" id="editor" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14M9 5v4m6 6v4m-4-9v4"/></svg><span>Plant properties</span></summary><div class="dock-body"><button id="movePlant" class="mobile-only" hidden>Move on map</button><button id="undoDelete" disabled>Undo removal</button><label class="field">Select a plant<select id="plantList"></select></label><form id="details"></form></div></details>
       <details class="dock-section" id="spotPanel" open><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 3v5m0 8v5M3 12h5m8 0h5"/></svg><span>Site inspector</span></summary><div class="dock-body" id="spot"><p class="muted">Click inside the lot to see morning and afternoon sun.</p></div></details>
@@ -408,6 +413,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=423bc2cc9ac4"></script>
+<script type="module" src="pages-entry.js?v=fbd932197d8d"></script>
 </body>
 </html>
