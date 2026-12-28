@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=4237b055fa52">
-<link rel="modulepreload" href="app.js?v=592b6480ee4a">
+<link rel="stylesheet" href="style.css?v=96e9e7b5bece">
+<link rel="modulepreload" href="app.js?v=5d66bc15f030">
 <script src="scrypt.js" defer></script>
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://cdn.shopify.com/s/files/1/0629/8422/4991/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -23,8 +23,8 @@
   <p role="status" aria-live="polite">Opening your garden…</p>
 </form>
 <div id="gardenUI">
-  <div id="gardenLibrary" class="garden-paper"><button id="gardenPlants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
-      <button id="gardenAdd" aria-label="Add plant" title="Add plant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></div>
+  <div id="gardenLibrary" class="garden-paper"><button id="yardPicker" aria-haspopup="dialog">Home ▾</button><button id="gardenPlants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
+      <button id="gardenAdd" aria-label="Add" title="Add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></div>
   <div id="plantLens" class="garden-paper" hidden>
     <select id="plantSeason" aria-label="Plant season">
       <option value="spring">Spring</option><option value="summer" selected>Summer</option>
@@ -43,7 +43,7 @@
   <div id="gardenMenu" class="garden-paper" hidden>
     <button id="gardenMeasure">Measure</button>
     <button id="gardenSchedule">Plant schedule</button>
-    <button id="gardenPlans">Plan a new layout</button>
+    <button id="gardenPlans">Home and plans</button>
     <button id="gardenSite">Edit paths and ground covers</button>
     <hr>
     <button id="gardenTools">All tools</button>
@@ -64,6 +64,12 @@
       <button id="restoreRoots" hidden></button>
     </div>
     <div id="gardenCard" class="garden-paper" hidden>
+      <div id="pieceActions" hidden><button id="pieceSize">Size</button><button id="pieceTurn">Rotate 90°</button><button id="pieceDelete">Remove</button></div>
+      <div id="trialActions" hidden>
+        <strong id="trialName"></strong>
+        <button id="trialCancel">Cancel</button><button id="trialReason">Why?</button><button id="placeConfirm" class="primary">Plant in Home</button>
+      </div>
+      <div id="planItemActions" hidden><button id="cardMove">Move</button><button id="cardRemove">Remove</button><button id="markSelected" class="primary">Mark planted</button></div>
       <div id="measureChoices" role="group" aria-label="Measure" hidden>
         <button type="button" id="measureDistance" aria-pressed="true">Distance</button>
         <button type="button" id="measureArea" aria-pressed="false">Area</button>
@@ -127,6 +133,11 @@
     <button id="viewSummary" class="garden-paper" title="View settings" hidden><span></span><i></i><span></span></button>
       <label class="garden-flex garden-scrubber garden-paper" id="gardenTimeRow" hidden><input id="gardenTime" aria-label="Atlanta time" type="range"><output id="gardenClock" for="gardenTime"></output></label>
 
+    <button class="garden-paper" id="planExitSite" hidden>Done editing site</button>
+    <div id="planTools" class="garden-paper" hidden>
+      <div><button data-compare="all">Plan</button><button data-compare="add">＋ Added</button><button data-compare="remove">− Removed</button></div>
+      <div><button id="planPlant" class="primary">＋ Plant</button><button id="planDraw">Draw</button><button id="planCount">Changes</button><button id="planUndo" aria-label="Undo" title="Undo">↶</button><button id="planViewTools" aria-label="View settings" title="View settings">☰</button></div>
+    </div>
     <nav id="gardenBar" class="garden-paper" aria-label="Map views">
       <button id="gardenHome" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7C6 14 3 11 3 5q9 0 9 9Zm0 0C12 7 15 4 22 3q0 10-10 11Z"/></svg>Plants</button>
       <button id="gardenLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sun</button>
@@ -161,7 +172,7 @@
     </div>
     <div class="actions"><button id="gardenSyncExport">Export this device</button><button id="gardenServerExport">Export GitHub copy</button></div>
   </section>
-  <section id="guideInfo" hidden><p id="guideDetail"></p></section>
+  <section id="planningSheet" hidden></section><section id="guideInfo" hidden><p id="guideDetail"></p></section>
   <section id="gardenRotationPanel" hidden>
     <div class="garden-flex" id="mapSize"><button id="sizeDown" aria-label="Zoom out">−</button><button id="sizeFit">Fit to screen</button><button id="sizeNorth">True north</button><button id="sizeUp" aria-label="Zoom in">+</button></div>
     <div id="mapPan" role="group" aria-label="Pan map">
@@ -176,13 +187,14 @@
   </section>
   <section id="gardenVarietyPanel" hidden>
     <p id="gardenVarietyTarget" class="muted"></p>
-    <label class="field">Find a variety<input id="gardenVarietySearch" type="search" placeholder="Common or botanical name"></label>
+    <label class="field">Name or ServeScape link<input id="gardenVarietySearch" type="search" placeholder="Common or botanical name"></label>
     <div id="gardenVarietyResults" class="plant-results" role="group" aria-label="Matching plant varieties"></div>
     <details class="garden-extra" id="gardenCustomVariety">
       <summary>Enter a different plant</summary>
       <label class="field">Plant or cultivar name<input id="gardenCustomVarietyName" maxlength="100"></label>
       <label class="field">Botanical name (optional)<input id="gardenCustomVarietyBotanical" maxlength="120"></label>
     </details>
+    <label class="field"><span id="changeContext"></span><select id="changeScope"></select></label>
     <div class="actions">
       <button id="gardenVarietyBack" type="button">Back</button>
       <button id="gardenVarietyConfirm" class="primary" type="button" disabled>Link variety</button>
@@ -225,7 +237,8 @@
       <button type="button" class="mobile-only" id="mapSelection" hidden></button>
       <div class="mobile-only" id="mapInstruction" hidden><span id="mapInstructionText" role="status"></span><button type="button" id="cancelMapAction">Cancel</button></div>
       <div class="site-draw-hud floating-panel" id="siteDrawHud" hidden>
-        <span aria-live="polite" id="siteDrawHint"></span>
+                <div id="cornerTools" hidden><button id="cornerOne">Smooth this corner</button><button id="roundAll">Smooth all</button><button id="sharpAll">Sharp all</button></div>
+<span aria-live="polite" id="siteDrawHint"></span>
         <div class="actions"><button type="button" id="siteBackPoint">Undo point</button><button type="button" id="siteCancelDraw">Cancel</button><button type="button" class="primary" id="siteFinishDraw">Finish</button></div>
       </div>
       <div class="trace-hud"><span id="traceInfo"></span><button id="clearTrace" hidden aria-label="Clear tree trace">×</button></div><div id="busy" aria-live="polite"></div>
@@ -303,7 +316,7 @@
         <div class="actions"><button id="placeInventory" class="mobile-only" hidden>Place on map</button><button id="assignPlant" hidden>Identify selected symbol</button><button id="clearHighlight" hidden>Clear highlight</button></div>
       </div></details>
       <details class="dock-section" id="palette" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v15H4zm5 0h5v15H9zm5 1 4-1 3 14-4 1z"/></svg><span>Plant Library</span></summary><div class="dock-body">
-        <label class="field" for="search">Find a new plant</label><input id="search" type="search" placeholder="Name, flower color, butterfly…">
+        <label class="field" for="search">Plant name or ServeScape link</label><input id="search" type="search" placeholder="Name, flower color, butterfly…">
         <div id="fieldFilters">
           <select id="fieldType" aria-label="Plant type"><option value="">All plants</option><option value="tree">Trees</option><option value="shrub">Shrubs</option><option value="perennial">Flowers &amp; herbs</option><option value="grass">Grasses &amp; sedges</option><option value="fern">Ferns</option><option value="mass">Ground covers</option><option value="evergreen">Evergreens</option><option value="pollinators">Pollinators</option></select>
           <select id="fieldLight" aria-label="Light preference"><option value="">Any light</option><option>Full sun</option><option>Part sun</option><option>Part shade</option><option value="Dappled">Dappled</option><option>Deep shade</option></select>
@@ -386,6 +399,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=41b6b549bd40"></script>
+<script type="module" src="pages-entry.js?v=55679afe8a24"></script>
 </body>
 </html>

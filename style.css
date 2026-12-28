@@ -1307,6 +1307,98 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #measureChoices [aria-pressed=true] {background:#20513d;color:#fffef5}
 #gardenUI #measureChoices #removeArea {background:transparent;color:#934831}
 #gardenUI #measureChoices:not([hidden]) ~ #gardenDismiss {display:none}
+
+#gardenUI #yardPicker{background:#ebf2e6;max-width:min(42vw,215px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;padding:0 11px;font-size:14px}
+#gardenUI.inPlan #yardPicker{background:#f9e7bc;color:#654316}
+#gardenUI #gardenLibrary #gardenPlants{width:39px;font-size:0;gap:0;padding:0;justify-content:center}
+#gardenUI #gardenPlants svg{flex:none}
+#gardenUI #planTools{padding:5px;width:min(430px,calc(100vw - var(--safe-left) - var(--safe-right)));border-radius:20px}
+#planTools>div,#planItemActions,#pieceActions,#cornerTools,.planRow{display:flex;gap:4px;align-items:center}
+#planTools>div+div{margin-top:4px;border-top:1px solid #e1e7dc;padding-top:4px}
+#gardenUI #planTools button,#gardenUI #planItemActions button,#gardenUI #pieceActions button,#gardenUI #trialActions button{flex:auto;padding:0 9px;min-height:43px;font-size:14px;white-space:nowrap}
+#gardenUI #planTools [aria-pressed=true]{background:#1e503e;color:white}
+#gardenUI #planTools [data-compare=remove][aria-pressed=true]{background:#90442f}
+#gardenUI #planTools :is(#planUndo,#planViewTools){font-size:20px;flex:0 0 42px}
+#gardenUI #planTools:not([hidden])~#gardenBar,#gardenUI #gardenBottom:has(#trialActions:not([hidden]),#pieceActions:not([hidden])) #gardenBar,#gardenUI.inPlan #gardenBottom:has(#planItemActions:not([hidden])) #gardenBar{display:none!important}
+#gardenUI #gardenBottom:has(#gardenOptions:not([hidden])) #planTools{display:none}
+#gardenUI.inPlan :is(#myPlantSchedule,#myMaples,#gardenSchedule){display:none!important}
+#gardenUI #gardenCard:has(:is(#trialActions,#planItemActions,#pieceActions):not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:11px 13px;width:min(460px,100%);margin:0 auto}
+#gardenUI #gardenCard :is(#planItemActions,#pieceActions){grid-column:1/-1;grid-row:3}
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions{grid-row:2;grid-column:1/-1;display:flex;flex-wrap:wrap}
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions button{padding:6px;flex:auto;min-height:41px}
+#gardenUI #gardenCard #gardenDismiss{grid-row:1;grid-column:2}
+#gardenUI #gardenCard:has(#trialActions:not([hidden])) :is(#gardenDismiss,#gardenCardActions,#spacingReadout){display:none!important}
+#gardenUI #gardenCard:has(#trialActions:not([hidden])){display:flex;flex-direction:column;align-items:stretch;min-width:min(355px,90vw)}
+#gardenUI #trialActions{display:flex;gap:6px;order:2;align-items:center;flex-wrap:wrap}
+#trialName{width:100%;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gardenUI #gardenCard #trialActions #placeConfirm{flex:2}
+#gardenUI :is(#cardMove,#pieceSize,#pieceTurn,#trialReason,#planDraw){background:#ebf2e6;color:#214e3d}
+#gardenUI :is(#cardRemove,#pieceDelete){background:#faece5;color:#963b2a}
+#gardenUI #gardenCard:has(#pieceActions:not([hidden])) #gardenCardActions{grid-row:2;grid-column:1/-1}
+#gardenUI #gardenCard:has(#pieceActions:not([hidden])) #gardenAction{width:100%}
+#planningSheet{display:grid;gap:9px;padding:2px}
+#planningSheet button,#cornerTools button{border:0;border-radius:14px;background:#edf2e8;color:#244839;font:600 14px "Segoe UI",sans-serif;min-height:44px;padding:9px 12px}
+#planningSheet .primary{background:#20513d;color:#fffef7}
+#planningSheet .planLine,#results .planLine{display:grid;align-items:center;text-align:left;gap:3px;background:#f2f5ec;border-radius:15px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
+#planningSheet .planLine strong{font-size:16px}
+#planningSheet .planLine small,#results .planLine small{font-size:13px;color:#52675a;font-weight:400}
+.planLine:has(img){grid-template-columns:54px minmax(0,1fr)}.planLine img{grid-row:1/3}
+#planningSheet .planRow .planLine{flex:1}
+#planningSheet .planRow button:not(.planLine){padding-inline:10px}
+#planningSheet .danger{background:#faeae4;color:#913e27}
+.planText,.planDest{font-size:14px;line-height:1.45;margin:4px 0;color:#465f50}
+.planDest{font-size:17px;font-weight:650}
+.pieceGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pieceGrid canvas{height:49px;width:90px;max-width:100%;justify-self:center}
+#gardenVarietyPanel .result img{width:44px;height:44px;object-fit:cover;border-radius:10px;flex:none}
+#gardenUI #planExitSite{background:#fffef7;border-radius:20px}
+#cornerTools{flex-wrap:wrap;justify-content:center}
+#cornerTools button{padding:6px 10px;min-height:40px}
+#siteDrawHud:has(#cornerTools:not([hidden])){flex-wrap:wrap;max-width:min(95vw,490px);width:max-content;justify-content:center}
+@media(max-width:630px){#gardenUI #yardPicker{max-width:calc(100vw - 263px);padding:0 7px;font-size:13px}#gardenUI.inPlan #yardPicker{max-width:calc(100vw - 205px)}#gardenUI.inPlan #gardenLibrary #gardenPlants{display:none}#gardenUI #planTools button{padding:0 6px;font-size:13px}#gardenUI #planTools :is(#planUndo,#planViewTools){flex-basis:35px}}
+@media(max-width:365px){#gardenUI #gardenLibrary #gardenPlants{width:31px}#gardenUI #yardPicker{max-width:calc(100vw - 229px)}#gardenUI #planTools button{padding:0 4px;font-size:12px}#gardenUI #planTools :is(#planUndo,#planViewTools){flex-basis:31px}}
+@media(max-height:530px) and (min-width:600px){#gardenUI #gardenBottom:has(:is(#trialActions,#planTools,#pieceActions,#planItemActions):not([hidden])){left:var(--safe-left);transform:none;bottom:var(--safe-bottom);width:330px}#gardenUI #gardenBottom #gardenCard:has(:is(#pieceActions,#trialActions,#planItemActions):not([hidden])){max-height:calc(100dvh - 80px);overflow:auto;min-width:0}}
+
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions button{min-height:44px!important;background:#ecf1e7;color:#24533f;font-size:13px}
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions #gardenAction{background:#dcebdc;color:#164832}
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions #gardenSunHere{background:#f5ebd6;color:#77501b}
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions button:nth-last-child(1):nth-child(4){font-weight:650}
+#gardenUI #planItemActions button,#gardenUI #pieceActions button,#gardenUI #trialActions button{min-height:44px}
+#gardenUI #gardenCard:has(#markSelected[hidden]) #planItemActions #cardMove{background:#20513d;color:#fffef7}
+#gardenUI #gardenCard:has(#markSelected:not([hidden])) #planItemActions #markSelected{background:#20513d;color:white}
+#gardenUI #planItemActions #cardRemove{background:#f8ede5;color:#84381e}
+#gardenUI #planItemActions button{white-space:normal}
+#planningSheet .planLine{justify-content:stretch;justify-items:start}
+#planningSheet .planLine strong{font-weight:600}
+#planningSheet .pieceGrid button.planLine{justify-items:center}
+#gardenUI #planExitSite{padding-inline:15px}
+body.garden-view #siteDrawHud:not([hidden]){top:auto;bottom:var(--safe-bottom);max-width:calc(100vw - var(--safe-left) - var(--safe-right));width:min(400px,95vw);border-radius:19px;background:#fffef7fa;padding:10px 12px;font-size:14px;color:#234738;box-shadow:0 3px 12px #213a3426;display:grid;gap:7px;justify-content:stretch;max-height:65dvh;overflow:auto}
+body.garden-view #siteDrawHud .actions,body.garden-view #siteDrawHud #cornerTools{display:flex;align-items:stretch;gap:5px;flex-wrap:wrap}
+body.garden-view #siteDrawHud button{font-size:13px;min-height:44px;flex:1 1 auto;padding:5px 8px;line-height:1.25;border-radius:13px}
+body.garden-view #siteDrawHud #cornerTools button{background:#e6efe0;color:#1a503c;border:0}
+body.garden-view #siteDrawHint{font-size:13px;line-height:1.35}
+body.garden-view:has(#siteDrawHud:not([hidden])) #gardenBottom{display:none!important}
+@media(max-height:530px) and (min-width:600px){body.garden-view #siteDrawHud:not([hidden]){width:300px}#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions{display:flex;flex-wrap:wrap}}
+#gardenUI #planTools button:disabled{opacity:.45}
+#gardenUI #planTools [data-compare=remove][aria-pressed=true]{background:#914129;color:white}
+#gardenUI #trialActions button:disabled{background:#e6ebe1;color:#53665a}
+#gardenUI #gardenCard #trialName{min-width:0}
+#gardenUI #gardenCard:has(#trialActions:not([hidden])) .garden-card-copy{min-width:0;width:100%}
+#gardenUI #gardenCard:has(#trialActions:not([hidden])) #gardenSummary small{max-height:5.4em;overflow:auto}
+#gardenUI #gardenCard:has(#pieceActions:not([hidden])) #gardenCardActions{display:flex}
+#gardenUI #gardenCard:has(#pieceActions:not([hidden])) #gardenCardActions #gardenAction{width:100%}
+@media(max-width:365px){#gardenUI #planItemActions button,#gardenUI #trialActions button{padding-inline:6px;font-size:13px}}
+
+body.garden-view:has(#siteDrawHud:not([hidden])) #toast{top:calc(var(--safe-top) + 63px);bottom:auto;max-width:60vw}
+#gardenUI #gardenBody #results .planLine{height:auto;min-height:80px;white-space:normal;overflow-wrap:anywhere;justify-content:stretch;width:100%}
+#gardenUI #gardenBody #results .planLine:has(img){grid-template-columns:54px minmax(0,1fr);gap:6px}
+#gardenUI #gardenBody #results .planLine small{white-space:normal;overflow:visible;display:block}
+#gardenUI #gardenBody #results:has(.planLine){display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#gardenUI #gardenBody #results:has(.planLine) .planLine img{width:50px;height:50px;border-radius:10px;object-fit:cover}
+#gardenUI #gardenBody #results:has(.planLine) .planLine strong{font-weight:600}
+#gardenUI #gardenBody #results:has(.planLine) .planLine :is(small,strong){max-width:100%;min-width:0}
+
 body.pages-locked {
   display:grid;
   place-items:center;

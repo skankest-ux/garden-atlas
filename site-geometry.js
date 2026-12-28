@@ -4,13 +4,13 @@ import {lot} from './site.js';
 import {inside} from './solar.js';
 
 export const siteKinds = {
-  grass:'Grass', chips:'Wood chips', ivy:'Ivy', soil:'Soil', bed:'Planting bed',
+  trail:'Gravel path', furniture:'Furniture', grass:'Grass', chips:'Wood chips', ivy:'Ivy', soil:'Soil', bed:'Planting bed',
   concrete:'Concrete', gravel:'Gravel', deck:'Wood decking', roof:'Building',
   fence:'Fence', edge:'Plan outline', road:'Road', ground:'Site surface'
 };
 export const groundKinds = new Set(['grass','chips','ivy','soil','bed']);
-export const drawKinds = ['grass','chips','ivy','soil','bed','concrete','gravel','deck','roof','fence'];
-export const lineKinds = new Set(['fence','road']);
+export const drawKinds = ['trail','grass','chips','ivy','soil','bed','concrete','gravel','deck','roof','fence'];
+export const lineKinds = new Set(['fence','road','trail']);
 
 function roundedBed(points) {
   return points.flatMap((point,index)=>{
@@ -98,6 +98,8 @@ export function validSiteChanges(changes){
   return Object.entries(changes).every(([id,f])=>{
     if(!/^[a-z0-9-]{1,90}$/.test(id)||id==='constructor'||id==='prototype')return false;
     if(f===null)return hasSiteGeometry(id);
+    if(f?.kind==='furniture'&&(!f.box||!['x','y','w','h','angle'].every(k=>Number.isFinite(f.box[k]))||f.box.w<.25||f.box.h<.25||f.box.w>250||f.box.h>250||typeof f.piece!=='string'))return false;
+    if(f?.corners!==undefined&&(!Array.isArray(f.corners)||!f.corners.every(r=>Array.isArray(r)&&r.every(v=>typeof v==='boolean'))))return false;
     return f&&Object.hasOwn(siteKinds,f.kind)&&typeof f.name==='string'&&f.name.trim().length>0&&f.name.length<=90&&
       Array.isArray(f.paths)&&f.paths.length>0&&f.paths.length<=60&&f.paths.every(ring=>
         Array.isArray(ring)&&ring.length>=(lineKinds.has(f.kind)?2:3)&&ring.length<=5000&&
