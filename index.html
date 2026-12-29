@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=5199465e9f66">
+<link rel="stylesheet" href="style.css?v=e8e3fb2a107d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="leaf-16.png">
@@ -13,11 +13,11 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=d6394729e719">
+<link rel="modulepreload" href="app.js?v=a3536f7c687a">
 <link rel="modulepreload" href="plant-care.js?v=1440f7a3ff55">
 <link rel="modulepreload" href="flora.js?v=0c58ca934932">
 <link rel="modulepreload" href="maples.js?v=66f420822833">
-<link rel="modulepreload" href="solar.js?v=1e60c194a501">
+<link rel="modulepreload" href="solar.js?v=1e09b0b02ecc">
 <link rel="modulepreload" href="botanical.js?v=7cd9f529d6e5">
 <link rel="modulepreload" href="plant-recipes.js?v=87a82064b855">
 <link rel="preload" as="fetch" crossorigin href="garden-start.bin?v=684874d68451">
@@ -38,7 +38,7 @@
   <p role="status" aria-live="polite">Opening your garden…</p>
 </form>
 <div id="gardenUI">
-  <div id="gardenLibrary" class="garden-paper"><button id="yardPicker" aria-haspopup="dialog">Home ▾</button><button id="gardenPlants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
+  <div id="gardenLibrary" class="garden-paper"><button id="yardPicker" aria-haspopup="dialog">Home ▾</button><button id="gardenPlants" title="My plants" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h14l-2 8H7ZM12 13V8m0 2C6 10 4 7 4 4c5 0 8 2 8 6Zm0-2c0-4 3-6 8-6 0 4-3 6-8 6Z"/></svg>My plants</button>
       <button id="gardenAdd" aria-label="Add" title="Add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></div>
   <div id="plantLens" class="garden-paper" hidden>
     <select id="plantSeason" aria-label="Plant season">
@@ -93,7 +93,7 @@
         <button type="button" id="removeArea" hidden>Remove</button>
       </div>
       <div class="garden-card-copy"><div id="gardenSummary" aria-live="polite"></div><div id="spacingReadout" hidden></div><button id="rootPreview" hidden></button><div id="gardenPreferredLight" hidden></div></div>
-      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Analyze</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button><button id="gardenChange" hidden>Change</button><button id="undoHomeItem" hidden>Undo</button></div>
+      <div id="gardenCardActions"><button id="gardenPlantCare" hidden>Care &amp; details</button><button id="gardenSunHere" hidden>Analyze</button><button id="gardenAddAnother" hidden>Add another</button><button id="gardenAction"></button><button id="gardenChange" title="Change plant variety" hidden>Change</button><button id="undoHomeItem" hidden>Undo</button></div>
       <button id="gardenDismiss" aria-label="Dismiss">×</button>
     </div>
     <div id="guideTools" class="garden-paper" hidden>
@@ -130,11 +130,11 @@
       <select id="gardenWindow" aria-label="Time of day"><option value="both">All day</option><option value="am">Morning</option><option value="pm">Afternoon</option></select>
     </div>
     <div class="garden-flex" id="gardenDateRow"><input type="date" id="gardenDate" aria-label="Study date"><button id="gardenToday">Today</button></div>
+    <label class="garden-flex garden-scrubber" id="dayScrubber"><span>Day of year</span><input id="gardenDateScrub" type="range" min="0"></label>
     <div id="gardenShadowTimeline" hidden>
-      <label class="garden-flex garden-scrubber"><span>Day of year</span><input id="gardenDateScrub" type="range" min="0"></label>
       <details id="gardenSunPosition"><summary id="gardenSunAngle"></summary><p id="gardenFenceLength"></p></details>
     </div>
-    <div id="gardenKey"><div class="garden-flex"><span>Deep shade</span><span>Full sun</span></div><div id="gardenSpectrum"></div></div>
+    <div id="gardenKey"><div class="garden-flex"><span>Deep shade</span><span>Full sun</span></div><div id="gardenSpectrum"></div><div id="sunTicks" aria-label="Equivalent hours of light"><span>0 h</span><span>½ h</span><span>2 h</span><span>6 h</span><span>10+</span></div></div>
   </section>
 
       <section id="waterControls" hidden>
@@ -328,8 +328,8 @@
         </div>
       </details>
       <details class="dock-section" id="myPlants" hidden><summary><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l-2 11H8L6 9Zm6 0V4m0 3c1-3 3-4 6-4-1 3-3 4-6 4Zm0 1C11 5 9 4 6 4c1 3 3 4 6 4Z"/></svg><span>My Plants</span></summary><div class="dock-body">
-        <div id="gardenPlantIntro"><p>Choose a plant to see where it’s growing.</p><div class="garden-flex"><button type="button" id="myMaples">My Maples</button><button type="button" id="myPlantSchedule">Plant schedule</button><button type="button" id="gardenNewPlant">+ Add new</button></div></div>
-        <form class="plantLookup" role="search" autocomplete="off"><label class="field">Search my plants<input id="mySearch" type="search" name="garden-plants-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Plant name"></label></form>
+        <div id="gardenPlantIntro"><div class="garden-flex"><button type="button" id="myMaples" aria-label="My Maples">Maples</button><button type="button" id="myPlantSchedule" aria-label="Plant schedule">Schedule</button><button type="button" id="gardenNewPlant" aria-label="Add a new plant">+ Add</button></div></div>
+        <form class="plantLookup" role="search" autocomplete="off"><label class="field"><input aria-label="Search my plants" id="mySearch" type="search" name="garden-plants-query" autocomplete="off" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="Plant name"></label></form>
         <div class="plant-filters">
           <label class="field">Sort by<select id="myPlantSort"></select></label>
           <label class="field">Type<select id="myPlantType"></select></label>
@@ -339,7 +339,7 @@
           <button type="button" data-plant-map="on" aria-pressed="false">On map</button>
           <button type="button" data-plant-map="off" aria-pressed="false">Off map</button>
         </div>
-        <div id="myResults" class="plant-results"></div>
+        <div id="myCount" role="status"></div><div id="myResults" class="plant-results"></div>
         <p class="muted" id="plantMatch" aria-live="polite"></p>
         <div class="actions"><button id="placeInventory" class="mobile-only" hidden>Place on map</button><button id="assignPlant" hidden>Identify selected symbol</button><button id="clearHighlight" hidden>Clear highlight</button></div>
       </div></details>
@@ -427,6 +427,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=0162d852b5f9"></script>
+<script type="module" src="pages-entry.js?v=eed6593001ce"></script>
 </body>
 </html>

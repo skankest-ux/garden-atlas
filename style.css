@@ -1295,7 +1295,7 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI #gardenCarePanel .maple-tabs button[aria-pressed=true] {color:#fffdf6;background:#20513d;border-radius:10px}
 #gardenCarePanel .maple-care p {font-size:14px;line-height:1.55;margin:11px 0;color:#364d41}
 .maple-care a {font-size:13px;color:#20513d}
-@media(max-width:366px){#gardenUI #gardenPlantIntro .garden-flex #gardenNewPlant {flex-basis:100%}}
+
 
 
 #gardenCarePanel .maple-summary {font-size:14px;line-height:1.45;border-left:3px solid #b76a42;padding:3px 10px;margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1549,6 +1549,131 @@ form.plantLookup{display:contents}
 #gardenUI #gardenCard.historyCard #gardenCardActions button{flex:1;min-height:44px}
 #gardenUI #gardenCard.historyCard #undoHomeItem{background:#f4e9df;color:#793d25}
 #planningSheet .historyDay{font-size:14px;margin:10px 2px 0;color:#365841}
+/* Keep the map primary and make controls readable in sun. */
+#gardenUI :is(button,input,textarea,select,summary):focus-visible{
+  outline:3px solid #125a45;outline-offset:-3px;box-shadow:inset 0 0 0 4px #fffef6
+}
+#gardenUI .garden-paper{border:1px solid #ffffffc4;box-shadow:0 1px 3px #19372a12,0 6px 20px #213c2c1b}
+#gardenUI button:not(:disabled):active{box-shadow:inset 0 0 0 40px #122f2418}
+#gardenUI #gardenZoom button,#gardenUI #gardenLibrary button,#gardenUI #gardenLibrary #gardenAdd,
+#gardenUI #gardenTopTools button,#gardenUI #gardenBar button,#gardenUI #gardenOptions button,
+#gardenUI #gardenBottom :is(#gardenDismiss,#viewSummary,#gardenTimeRow),#gardenUI #gardenClose{min-height:44px}
+#gardenUI #gardenClose,#gardenUI #gardenDismiss{min-width:40px;border-radius:24px;color:#214638}
+#gardenUI #gardenLibrary :is(#gardenPlants,#gardenAdd),#gardenUI #gardenZoom button{width:44px}
+#gardenUI #gardenLibrary #gardenPlants{width:auto;min-width:44px;font-size:14px;gap:6px;padding:0 10px 0 6px}
+#gardenUI #gardenFit svg{width:20px;height:20px}
+#gardenUI #gardenBar #gardenSettings{flex-basis:44px}
+#gardenUI #gardenBottom #gardenCard{border:1px solid #fefef7;box-shadow:0 1px 4px #24463814,0 8px 24px #23382626}
+#gardenUI #gardenCard.homePlant #plantProfile small{line-height:1.35}
+#gardenUI #gardenCard.homePlant #plantProfile small:first-of-type{color:#526857}
+#gardenUI #gardenCard.homePlant #plantProfile strong{font-weight:500;font-size:21px}
+#gardenUI #gardenCard.homePlant #gardenCardActions button{font-size:14px;letter-spacing:0}
+#gardenUI #gardenBody #myMapFilter{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:15px;
+  padding:3px;gap:2px;background:#e8efe6;margin:0
+}
+#gardenUI #gardenBody #myMapFilter button{color:#25493b;border-radius:12px;min-height:44px;min-width:0;padding:0 2px;font-size:13px}
+#gardenUI #gardenBody #myMapFilter button[aria-pressed=true]{background:#20513d;color:#fffef7}
+#gardenUI #gardenBody #gardenPlantIntro .garden-flex{display:flex;flex-wrap:nowrap}
+#gardenUI #gardenBody #gardenPlantIntro button{flex:1 1 auto;min-width:0;padding:0 5px;white-space:nowrap}
+#gardenUI #myPlants #gardenPlantIntro{margin:0 0 10px}
+#gardenUI #gardenBody #myPlants .field{margin:0 0 10px}
+#gardenUI #myPlants .plant-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#gardenUI #myPlants .plant-filters select{width:100%;min-width:0;padding-inline:7px}
+#gardenUI #gardenBody #myResults{display:block;max-height:none;min-height:0;overflow:visible;padding:0}
+#gardenUI #gardenBody #myCount{font-size:12px;font-weight:550;color:#45614e;line-height:1.4;padding:10px 2px 6px;border-bottom:1px solid #d8e3d4}
+#gardenUI #myResults .plant-list-row{gap:3px}
+#gardenUI #gardenBody #myResults .result{gap:10px;padding:10px 3px;min-width:0}
+#gardenUI #myResults .result strong{line-height:1.3;color:#183c30}
+#gardenUI #myResults .result small{line-height:1.4;color:#476251}
+#gardenUI #myResults .plant-row-care{min-height:44px;border-radius:14px;background:#eaf2e5;color:#245238}
+#gardenUI #gardenBody #myResults button[aria-pressed=true]{background:#dfeedd;color:#15382b}
+#gardenUI #myResults .plant-list-row:hover{background:#f2f6ee;border-radius:12px}
+#gardenUI #myResults .plant-list-row:hover button.result{background:transparent}
+#gardenUI #gardenOptions #dayScrubber{display:grid;grid-template-columns:auto minmax(0,1fr);font-size:13px;color:#684321}
+#gardenUI #gardenSunControls #gardenDateScrub{width:100%;accent-color:#875119;min-height:40px;margin:0}
+#gardenUI #gardenKey{padding-bottom:2px;font-weight:550}
+#sunTicks{display:flex;position:relative;justify-content:space-between;margin-top:5px;font-variant-numeric:tabular-nums}
+#sunTicks span:nth-child(2),#sunTicks span:nth-child(3),#sunTicks span:nth-child(4){position:absolute;transform:translateX(-50%)}
+#sunTicks span:nth-child(2){left:33.33%}
+#sunTicks span:nth-child(3){left:55.55%}
+#sunTicks span:nth-child(4){left:88.88%}
+#gardenUI #gardenOptions #gardenKey{container-type:inline-size}
+@container(max-width:268px){#sunTicks span:last-child{visibility:hidden}}
+#gardenUI #viewSummary i{position:relative;height:8px}
+#gardenUI #viewSummary[style*="--sample"] i:after{content:"";position:absolute;top:50%;left:var(--sample);
+  width:10px;height:10px;border-radius:50%;border:2px solid #fffef7;background:#19392c;
+  transform:translate(-50%,-50%);box-shadow:0 0 0 1.5px #16362e}
+#gardenUI #gardenCard:has(.guideRating) #gardenAction{background:#e5eee0;color:#194531}
+#gardenUI #gardenCard #gardenSummary.guideRating strong{font-size:27px}
+#gardenUI #gardenCard #gardenSummary.guideRating small{color:#304e40;font-size:13px;line-height:1.45}
+#gardenUI #gardenBottom #guideLayers button{min-height:42px}
+#gardenUI #gardenBottom:has(#gardenOptions:not([hidden])){width:min(370px,calc(100vw - var(--safe-left) - var(--safe-right)))}
+@media(min-width:621px),(max-height:530px) and (orientation:landscape){#gardenUI #gardenBottom:has(#gardenOptions:not([hidden])){width:max-content}}
+@media(max-height:530px) and (orientation:landscape){#gardenUI #gardenBottom:has(#gardenOptions:not([hidden])){width:100%}}
+#gardenUI #gardenBottom #guideTools #spaceOptions{min-height:42px;font-weight:600}
+#gardenUI #gardenBody #plantTypes button{min-height:44px}
+@media (min-width:1260px) and (min-height:650px){
+  #gardenUI #gardenBottom #gardenCard.homePlant{
+    --detail-width:clamp(290px,23vw,380px);position:absolute;width:var(--detail-width);
+    right:calc(50% + 50vw - var(--safe-left) - var(--detail-width));bottom:0;margin:0;
+    max-height:calc(100dvh - 155px);padding:14px
+  }
+  #gardenUI #gardenCard.homePlant #plantProfile{grid-template-columns:66px minmax(0,1fr);gap:10px}
+  #gardenUI #gardenCard.homePlant #gardenCardActions{position:sticky;bottom:0;background:#fffef7}
+}
+@media(max-width:620px),(pointer:coarse){
+  #gardenUI #gardenZoom #gardenFit{display:inline-flex;align-items:center;justify-content:center}
+  #gardenUI #gardenZoom{top:calc(var(--safe-top) + 57px);padding:2px;border-radius:26px}
+  #gardenUI #gardenTopTools{gap:3px}
+  #gardenUI #gardenTopTools button{width:44px}
+  #gardenUI #gardenLibrary #gardenPlants{width:44px;font-size:0;gap:0;padding:0}
+  @media(min-width:390px){
+    #gardenUI:not(.inPlan) #gardenLibrary #gardenPlants{width:auto;font-size:13px;gap:5px;padding:0 7px}
+    #gardenUI:not(.inPlan) #gardenLibrary #yardPicker{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 296px)}
+  }
+  #gardenUI #gardenLibrary{gap:0}
+  #gardenUI #gardenBar{border:0}
+  #gardenUI #gardenCard.homePlant #plantProfile{grid-template-columns:66px minmax(0,1fr);gap:10px}
+  #gardenUI #gardenCard.homePlant #plantProfile strong{font-size:19px}
+  #gardenUI #gardenOptions #gardenSunControls select{min-height:44px}
+  #gardenUI #gardenLibrary #yardPicker{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 244px)}
+  #gardenUI.inPlan #gardenLibrary #yardPicker{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 200px)}
+  .garden-view #busy{left:var(--safe-left);transform:none;max-width:calc(100vw - 137px)}
+}
+@media(max-width:430px) {
+  #gardenUI #gardenBody{padding:10px 13px 12px}
+  #gardenUI #myPlants .dock-body{padding:0}
+  #gardenUI #gardenDialog:has(#myPlants)>.garden-flex{padding:6px 8px 6px 16px}
+  #gardenUI #gardenBody #myPlants #mySearch,#gardenUI #myPlants .plant-filters select{font-size:16px}
+}
+@media(max-width:360px){
+  #gardenUI #gardenLibrary #yardPicker{padding:0 4px;font-size:12px}
+  #gardenUI #gardenBar button{padding-inline:5px}
+  #gardenUI #gardenDialog #myPlants .plant-filters select{font-size:14px}
+  #gardenUI #gardenBottom #gardenCard:has(.guideRating){padding:8px;gap:1px}
+  #gardenUI #gardenCard #gardenSummary.guideRating strong{font-size:23px}
+  #gardenUI #gardenCard #gardenSummary.guideRating small{font-size:12px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #gardenUI #gardenBottom:has(#guideTools:not([hidden])) #gardenCard{max-height:calc(100dvh - 199px)}
+  #gardenUI #gardenOptions>.garden-flex{min-height:46px}
+  #gardenUI #gardenBottom #gardenOptions{bottom:calc(var(--safe-bottom) + 58px);max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 115px)}
+}
+@media(max-height:410px) and (orientation:landscape){
+  #gardenUI #gardenOptions:has(#gardenSunControls:not([hidden])){padding-bottom:5px}
+  #gardenUI #gardenOptions:has(#gardenSunControls:not([hidden]))>.garden-flex,
+  #gardenUI #gardenOptions:has(#gardenSunControls:not([hidden])) button{min-height:36px}
+  #gardenUI #gardenOptions #gardenSunControls{gap:3px}
+  #gardenUI #gardenOptions #gardenDateScrub{min-height:34px}
+  #gardenUI #gardenOptions #gardenKey{font-size:12px;line-height:1.15;padding:0}
+  #gardenUI #gardenKey #sunTicks{margin-top:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #gardenUI button{transition:background-color .13s ease,box-shadow .13s ease}
+  #gardenUI #gardenCard:not([hidden]),#gardenOptions:not([hidden]){animation:gardenReveal .15s ease-out}
+  @keyframes gardenReveal{from{opacity:.65;translate:0 4px}to{opacity:1;translate:0 0}}
+}
 #planningSheet .historyRow small{line-height:1.4}
 body.pages-locked {
   display:grid;

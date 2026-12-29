@@ -124,7 +124,9 @@ export function compileShadowScene(position,date,objects,buildings,terrain=[0,0]
       ellipse:[x,y,a,r,Math.atan2(uy,ux)]});
   }
   const structures=[];
-  for(const building of buildings){
+  for(const original of buildings){
+    if(original.height<=receiver)continue;
+    const building=receiver?{...original,height:original.height-receiver}:original;
     if(bounds){
       // Points and roof samples often miss even the swept bounding box.
       // Skip allocating and testing every projected wall in those cases.
@@ -155,12 +157,30 @@ function opticalDepth(c,u,v){
   const s=Math.sqrt(span);
   return c.k*Math.max(0,Math.min(c.reach,u+s)-Math.max(c.cut*c.reach,u-s))/(2*c.reach);
 }
+// A ray to the sun can only meet crowns whose horizontal footprint
+// overlaps its bearing. Index whole circles, including both sector edges.
+// This is just a broad phase. The 3D chord calculation is still exact.
+export function angularIndex(point,objects){
+  const count=96,delta=2*Math.PI/count;
+  const buckets=Array.from({length:count},()=>[]);
+  for(const plant of objects){
+    const x=plant.x-point[0],y=plant.y-point[1],distance=Math.hypot(x,y);
+    if(distance<=plant.width/2){
+      for(const bucket of buckets)bucket.push(plant);
+      continue;
+    }
+    const bearing=Math.atan2(y,x),sweep=Math.asin(plant.width/(2*distance))+1e-9;
+    const last=Math.floor((bearing+sweep)/delta);
+    for(let n=Math.floor((bearing-sweep)/delta);n<=last;n++)buckets[(n+count)%count].push(plant);
+  }
+  return pos=>buckets[(Math.floor(Math.atan2(-pos.north,pos.east)/delta)+count)%count];
+}
 export function pointDepth(c,x,y){
   const dx=x-c.x,dy=y-c.y;
   return opticalDepth(c,dx*c.ux+dy*c.uy,dy*c.ux-dx*c.uy);
 }
-export function shadeAt(point,position,date,objects,buildings,terrain=[0,0]){
-  const scene=compileShadowScene(position,date,objects,buildings,terrain,[...point,...point]);
+export function shadeAt(point,position,date,objects,buildings,terrain=[0,0],receiver=0){
+  const scene=compileShadowScene(position,date,objects,buildings,terrain,[...point,...point],receiver);
   if(scene.night)return {night:true,structures:[],canopies:[],blocked:1};
   const structures=scene.structures.filter(s=>s.shapes.some(shape=>inside(...point,shape))).map(s=>s.building);
   const canopies=scene.trees.map(c=>({plant:c.plant,shade:1-Math.exp(-pointDepth(c,...point))}))
@@ -171,6 +191,7 @@ export function shadeAt(point,position,date,objects,buildings,terrain=[0,0]){
 // Accumulating optical depths gives the product of independent transmissions.
 export function rasterDepth(scene,grid,depth,hard){
   const {x,y,w,h,step}=grid,inv=1/step;
+  const spans=grid.spans;
   depth.fill(0);hard.fill(scene.night?1:0);
   for(const c of scene.trees){
     const l=Math.max(0,Math.ceil((c.x-c.extX-x)*inv));
@@ -195,6 +216,12 @@ export function rasterDepth(scene,grid,depth,hard){
         // Keep the same floating point increments as point-by-point sampling.
         for(let n=0;n<skip;n++){u+=du;v+=dv;}
         first+=skip;
+      }
+      if(spans){
+        const lo=spans[row*2],hi=spans[row*2+1];
+        if(first>=hi||last<lo)continue;
+        last=Math.min(last,hi-1);
+        if(first<lo){u+=du*(lo-first);v+=dv*(lo-first);first=lo;}
       }
       if(full){
         for(let i=first;i<=last;i++,u+=du,v+=dv){
@@ -245,23 +272,41 @@ export function skyCoefficients(day){
 // Uniform diffuse radiance over the sky dome, incident on a horizontal sensor.
 // Uniform sampling of sin²(elevation) includes both solid angle and cosine
 // projection. Use one fixed golden-angle sequence for all dates and windows.
+// Work only in the visible study footprint, with a sampling border.
+function studyBounds(grid){
+  let l=0,r=grid.w-1;
+  if(grid.spans){
+    l=grid.w;r=0;
+    for(let row=0;row<grid.h;row++){
+      const a=grid.spans[2*row],b=grid.spans[2*row+1];
+      if(a<b){l=Math.min(l,a-row*grid.w);r=Math.max(r,b-row*grid.w-1);}
+    }
+  }
+  return [grid.x+l*grid.step,grid.y,grid.x+r*grid.step,grid.y+(grid.h-1)*grid.step];
+}
 export function skyAccess(grid,day,objects,structures,terrain,count=384){
   const size=grid.w*grid.h,depth=new Float32Array(size),hard=new Uint8Array(size);
-  const sky=new Float32Array(size),bounds=[grid.x,grid.y,grid.x+(grid.w-1)*grid.step,grid.y+(grid.h-1)*grid.step];
+  const sky=new Float32Array(size),bounds=studyBounds(grid);
   for(let i=0;i<count;i++){
     const u=(i+.5)/count,r=Math.sqrt(1-u),az=i*Math.PI*(3-Math.sqrt(5));
     const ray={up:Math.sqrt(u),east:r*Math.sin(az),north:r*Math.cos(az)};
     const scene=compileShadowScene(ray,day,objects,structures,terrain,bounds);
     if(scene.night)continue;
     rasterDepth(scene,grid,depth,hard);
-    for(let j=0;j<size;j++)if(grid.valid[j]&&!hard[j])sky[j]+=depth[j]===0?1:Math.exp(-depth[j]);
+    const spans=grid.spans;
+    if(spans){
+      for(let n=0;n<spans.length;n+=2){
+        const end=spans[n+1];
+        for(let j=spans[n];j<end;j++)if(!hard[j])sky[j]+=depth[j]===0?1:Math.exp(-depth[j]);
+      }
+    }else for(let j=0;j<size;j++)if(grid.valid[j]&&!hard[j])sky[j]+=depth[j]===0?1:Math.exp(-depth[j]);
   }
   for(let j=0;j<size;j++)sky[j]/=count;
   return sky;
 }
 export function integrateDay(grid,day,objects,structures,terrain,data,weight=1,interval=5,skyCache=new Map()){
   const size=grid.w*grid.h,depth=new Float32Array(size),hard=new Uint8Array(size);
-  const bounds=[grid.x,grid.y,grid.x+(grid.w-1)*grid.step,grid.y+(grid.h-1)*grid.step];
+  const bounds=studyBounds(grid);
   const month=+day.slice(5,7);
   const phase=leafFactor(day),[A,B,C]=skyCoefficients(day);
   // Reuse sky samples only with an identical grid, terrain, obstacles and leaf phase.
@@ -283,15 +328,19 @@ export function integrateDay(grid,day,objects,structures,terrain,data,weight=1,i
       if(scene.night)continue;
       rasterDepth(scene,grid,depth,hard);
       const hot=month>=5&&month<=9&&t>=840&&t<1080;
-      for(let i=0;i<size;i++){
-        if(hard[i]||!grid.valid[i])continue;
-        const beam=depth[i]===0?1:Math.exp(-depth[i]),hours=dt*beam;
-        effective[i]+=hours;
-        direct[i]+=beam*incident;
-        if(depth[i]===0)open[i]+=dt;
-        else if(beam>.1&&beam<.9)dapple[i]+=dt;
-        load[i]+=hours*position.up;
-        if(hot)data.hotPM[i]+=hours*position.up;
+      const spans=grid.spans;
+      for(let n=0;n<(spans?spans.length:2);n+=2){
+        const until=spans?spans[n+1]:size;
+        for(let i=spans?spans[n]:0;i<until;i++){
+          if(hard[i]||(!spans&&!grid.valid[i]))continue;
+          const beam=depth[i]===0?1:Math.exp(-depth[i]),hours=dt*beam;
+          effective[i]+=hours;
+          direct[i]+=beam*incident;
+          if(depth[i]===0)open[i]+=dt;
+          else if(beam>=.1&&beam<=.9)dapple[i]+=dt;
+          load[i]+=hours*position.up;
+          if(hot)data.hotPM[i]+=hours*position.up;
+        }
       }
     }
     data[part+'Clear'][0]+=reference;
@@ -307,7 +356,7 @@ export function studyWorker(){
     "const radians=Math.PI/180,latitude="+latitude+",longitude="+longitude+",offsetCache=new Map();",
     solarClock,'const siteClock=solarClock();',
     sun,refraction,daylightWindow,leafFactor,structureShadow,shadowProjection,compileShadowScene,opticalDepth,
-    rasterDepth,skyAccess,skyCoefficients,integrateDay,newStudy,sampleWeight,
+    rasterDepth,studyBounds,skyAccess,skyCoefficients,integrateDay,newStudy,sampleWeight,
     "onmessage="+function({data:{grid,samples,objects,structures,terrain,sky}}){
       const result=newStudy(grid.w*grid.h),skyCache=new Map(sky);
       const days=samples.reduce((a,d)=>a+sampleWeight(d),0);

@@ -12,7 +12,7 @@ import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,site
 import {groundPaint,groundTexture} from './ground-render.js?v=f3e8dde6c43b';
 import {mapleChoices,expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=1440f7a3ff55';
 import {identifyMappedPlants} from './plant-identification.js?v=d8ea990d08a2';
-import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
+import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=09492e4c83d3';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
 import {gardenFetch,pagesGarden} from './pages-bridge.js';
 const initial=includeFrontage(native.plants);
@@ -51,7 +51,7 @@ const trailWidth=f=>Number.isFinite(f.width)&&f.width>0?f.width:3;
 const pathFinish=f=>Object.hasOwn(pathMaterials,f.material)?f.material:'gravel';
 const gymSize={w:177/12,h:71/12};
 rebuildSite();
-import {sun,shadowProjection,fenceSegments,datesFor,daylightWindow,path,inside,compileShadowScene,pointDepth,rasterDepth,integrateDay,newStudy,sampleWeight,studyWorker,shadeAt,labels,category} from './solar.js?v=1e60c194a501';
+import {sun,shadowProjection,fenceSegments,datesFor,daylightWindow,path,inside,compileShadowScene,pointDepth,rasterDepth,integrateDay,newStudy,sampleWeight,studyWorker,shadeAt,angularIndex,labels,category} from './solar.js?v=1e09b0b02ecc';
 const shadeStructures=()=>[...buildings,...shadowFences];
 const $ = id => document.getElementById(id);
 const map=$('map');
@@ -682,10 +682,15 @@ const planLayers=new Set();
 let historyPin=null,undoingHome=false;
 let previousSave='',gardenUndo=[],trialPoint=null,trialDrag=null,trialScore=null,trialFrame=0,pieceDraft=null;
 let cache=null, request=0, timer=null, toastTimer=null, move=null, keyPan=false;
-let zoom=1, panX=0, panY=0, frame={}, showContext=false, rotation=0;
+let zoom=1, panX=0, panY=0, frame={}, showContext=false, rotation=0,autoFit=false;
 let gardenSync=null,hasLocalSave=false,gardenSyncConnecting=false,deviceNotice=false;
 const rotationStorage='garden-atlas-rotation';
-try{rotation=clamp(Number(localStorage.getItem(rotationStorage))||0,-180,180);}catch{}
+const mobileQuery=matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 1024px)');
+try{
+  const preference=localStorage.getItem(rotationStorage);
+  autoFit=preference==='fit'||(preference===null&&mobileQuery.matches);
+  rotation=autoFit?fitAngle(innerHeight>innerWidth):clamp(Number(preference)||0,-180,180);
+}catch{}
 let deviceSnapshot=null;
 try {
   if(!pagesGarden)deviceSnapshot=localStorage.getItem(storage);
@@ -763,7 +768,6 @@ const styleForSurface={
   roof:['#f4eddf','#6f7161'],concrete:['#e9d9b9','#9a886e'],gravel:['#b6b8ad','#8a9182'],
   deck:['#c8a882','#937453'],edge:[null,'#87947a'],ground:['#dbe4bc','#98a783']
 };
-const mobileQuery=matchMedia('(max-width: 720px), (pointer: coarse) and (max-width: 1024px)');
 const inspector=$('mapInspector');
 const mapPanel=document.querySelector('.map-panel');
 const masthead=document.querySelector('.masthead');
@@ -1371,7 +1375,8 @@ function layout(){
   const extent=showContext?contextRect:rect;
   const mobile=mobileQuery.matches,portrait=height>width;
   if(gardenView&&frame.width&&portrait!==(frame.height>frame.width)&&zoom===1){
-    panX=panY=0;
+    if(autoFit){rotation=fitAngle(portrait);updateRotationControls();}
+    if(!panX&&!panY)requestAnimationFrame(keepSelectionVisible);
   }
   const angle=rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
   const fitPoints=rotation?[...(showContext?contextPoints:gardenLot)]:[[extent.x,extent.y],[extent.x+extent.w,extent.y+extent.h]];
@@ -1392,8 +1397,10 @@ function layout(){
   }
   // Keep a stable map camera as panels open, move, and collapse.
   if(gardenView){
-    const top=portrait?65:height<530?12:35;
-    const bottom=(mobile?76:84)+(inGuide()&&width<=570?85:mode==='water'||mode==='study'||spacingView()?46:0);
+    // Reserve the same viewport when moving between analytical views.
+    // A zoomed bed stays under the same finger as the overlays change.
+    const top=portrait?Math.min(115,height*.2):height<530?12:35;
+    const bottom=portrait?Math.min(122,height*.19):height<530?64:90;
     const left=0;
     const availableWidth=width-left;
     const availableHeight=height-top-bottom;
@@ -1828,6 +1835,16 @@ function shadowGeometry(objects,structures){
 // Ground shade is occluded by roof drawings. Re-evaluate at each effective
 // roof height so the visible tree shadow falls at the proper offset.
 const movingRoof=document.createElement('canvas'),movingRoofCtx=movingRoof.getContext('2d');
+let settledRoofs=null,roofBuffers=null,movingRoofPixels=null;
+const emptyDepth=new Float32Array(0);
+function drawRoofTiles(tiles,k){
+  for(const {b,w,h,left,top,offset} of tiles){
+    ctx.save();path(ctx,b.points);ctx.clip();
+    ctx.globalCompositeOperation='multiply';
+    if(gardenView&&b.offsite)ctx.globalAlpha=.56;
+    ctx.drawImage(roofLayer,0,offset,w,h,left,top,w/k,h/k);ctx.restore();
+  }
+}
 function roofLight(pos){
   if(pos.up<=0)return;
   const k=shadowScale(),{bounds}=frame;
@@ -1835,12 +1852,21 @@ function roofLight(pos){
   // A single small overlay avoids flushing the main canvas for every roof
   // during playback. The settled frame keeps its precise vector roof clips.
   const preview=!!(previewTimer||timer);
-  let overlay;
+  if(!preview&&settledRoofs?.key===shadowKey){
+    drawRoofTiles(settledRoofs.tiles,k);return;
+  }
+  let overlay,atlasHeight=0,atlasWidth=0;
+  const tiles=[];
   if(preview){
-    if(movingRoof.width!==shadowLayer.width||movingRoof.height!==shadowLayer.height){
-      movingRoof.width=shadowLayer.width;movingRoof.height=shadowLayer.height;
+    // Roof clipping stays in site coordinates even when the ground rotates.
+    const w=Math.ceil((bounds[2]-bounds[0])*k),h=Math.ceil((bounds[3]-bounds[1])*k);
+    if(movingRoof.width!==w||movingRoof.height!==h){
+      movingRoof.width=w;movingRoof.height=h;
     }
-    overlay=movingRoofCtx.createImageData(movingRoof.width,movingRoof.height);
+    if(movingRoofPixels?.width!==movingRoof.width||movingRoofPixels.height!==movingRoof.height)
+      movingRoofPixels=movingRoofCtx.createImageData(movingRoof.width,movingRoof.height);
+    overlay=movingRoofPixels;
+    overlay.data.fill(0);
   }
   for(const b of buildings){
     const xs=b.points.map(p=>p[0]),ys=b.points.map(p=>p[1]);
@@ -1850,22 +1876,26 @@ function roofLight(pos){
     const w=Math.ceil((right-left)*k),h=Math.ceil((bottom-top)*k);
     const scene=compileShadowScene(pos,date,objects,[],native.terrain,[left,top,right,bottom],b.height);
     if(!scene.trees.length)continue;
-    const depths=new Float32Array(w*h),hard=new Uint8Array(w*h);
-    rasterDepth(scene,{x:left+.5/k,y:top+.5/k,w,h,step:1/k},depths,hard);
+    if(!roofBuffers||roofBuffers.depths.length<w*h)
+      roofBuffers={depths:new Float32Array(w*h),hard:new Uint8Array(w*h)};
+    const depths=roofBuffers.depths.subarray(0,w*h),hard=roofBuffers.hard.subarray(0,w*h);
+    const grid={x:left+.5/k,y:top+.5/k,w,h,step:1/k};
+    rasterDepth(scene,grid,depths,hard);
     if(preview){
       const x0=Math.round((left-bounds[0])*k),y0=Math.round((top-bounds[1])*k);
       const opacity=gardenView&&b.offsite?116*.56:116;
+      // Scan the roof edges once per row rather than testing each pixel
+      // against every vertex of the polygon during a time scrub.
+      rasterDepth({trees:[],structures:[{shapes:[b.points]}]},grid,emptyDepth,hard);
       for(let j=0;j<h&&y0+j<overlay.height;j++)for(let i=0;i<w&&x0+i<overlay.width;i++){
         const depth=depths[j*w+i];
-        if(!depth||!inside(left+(i+.5)/k,top+(j+.5)/k,b.points))continue;
+        if(!depth||!hard[j*w+i])continue;
         const q=4*((y0+j)*overlay.width+x0+i);
         overlay.data[q]=shadowInk.canopy[0];overlay.data[q+1]=shadowInk.canopy[1];
         overlay.data[q+2]=shadowInk.canopy[2];overlay.data[q+3]=opacity*Math.sqrt(1-Math.exp(-depth));
       }
       continue;
     }
-    if(roofLayer.width<w)roofLayer.width=w;
-    if(roofLayer.height<h)roofLayer.height=h;
     const image=roofContext.createImageData(w,h),pixels=image.data;
     for(let i=0;i<w*h;i++)if(depths[i]){
       const offset=i*4;
@@ -1874,11 +1904,21 @@ function roofLight(pos){
       pixels[offset+2]=shadowInk.canopy[2];
       pixels[offset+3]=116*Math.sqrt(1-Math.exp(-depths[i]));
     }
-    roofContext.putImageData(image,0,0);
-    ctx.save();path(ctx,b.points);ctx.clip();
-    ctx.globalCompositeOperation='multiply';
-    if(gardenView&&b.offsite)ctx.globalAlpha=.56;
-    ctx.drawImage(roofLayer,0,0,w,h,left,top,w/k,h/k);ctx.restore();
+    tiles.push({b,w,h,left,top,offset:atlasHeight,image});
+    atlasHeight+=h+2;atlasWidth=Math.max(atlasWidth,w);
+  }
+  if(!preview){
+    // Upload the complete set before compositing. Writing to a canvas
+    // immediately after drawing from it forces a synchronous copy.
+    if(tiles.length){
+      roofLayer.width=atlasWidth;roofLayer.height=atlasHeight;
+      for(const tile of tiles){
+        roofContext.putImageData(tile.image,0,tile.offset);
+        delete tile.image;
+      }
+      drawRoofTiles(tiles,k);
+    }
+    settledRoofs={key:shadowKey,tiles};
   }
   if(overlay){
     movingRoofCtx.putImageData(overlay,0,0);
@@ -1888,53 +1928,88 @@ function roofLight(pos){
 }
 
 
+// World-space projection stays identical at every map rotation. Rotate only
+// the projected shapes for rasterization so a tall phone never computes or
+// blurs the large, invisible corners of a north-up enclosing rectangle.
+function alignShadowGrid(scene,cos,sin){
+  const rotate=(x,y)=>[x*cos-y*sin,x*sin+y*cos];
+  for(const c of scene.trees){
+    [c.x,c.y]=rotate(c.x,c.y);
+    [c.ux,c.uy]=rotate(c.ux,c.uy);
+    const extent=u=>c.low?c.r+Math.abs(u)*c.reach:Math.hypot(c.r,u*c.reach);
+    c.extX=extent(c.ux);c.extY=extent(c.uy);
+  }
+  // Structure vertices are shared with the site plan. Keep those immutable.
+  for(const s of scene.structures)s.shapes=s.shapes.map(poly=>poly.map(([x,y])=>rotate(x,y)));
+}
 function drawLive(pos){
-  const k=shadowScale(),[left,top,right,bottom]=frame.bounds;
-  const w=Math.ceil((right-left)*k),h=Math.ceil((bottom-top)*k);
+  const k=shadowScale(),left=-frame.x/frame.k,top=-frame.y/frame.k;
+  const w=Math.ceil(frame.width*k/frame.k),h=Math.ceil(frame.height*k/frame.k);
   if(!w||!h)return;
   const objects=model(),structures=shadeStructures(),tint=$('dapple').checked;
   // Motion frames have a different time or camera every tick. Don't serialize
   // thousands of tree properties for a cache that would miss on every frame.
-  const key=previewTimer||timer?'':JSON.stringify([date,minute,left,top,k,w,h,tint,gardenLot,native.terrain,...shadowGeometry(objects,structures)]);
+  const key=previewTimer||timer?'':JSON.stringify([date,minute,left,top,k,w,h,frame.angle,tint,gardenLot,native.terrain,...shadowGeometry(objects,structures)]);
   if(!key||shadowKey!==key){
     paintLiveDepth(pos,objects,structures,tint,left,top,k,w,h);
     shadowKey=key;
   }
   ctx.save();
   ctx.globalCompositeOperation='multiply';
+  ctx.rotate(-frame.angle);
   // Preview interpolation already softens shadows at reduced resolution.
   if(k===frame.k)ctx.filter='blur('+frame.dpr*(pos.altitude<25?1.4:.85)+'px)';
   ctx.drawImage(shadowLayer,left,top,w/k,h/k);ctx.restore();
 }
-// Only moving previews use fewer pixels. Point readings and settled views use full precision.
+// The display only needs 8-bit RGBA. Tabulate the same opacity curves once
+// so scrubbing doesn't run exp and sqrt on every pixel. The solver, sampled
+// readings and heat fields always use the original floating-point depths.
+const inkSteps=4096,inkLimit=8*inkSteps;
+let shadowPalette=null;
+function makeShadowPalette(){
+  const ink=new Uint8ClampedArray(4),packed=new Uint32Array(ink.buffer);
+  const color=(rgb,alpha)=>{
+    ink[0]=rgb[0];ink[1]=rgb[1];ink[2]=rgb[2];ink[3]=alpha;
+    return packed[0];
+  };
+  const {canopy,structure,filtered}=shadowInk;
+  const plain=new Uint32Array(inkLimit+1),dapple=new Uint32Array(inkLimit+1),wall=new Uint32Array(inkLimit+1);
+  for(let i=0;i<=inkLimit;i++){
+    const s=1-Math.exp(-i/inkSteps),alpha=255*.47*Math.sqrt(s);
+    wall[i]=color(structure,255*(.55+.07*s));
+    plain[i]=color(canopy,alpha);
+    // Reuse the canopy alpha, only blend the three color channels.
+    const f=Math.min(1,s/.2,(1-s)/.2);
+    for(let j=0;j<3;j++)ink[j]=canopy[j]+(filtered[j]-canopy[j])*f;
+    dapple[i]=packed[0];
+  }
+  return {plain,dapple,wall};
+}
 function paintLiveDepth(pos,objects,structures,tint,left,top,k,w,h){
   if(shadowLayer.width!==w||shadowLayer.height!==h){shadowLayer.width=w;shadowLayer.height=h;}
-  const scene=compileShadowScene(pos,date,objects,structures,native.terrain,[left,top,left+w/k,top+h/k]);
+  const scene=compileShadowScene(pos,date,objects,structures,native.terrain,frame.bounds);
+  if(frame.angle)alignShadowGrid(scene,frame.cos,frame.sin);
   const grid={x:left+.5/k,y:top+.5/k,w,h,step:1/k};
   if(shadowBuffers?.image.width!==w||shadowBuffers.image.height!==h){
-    shadowBuffers={depth:new Float32Array(w*h),hard:new Uint8Array(w*h),image:shadowContext.createImageData(w,h)};
+    const image=shadowContext.createImageData(w,h);
+    shadowBuffers={depth:new Float32Array(w*h),hard:new Uint8Array(w*h),image,pixels:new Uint32Array(image.data.buffer)};
   }
-  const {depth,hard,image}=shadowBuffers,pixels=image.data;
+  const {depth,hard,image,pixels}=shadowBuffers;
   rasterDepth(scene,grid,depth,hard);
-  pixels.fill(0);
-  for(let i=0;i<w*h;i++){
-    if(!depth[i]&&!hard[i])continue;
-    const s=1-Math.exp(-depth[i]),q=i*4;
-    // Multiply darkens the rendered material while retaining its color.
-    // This display curve never affects the exposure calculations.
-    const ink=hard[i]?shadowInk.structure:shadowInk.canopy;
-    const filtered=tint&&!hard[i]?Math.min(1,s/.2,(1-s)/.2):0;
-    for(let channel=0;channel<3;channel++){
-      pixels[q+channel]=ink[channel]+(shadowInk.filtered[channel]-ink[channel])*filtered;
-    }
-    pixels[q+3]=255*(hard[i]?.55+.07*s:.47*Math.sqrt(s));
+  shadowPalette??=makeShadowPalette();
+  const tree=tint?shadowPalette.dapple:shadowPalette.plain,wall=shadowPalette.wall;
+  for(let i=0;i<pixels.length;i++){
+    const index=Math.min(inkLimit,Math.round(depth[i]*inkSteps));
+    pixels[i]=hard[i]?wall[index]:tree[index];
   }
   shadowContext.putImageData(image,0,0);
   if(gardenView){
     // Keep neighboring shadows visible with the same muted styling as the surrounding map.
     shadowContext.save();
     shadowContext.setTransform(k,0,0,k,-left*k,-top*k);
+    shadowContext.rotate(frame.angle);
     path(shadowContext,gardenLot);
+    shadowContext.rotate(-frame.angle);
     shadowContext.rect(left,top,w/k,h/k);
     shadowContext.globalCompositeOperation='destination-out';
     shadowContext.fillStyle='rgba(0,0,0,.44)';
@@ -2073,7 +2148,12 @@ function paintMapBase(heatMode,pos){
     for(const face of [...covers,...orderedAreas])surface(face,true,true);
     ctx.restore();
   }
-  roofs.forEach(face=>surface(face,useReference,heatMode));
+  for(const face of roofs){
+    // Roofs have no ground exposure reading. Separate them visually from
+    // deep shade and sparse terrain on every analytical layer.
+    if(heatMode&&!useReference)surface(face);
+    else surface(face,useReference,heatMode);
+  }
   if(shadowVisible&&pos.up>0)roofLight(pos);
   // Fence lines, symbols and labels stay still during a timeline scrub.
   // Build a transparent layer only for a stationary preview camera.
@@ -2117,7 +2197,7 @@ function paintMapLabels(heatMode,useReference){
         const p=shown(plant);
         if(outsideFrame(p,p.width/2))continue;
         ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/k,1/k);
-        ctx.lineWidth=1;ctx.strokeStyle='#203c3dc9';
+        ctx.lineWidth=.85;ctx.strokeStyle='#203c3d92';
         if(p.status==='proposed')ctx.setLineDash([2,2]);
         if(p.kind==='tree'){
           ctx.lineWidth=1.45;ctx.lineJoin='round';ctx.lineCap='round';
@@ -2130,7 +2210,9 @@ function paintMapLabels(heatMode,useReference){
           }
           ctx.shadowColor='#fff';ctx.shadowBlur=2;ctx.stroke();
         }else{
-          circle(0,0,Math.max(1.4,p.width*k/2));ctx.stroke();
+          const size=p.width*k/2;
+          if(size<2.8){circle(0,0,1.1);ctx.fillStyle='#203c3d85';ctx.fill();}
+          else{circle(0,0,size);ctx.stroke();}
         }
         ctx.restore();
       }
@@ -2193,6 +2275,15 @@ function draw(cameraOnly=false){
   if(scale.textContent!==scaleFeet+' ft')scale.textContent=scaleFeet+' ft';
   scale.parentElement.style.setProperty('--scale-width',scaleFeet*k+'px');
 }
+function locationPin(point){
+  const k=frame.k;
+  ctx.save();
+  circle(...point,7/k);
+  ctx.lineWidth=4.5/k;ctx.strokeStyle='#183a33';ctx.stroke();
+  ctx.lineWidth=2.5/k;ctx.strokeStyle='#fffef5';ctx.stroke();
+  circle(...point,2/k);ctx.fillStyle='#fffef5';ctx.fill();
+  ctx.strokeStyle='#163b31';ctx.lineWidth=1/k;ctx.stroke();ctx.restore();
+}
 function paintFrame(){
   const {dpr,k,x,y,cos,sin}=frame;
   const heatMode=mode==='water'||rootView()||(mode==='study'&&view!=='shadows')||
@@ -2210,8 +2301,7 @@ function paintFrame(){
   if($('setbacks').checked&&(!inGuide()||layerOn('guideRings')))drawSetbacks(k);
   if(gardenView&&spacingView()){
     if(rootPoint&&mode==='edit'){
-      ctx.save();circle(...rootPoint,5/k);ctx.fillStyle='#fffaf2';ctx.fill();
-      ctx.lineWidth=2/k;ctx.strokeStyle='#184834';ctx.stroke();ctx.restore();
+      locationPin(rootPoint);
     }
     updateSpacingReadout();
   }
@@ -2253,8 +2343,7 @@ function paintFrame(){
     }
   }
   if(spot&&(mode==='study'||mode==='water')){
-    ctx.strokeStyle='#fff';ctx.lineWidth=3/k;circle(...spot,5/k);ctx.stroke();
-    ctx.strokeStyle='#304c37';ctx.lineWidth=1.5/k;ctx.stroke();
+    locationPin(spot);
   }
 }
 // Limit resident heat fields on phones. Older studies remain in IndexedDB.
@@ -2290,9 +2379,16 @@ function heatIndex(value,type){
   while(i<stops.length-2&&value>stops[i+1])i++;
   return i+clamp((value-stops[i])/(stops[i+1]-stops[i]),0,1);
 }
-function heatRGB(value,type=metric()){
+function paintHeatPixel(pixels,offset,value,type){
   const index=heatIndex(value,type),i=Math.min(heatPalette.length-2,Math.floor(index)),mix=index-i;
-  return heatPalette[i].map((v,c)=>Math.round(v+(heatPalette[i+1][c]-v)*mix));
+  const a=heatPalette[i],b=heatPalette[i+1];
+  for(let c=0;c<3;c++)pixels[offset+c]=Math.round(a[c]+(b[c]-a[c])*mix);
+  pixels[offset+3]=255;
+}
+function heatRGB(value,type=metric()){
+  const pixel=[];
+  paintHeatPixel(pixel,0,value,type);
+  return pixel.slice(0,3);
 }
 function paintHeat(){
   if(!cache||view==='shadows')return;
@@ -2301,12 +2397,22 @@ function paintHeat(){
   const image=color.createImageData(gridW,gridH);
   for(let i=0;i<total;i++){
     if(!onLot[i])continue;
-    image.data.set([...heatRGB(valuesAt(cache,i,part,type),type),255],i*4);
+    paintHeatPixel(image.data,i*4,valuesAt(cache,i,part,type),type);
   }
   color.putImageData(image,0,0);
   paintedStudy={cache,part,type};
 }
-const studyGrid={x:rect.x+cell/2,y:rect.y+cell/2,w:gridW,h:gridH,step:cell,valid:new Uint8Array(total).fill(1)};
+// Keep a two-cell perimeter around the garden for edge sampling. All
+// off-site obstacles still contribute to each ray, even outside these spans.
+const studySpans=new Int32Array(gridH*2);
+for(let row=0;row<gridH;row++){
+  let a=gridW,b=0;
+  for(let j=Math.max(0,row-2);j<=Math.min(gridH-1,row+2);j++)
+    for(let x=0;x<gridW;x++)if(onLot[j*gridW+x]){a=Math.min(a,x);b=Math.max(b,x+1);}
+  studySpans[2*row]=row*gridW+Math.max(0,a-2);
+  studySpans[2*row+1]=row*gridW+Math.min(gridW,b+2);
+}
+const studyGrid={x:rect.x+cell/2,y:rect.y+cell/2,w:gridW,h:gridH,step:cell,spans:studySpans};
 let activeKey='';
 function cancelStudy(){
   request++;
@@ -2356,7 +2462,7 @@ function startStudyJobs(input,progress,complete,fail){
         if(!--remaining)complete(fields,[...skyBands]);
       };
       worker.postMessage({...input,
-        grid:{...grid,h:bottom-top,y:grid.y+top*grid.step,valid:grid.valid.slice(start,end)},
+        grid:{...grid,h:bottom-top,y:grid.y+top*grid.step,spans:grid.spans.slice(2*top,2*bottom).map(i=>i-start)},
         sky:sky.map(([phase,field])=>[phase,field.slice(start,end)])
       });
     }
@@ -2373,8 +2479,10 @@ async function refreshHeat(){
   const windowMode=guide?'summer':activeMode();
   const samples=datesFor(windowMode,guide?reportDate:dateControlsEnabled()?date:reportDate);
   const objects=model().filter(p=>!movingPlant||p.id!==movingPlant),structures=shadeStructures(),terrain=native.terrain;
-  const key=JSON.stringify([studyCacheVersion,gardenLot,samples,rect.x,rect.y,cell,gridW,gridH,terrain,
-    ...shadowGeometry(objects,structures)]);
+  const scene=JSON.stringify([terrain,...shadowGeometry(objects,structures)]);
+  const scope=JSON.stringify([studyCacheVersion,gardenLot,rect.x,rect.y,cell,gridW,gridH])+scene;
+  const keyFor=days=>scope+JSON.stringify(days);
+  const key=keyFor(samples);
   if(pendingStudyKey===key&&guide===pendingGuide)return;
   pendingGuide=guide;
   if(guide&&guideStudy?.key!==key)guideStudy=null;
@@ -2382,13 +2490,17 @@ async function refreshHeat(){
   const id=request;
   activeKey=key;
   cache=studyCache.get(key)||null;
+  function remember(k,result){
+    result.key=k;
+    studyCache.delete(k);studyCache.set(k,result);
+    if(studyCache.size>(mobileQuery.matches?5:12))studyCache.delete(studyCache.keys().next().value);
+  }
   function finish(result){
     if(id!==request)return;
     calculation?.terminate();calculation=null;
     pendingStudyKey='';
-    cache=result;cache.key=key;
-    studyCache.set(key,cache);
-    if(studyCache.size>(mobileQuery.matches?5:12))studyCache.delete(studyCache.keys().next().value);
+    cache=result;
+    remember(key,cache);
     busy.textContent='';
     if(guide){prepareGuide(cache);updateGardenCard();}
     else{paintHeat();renderSpot();}
@@ -2405,40 +2517,71 @@ async function refreshHeat(){
   if(shared){void writeStudy(key,shared);finish(shared);return;}
   // Grid and site dimensions are fixed for this document. Compare actual
   // obstacle geometry so edits and draft simulations can never share old sky.
-  const scene=JSON.stringify([terrain,...shadowGeometry(objects,structures)]);
   if(skyScene!==scene){skyScene=scene;skySamples=[];}
   busy.textContent='Calculating '+(samples.length===1?date:'sunlight')+'…';
-  const progress=n=>{busy.textContent='Calculating sunlight · '+Math.round(n/samples.length*100)+'%';};
+  let completedDays=0;
+  const progress=n=>{busy.textContent='Calculating sunlight · '+Math.round((completedDays+n)/samples.length*100)+'%';};
   function complete(result){
     if(id!==request)return;
     void writeStudy(key,result);
     void writeSharedStudy(key,result);
     finish(result);
   }
-  async function fallback(){
+  // A year is a day-weighted sum of the four actual seasonal studies.
+  // Reuse any completed season and keep each new one even if the user
+  // changes views partway through a long annual calculation.
+  const annual=windowMode==='year'?newStudy(total):null;
+  const batches=annual?['winter','spring','summer','fall'].map(s=>datesFor(s,reportDate)):[samples];
+  const weight=days=>days.reduce((s,d)=>s+sampleWeight(d),0);
+  const totalDays=weight(samples);
+  async function nextBatch(){
     if(id!==request)return;
-    calculation?.terminate();calculation=null;
-    const result=newStudy(total),skyCache=new Map(skySamples),days=samples.reduce((s,d)=>s+sampleWeight(d),0);
-    for(const day of samples){
-      await new Promise(r=>setTimeout(r,0));
+    const batch=batches.shift(),batchKey=annual?keyFor(batch):key;
+    function take(result,fresh){
       if(id!==request)return;
-      integrateDay(studyGrid,day,objects,structures,terrain,result,sampleWeight(day)/days,5,skyCache);
+      calculation?.terminate();calculation=null;
+      if(!annual){complete(result);return;}
+      remember(batchKey,result);
+      if(fresh)void writeStudy(batchKey,result);
+      const scale=weight(batch)/totalDays;
+      for(const [name,dest] of Object.entries(annual)){
+        const src=result[name];
+        for(let i=0;i<dest.length;i++)dest[i]+=src[i]*scale;
+      }
+      completedDays+=batch.length;progress(0);
+      if(batches.length)void nextBatch();
+      else complete(annual);
     }
-    complete(result);
-  }
-  launchTimer=setTimeout(()=>{
+    if(annual){
+      const saved=studyCache.get(batchKey)||await readStudy(batchKey);
+      if(id!==request)return;
+      if(saved){take(saved,false);return;}
+    }
+    async function fallback(){
+      if(id!==request)return;
+      calculation?.terminate();calculation=null;
+      const result=newStudy(total),skyCache=new Map(skySamples),days=weight(batch);
+      for(const day of batch){
+        await new Promise(r=>setTimeout(r,0));
+        if(id!==request)return;
+        integrateDay(studyGrid,day,objects,structures,terrain,result,sampleWeight(day)/days,5,skyCache);
+      }
+      take(result,true);
+    }
     try{
-      calculation=startStudyJobs({grid:studyGrid,samples,objects,structures,terrain,sky:skySamples},
+      calculation=startStudyJobs({grid:studyGrid,samples:batch,objects,structures,terrain,sky:skySamples},
         progress,(result,sky)=>{
           if(id!==request)return;
           skySamples=sky;
-          complete(result);
+          take(result,true);
         },fallback);
     }catch{fallback();}
-  },view==='day'?65:0);
+  }
+  launchTimer=setTimeout(nextBatch,view==='day'?55:0);
 }
 function renderSpot(){
   if(gardenView)gardenReadout=null;
+  $('viewSummary').style.removeProperty('--sample');
   const marker=$('selectedLight');
   if(marker)marker.hidden=true;
   if(!spot){$('spot').innerHTML='<p class="muted">Select a planting location to inspect sun exposure.</p>';updateMapActions();return;}
@@ -2479,7 +2622,9 @@ function renderSpot(){
       if(rounded<60)return rounded+' min';
       return Math.floor(rounded/60)+' h'+(rounded%60?' '+rounded%60+' min':'');
     };
-    const detail=hoursText(beam)+' of sun'+(activeMode()==='day'?'':' per day')+' · estimated';
+    const detail=hoursText(beam)+' sun equivalent'+(activeMode()==='day'?'':' per day')+
+      (dapple>=.083?' including filtered light':'');
+    $('viewSummary').style.setProperty('--sample',(100*heatIndex(beam,'beam')/(heatPalette.length-1))+'%');
     gardenReadout={title:partLabel,detail};
   }
   updateMapActions(pct?format(v)+' of open light · '+beam.toFixed(2)+' h':label+' · '+format(v));
@@ -2575,7 +2720,8 @@ function syncTimelineControls(){
 function timeline(keepMinute=true){
   const p=sun(date,720);
   const part=$('part').value;
-  const [a,b]=daylightWindow(date,part).map(Math.round);
+  // The study window filters the heat field. It must never move the tracker clock.
+  const [a,b]=daylightWindow(date,view==='shadows'?part:'both').map(Math.round);
   $('time').min=a;$('time').max=b;$('time').step=1;
   minute=clamp(Math.round(keepMinute?minute:p.noon),a,b);
   $('time').value=Math.round(minute);
@@ -3042,7 +3188,21 @@ function drawRootMap(k){
   }
   ctx.restore();
 }
-function traceSetbackEdge(ring,rings){
+let setbackEdges=null;
+function setbackOutline(rings){
+  // The boundary depends only on world coordinates and radii. Reuse it for
+  // pans, zooms, point checks and selection, even when plants are crowded.
+  const prev=setbackEdges?.rings;
+  if(prev?.length===rings.length&&rings.every((r,i)=>{
+    const p=prev[i];
+    return r.id===p.id&&r.x===p.x&&r.y===p.y&&r.radius===p.radius;
+  }))return setbackEdges.path;
+  const path=new Path2D();
+  for(const ring of rings)traceSetbackEdge(ring,rings,path);
+  setbackEdges={rings,path};
+  return path;
+}
+function traceSetbackEdge(ring,rings,outline){
   const {x,y,radius:r}=ring,turn=2*Math.PI;
   let arcs=[[0,turn]];
   for(const other of rings){
@@ -3065,7 +3225,7 @@ function traceSetbackEdge(ring,rings){
     }
   }
   for(const [a,b] of arcs){
-    ctx.moveTo(x+r*Math.cos(a),y+r*Math.sin(a));ctx.arc(x,y,r,a,b);
+    outline.moveTo(x+r*Math.cos(a),y+r*Math.sin(a));outline.arc(x,y,r,a,b);
   }
 }
 function drawSetbacks(k){
@@ -3084,10 +3244,9 @@ function drawSetbacks(k){
   }
   if(!rootView()&&!inGuide()){ctx.fillStyle='#ec843531';ctx.fill();}
   // Stroke the exposed arcs of the union, plus the selected trunk's ring.
-  ctx.beginPath();
-  for(const ring of rings)traceSetbackEdge(ring,rings);
-  ctx.lineWidth=2.5/k;ctx.strokeStyle='#fff9e8b8';ctx.stroke();
-  ctx.setLineDash([4/k,3/k]);ctx.lineWidth=1.55/k;ctx.strokeStyle='#a0451b';ctx.stroke();
+  const outline=setbackOutline(rings);
+  ctx.lineWidth=2.5/k;ctx.strokeStyle='#fff9e8b8';ctx.stroke(outline);
+  ctx.setLineDash([4/k,3/k]);ctx.lineWidth=1.55/k;ctx.strokeStyle='#a0451b';ctx.stroke(outline);
   const focus=rings.find(r=>r.id===selected);
   if(focus){
     ctx.setLineDash([]);circle(focus.x,focus.y,focus.radius);
@@ -3275,10 +3434,11 @@ function showPlantEntry(entry){
   if(gardenView){
     updateMapActions();
     const matches=matchingPlants(entry);
-    const cardTop=$('gardenCard').getBoundingClientRect().top;
+    const card=$('gardenCard').getBoundingClientRect();
     const offscreen=matches.some(p=>{
       const [x,y]=screenPoint(p.x,p.y);
-      return x<12||x>frame.width-12||y<12||y>cardTop-10;
+      return x<12||x>frame.width-12||y<12||y>frame.height-12||
+        x>=card.left-10&&x<=card.right+10&&y>card.top-10;
     });
     if(offscreen)$('resetView').click();
   }
@@ -3319,7 +3479,7 @@ function myPlantRow(row){
   if(row.node)return row.node;
   const {entry,mapped,listed}=row,onPlan=mapped.length;
   const caption=gardenView
-    ?onPlan?`${onPlan} on the map`:(listed?`${listed} listed`:'In your inventory')+' · no map location yet'
+    ?onPlan?`${onPlan} on the map`:(listed?`${listed} listed`:'In your inventory')+' · no map location'
     :`${onPlan} mapped${listed?' · '+listed+' listed':''}`;
   const light=gardenView?plantCareFor(entry.plant)?.profile.light.join(' / '):null;
   const button=plantListButton(entry.plant,light?caption+' · '+light:caption);
@@ -3380,9 +3540,17 @@ function renderMyPlants(){
   const entries=results.rows.filter(({entry,mapped,words})=>
     (!query||words.includes(query))&&passesPlantMap(myPlantMapFilter,!!mapped.length)&&
     (mapped.length?mapped:[entry.plant]).some(plant=>matchesPlantType(plant,type)));
+  $('myCount').textContent=entries.length+' '+(entries.length===1?'variety':'varieties')+
+    (entries.length?' · Select a plant to locate it':'');
   const nodes=sortPlantRows(entries,order).map(myPlantRow);
   $('myResults').replaceChildren(...nodes);
-  if(!entries.length)$('myResults').textContent='No matching plants.';
+  if(!entries.length){
+    const reset=planButton('Clear filters',()=>{
+      $('mySearch').value='';$('myPlantType').value='all';
+      $('myMapFilter').querySelector('[data-plant-map=all]').click();
+    });
+    $('myResults').replaceChildren(planText('No plants match your filters.'),reset);
+  }
   results.key=key;
 }
 
@@ -4348,7 +4516,9 @@ function activatePoint(point,touch=false){
     $('traceTree').value='';
     spot=inside(...point,gardenLot)&&!buildings.some(b=>inside(...point,b.points))?point:null;
     if(spot)$('spotPanel').open=true;
-    refreshHeat();renderSpot();draw();
+    // A tap samples the already active field. Only model or period changes
+    // start a study, so inspecting a point cannot restart the calculation.
+    renderSpot();draw();
   }
 }
 map.addEventListener('dragover',e=>{if(pending)e.preventDefault();});
@@ -4513,7 +4683,10 @@ function setTool(next){
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 document.addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea,[contenteditable]:not([contenteditable="false"])'))return;
-  if(gardenView&&(gardenDialog.open||!e.ctrlKey&&!e.metaKey))return;
+  if(gardenView){
+    if(gardenDialog.open||document.querySelector('dialog[open]')||!$('schedulePanel').hidden||e.target.closest('select')||movingPlant||pending)return;
+    if(!e.ctrlKey&&!e.metaKey&&(e.key!=='Delete'||e.repeat||e.shiftKey||$('gardenCard').hidden||tool!=='select'))return;
+  }
   if(mode==='site'&&siteKey(e))return;
   if((mode==='edit'||mode==='plan')&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&undoEntryIndex()>=0){
     e.preventDefault();undoPlantRemoval();return;
@@ -5754,16 +5927,23 @@ function keepSelectionVisible(){
   const point=(mode==='study'||mode==='water')?spot:rootPoint??(plant&&[plant.x,plant.y]);
   if(!point||tool==='measure')return;
   const [x,y]=screenPoint(...point);
-  const card=$('gardenBottom').getBoundingClientRect();
+  const card=$('gardenCard').getBoundingClientRect();
   const controls=$('gardenTopTools').getBoundingClientRect();
   const lens=$('plantLens').getBoundingClientRect();
   let top=16,bottom=frame.height-15;
-  if($('gardenCard').classList.contains('homePlant')&&frame.height<=530&&frame.width>=600){
+  if($('gardenCard').classList.contains('homePlant')&&card.left<25&&card.right<frame.width*.62){
     if(x<card.right+22&&y>card.top-30){panX+=card.right+28-x;draw();}
     return;
   }
   if(x>=card.left-14&&x<=card.right+14)bottom=card.top-24;
   if(x>=controls.left-14&&x<=controls.right+14)top=controls.bottom+24;
+  for(const id of ['gardenLibrary','gardenZoom']){
+    const box=$(id).getBoundingClientRect();
+    if(x>=box.left-14&&x<=box.right+14){
+      if(box.top<frame.height/2)top=Math.max(top,box.bottom+16);
+      else bottom=Math.min(bottom,box.top-16);
+    }
+  }
   if(x>=lens.left-14&&x<=lens.right+14)top=Math.max(top,lens.bottom+18);
   if(top>=bottom||y<0||y>frame.height||x<0||x>frame.width)return;
   const shift=clamp(y,top,bottom)-y;
@@ -5814,13 +5994,14 @@ $('guideRings').onclick=()=>{
   draw();
 };
 // Keep physical beam hours separate from the warm-climate planting index.
-const guideLight=(data,i)=>valuesAt(data,i,'both','beam')+.25*valuesAt(data,i,'pm','beam');
+const plantingLight=(am,pm)=>am+1.25*pm;
+const guideLight=(data,i)=>plantingLight(data.am[i],data.pm[i]);
 function prepareGuide(data){
   if(guideStudy===data)return;
   guideStudy=data;
   guideTexture.width=gridW;guideTexture.height=gridH;
   const painter=guideTexture.getContext('2d'),image=painter.createImageData(gridW,gridH);
-  for(let i=0;i<total;i++)if(onLot[i])image.data.set([...heatRGB(guideLight(data,i),'beam'),255],4*i);
+  for(let i=0;i<total;i++)if(onLot[i])paintHeatPixel(image.data,4*i,guideLight(data,i),'beam');
   painter.putImageData(image,0,0);
 }
 // Screening assumptions for the property's heavy red clay. Terrain describes
@@ -5879,8 +6060,7 @@ function showGuideRating(point=rootPoint,trial=false){
   const i=clamp(Math.floor((x-rect.x)/cell),0,gridW-1)+gridW*clamp(Math.floor((y-rect.y)/cell),0,gridH-1);
   const pressure=rootPressure(setbackPlants(exclude,true).map(rootSource),x,y);
   const limit=spacingLimit(point,c,exclude);
-  const w=waterIndex(x,y),valid=w>=0&&waterBands[w+2]!==255;
-  const flow=valid?waterBands[w]/255:0,dip=valid?waterBands[w+1]/255:0;
+  const {valid,flow,dip}=terrainReading(x,y);
   const water=!valid?'Runoff unknown':(flow>.75?'High':flow>.42?'Moderate':'Low')+' runoff'+(dip>.5?' in a low spot':dip>.17?' in a slight dip':'');
   const roots=rootBand(pressure).toLowerCase()+' root competition';
   const hard=geometryAt(point,[...siteItems.filter(f=>f.kind==='furniture'),...orderedAreas.filter(f=>['concrete','deck','gravel'].includes(f.kind))],frame.k);
@@ -5890,7 +6070,7 @@ function showGuideRating(point=rootPoint,trial=false){
     if(trial){showTrialScore(hard?0:null,hard?'No in-ground planting here':roots+' · '+spacing,water+' · '+roots+' · '+spacing,true,!!hard);return;}
     showGardenCard('Checking summer sun…',water+' · '+roots+' · '+spacing,'',null);return;
   }
-  const band=category(sample?+(sample.am+sample.pm).toFixed(1):guideLight(guideStudy,i));
+  const band=category(sample?plantingLight(sample.am,sample.pm):guideLight(guideStudy,i));
   const target=trial&&trialPlant();
   const zone=target?zoneMatch(ecoProfile(target)?.zones||careForGardenPlant(target)?.profile.zones,ecoData.zone):null;
   const preferred=sunPreferences(c.sunNeed);
@@ -5911,7 +6091,7 @@ function showGuideRating(point=rootPoint,trial=false){
     const detail=reason+' '+(limit?spacingAt(point,c,exclude)+'. ':'')+
       (sample?'Summer sunlight · '+(sample.am+sample.pm).toFixed(1)+' h equivalent, including '+sample.credit.toFixed(1)+' h from '+sample.filtered.toFixed(1)+' h of dappled light. ':'Summer sunlight · map preview. ')+
       'Hardiness · '+zone.label+'. '+zone.detail+'. '+
-      (c.waterNeed?'Water needs · '+c.waterNeed+'. ':'')+'Estimated from modeled light, drainage, roots and spacing. Unknown preferences do not subtract points.';
+      (c.waterNeed?'Water needs · '+c.waterNeed+'. ':'')+'Atlanta fit gives afternoon light 25% extra weight. Sun hours are unweighted. Other factors include drainage, roots and spacing. Unknown needs do not subtract points.';
     const factors=[];
     if(zone.penalty)factors.push('Outside hardiness range');
     if(mismatch)factors.push(light);
@@ -5922,7 +6102,9 @@ function showGuideRating(point=rootPoint,trial=false){
     showTrialScore(blocked?0:score,blocked?'No in-ground planting here':(siteOnly?caveat:'')+factors.slice(0,2).join(' · '),detail,siteOnly,!!blocked);return;
   }
 
-  showGardenCard(score+'/10',reason,'Why?',()=>{
+  const summaryText=hard?'No in-ground planting on this surface.':
+    [mismatch?light:labels[band]+' in summer',water,roots,limit?.margin<0?'Inside the spacing ring':''].filter(Boolean).join(' · ');
+  showGardenCard(score+'/10',summaryText,'Why?',()=>{
     $('guideDetail').textContent=reason+' '+(limit?spacingAt(rootPoint,c)+'. ':'')+
       'Summer sun equivalent averages '+valuesAt(guideStudy,i,'am','beam').toFixed(1)+' h AM and '+valuesAt(guideStudy,i,'pm','beam').toFixed(1)+' h PM. The Atlanta guide gives afternoon exposure 25% extra weight. '+
       (c.waterNeed?'Water preference · '+c.waterNeed+'. ':'')+
@@ -5937,12 +6119,10 @@ function showGuideRating(point=rootPoint,trial=false){
   summary.firstChild.setAttribute('aria-label','Planting rating '+score+' out of 10');
 }
 // Use exactly the plant coordinates rather than the center of a heat-map cell.
-// Translate obstacles to the receiver plane. The subject never shades itself.
+// Use the original crown and intersect only the part above the receiver.
 function lightAtPlant(plant,height){
-  const objects=model().filter(p=>(!plant.id||p.id!==plant.id)&&p.height>height).map(p=>({
-    ...p,height:p.height-height,crownBase:Math.max(0,p.crownBase-height)
-  }));
-  const structures=shadeStructures().filter(s=>s.height>height).map(s=>({...s,height:s.height-height}));
+  const objects=model().filter(p=>(!plant.id||p.id!==plant.id)&&p.height>height);
+  const structures=shadeStructures().filter(s=>s.height>height);
   return {height,objects,structures,am:0,pm:0,direct:0,directCredit:0,filtered:0,credit:0,shade:0};
 }
 function sunPreferences(value){
@@ -5978,13 +6158,13 @@ function placementPoints(limit,pressure,mismatch,clay,hard,zone=0){
 }
 function placementReport(box,plant,top,ground,height,need,preferred){
   const {x,y}=plant,point=[x,y],total=top.am+top.pm;
-  const band=category(+total.toFixed(1)),min=Math.min(...preferred),max=Math.max(...preferred);
+  const band=category(plantingLight(top.am,top.pm)),min=Math.min(...preferred),max=Math.max(...preferred);
   const mismatch=preferred.length?Math.max(0,min-band,band-max):0;
   const care=careForGardenPlant(plant),c=spacingFor(plant,care);
   const zone=zoneMatch(ecoProfile(plant)?.zones||care?.profile.zones,ecoData.zone);
   const pressure=rootPressure(setbackPlants(plant,true).map(rootSource),x,y),limit=spacingLimit(point,c,plant,true);
-  const w=waterIndex(x,y),valid=w>=0&&waterBands[w+2]!==255;
-  const clay=clayAssessment(c,valid?waterBands[w]/255:0,valid?waterBands[w+1]/255:0,valid,band,pressure);
+  const {valid,flow,dip}=terrainReading(x,y);
+  const clay=clayAssessment(c,flow,dip,valid,band,pressure);
   const hard=geometryAt(point,[...siteItems.filter(f=>f.kind==='furniture'),...orderedAreas.filter(f=>['concrete','deck','gravel'].includes(f.kind))],frame.k);
   const fit=placementPoints(limit,pressure,mismatch,clay,hard,zone.penalty);
   const verdict=!preferred.length?'Needs unknown':band<min?'Too little light':band>max?'Too much light':'Good match';
@@ -5999,7 +6179,7 @@ function placementReport(box,plant,top,ground,height,need,preferred){
     const row=ecoNode('section','','fitFactor'),heading=ecoNode('div');
     heading.append(ecoNode('span',label),ecoNode('span',value));row.append(heading,planText(description));box.append(row);return row;
   }
-  const light=factor('Sun',verdict,total.toFixed(1)+' h sun equivalent · '+labels[band]+(preferred.length?' · Prefers '+need.toLowerCase():''));
+  const light=factor('Sun',verdict,total.toFixed(1)+' h sun equivalent · Atlanta fit · '+labels[band]+(preferred.length?' · Prefers '+need.toLowerCase():''));
   const scale=ecoNode('div','','lightMix');
   scale.setAttribute('aria-hidden','true');
   const values=[];
@@ -6018,7 +6198,7 @@ function placementReport(box,plant,top,ground,height,need,preferred){
   const details=ecoNode('details');
   details.append(ecoNode('summary','Summer light'+(height?' at '+height.toFixed(1)+' ft':' at ground level')),
     planText('Morning '+top.am.toFixed(1)+' h · Afternoon '+(+total.toFixed(1)-top.am.toFixed(1)).toFixed(1)+' h equivalent.'),
-    planText('Excludes this plant’s own shade. Tree crowns can filter sunlight. Buildings and fences block it. Dappled means 10–90% gets through. An hour at 50% counts as half an hour. Even dense foliage can transmit a little light.'));
+    planText('The planting rating gives afternoon exposure 25% more weight. Hours show the unweighted sunlight reaching the plant, excluding its own shade. Tree crowns can filter sunlight. Buildings and fences block it. Dappled means 10–90% gets through. An hour at 50% counts as half an hour. Even dense foliage can transmit a little light.'));
   if(ground)details.append(planText('At ground level · '+(ground.am+ground.pm).toFixed(1)+' h equivalent at this spot.'));
   details.append(planButton('View regular sun map',()=>{closeGardenPanel();inspectPlantLight(plant);}));
   light.append(details);
@@ -6048,6 +6228,7 @@ async function sampleSummer(plant,replacing,live,includeGround=true){
   const key=JSON.stringify([point,terrain,dates,readings.map(r=>[r.height,...shadowGeometry(r.objects,r.structures)])]);
   if(!live())return;
   if(plantLightCache.has(key))return plantLightCache.get(key);
+  const indices=readings.map(r=>angularIndex(point,r.objects));
   let deadline=0;
   for(const day of dates){
     if(performance.now()>=deadline){
@@ -6057,11 +6238,13 @@ async function sampleSummer(plant,replacing,live,includeGround=true){
     }
     for(const part of ['am','pm']){
       const [start,end]=daylightWindow(day,part);
-      for(let t=start;t<end;t+=10){
-        const span=Math.min(10,end-t),position=sun(day,t+span/2);
-        for(const entry of readings){
-          const ray=shadeAt(point,position,day,entry.objects,entry.structures,terrain);
-          samplePlantLight(entry,part,ray,span/60*sampleWeight(day)/days);
+      const dayWeight=sampleWeight(day)/days;
+      for(let t=start;t<end;t+=5){
+        const span=Math.min(5,end-t),position=sun(day,t+span/2);
+        for(let j=0;j<readings.length;j++){
+          const entry=readings[j];
+          const ray=shadeAt(point,position,day,indices[j](position),entry.structures,terrain,entry.height);
+          samplePlantLight(entry,part,ray,span/60*dayWeight);
         }
       }
     }
@@ -6155,6 +6338,7 @@ function homePlantCard(plant,dimensions){
 
 function updateGardenCard(){
   if(!gardenView)return;
+  if(!spot)$('viewSummary').style.removeProperty('--sample');
   const plant=plants.find(p=>p.id===selected);
   const placing=pending||movingPlant;
   document.body.classList.toggle('garden-place',Boolean(placing)||tool==='measure');
@@ -6264,6 +6448,7 @@ function updateGardenLight(){
   $('gardenHeatOptions').hidden=live;
   $('gardenDateRow').hidden=!live&&gardenPeriod!=='day';
   $('gardenShadowTimeline').hidden=!live;
+  $('dayScrubber').hidden=!live&&gardenPeriod!=='day';
   $('gardenKey').hidden=live;
   $('gardenPeriod').value=gardenPeriod;
   $('gardenWindow').value=gardenWindow;
@@ -6275,8 +6460,8 @@ function updateGardenLight(){
   $('gardenTime').max=$('time').max;
   $('gardenTime').value=minute;
   $('gardenSpectrum').style.background='linear-gradient(90deg,'+heatPalette.map(rgb=>'rgb('+rgb+')').join(',')+')';
-  const low=gardenWindow==='both'?'Deep shade':'0 hours';
-  const high=gardenWindow==='both'?'Full sun':'10+ hours';
+  const low=gardenWindow==='both'?'Deep shade':'Less light';
+  const high=gardenWindow==='both'?'Full sun':'More light';
   $('gardenKey').firstElementChild.firstElementChild.textContent=low;
   $('gardenKey').firstElementChild.lastElementChild.textContent=high;
   updateDock();
@@ -6297,7 +6482,13 @@ function applyGardenStudy(){
 $('gardenLightMap').onclick=()=>{if(gardenShadows){gardenShadows=false;studyInGarden();}};
 $('gardenShadowTracker').onclick=()=>{if(!gardenShadows){gardenShadows=true;studyInGarden();}};
 $('gardenPeriod').onchange=e=>{gardenPeriod=e.target.value;studyInGarden();};
-$('gardenWindow').onchange=e=>{gardenWindow=e.target.value;studyInGarden();};
+$('gardenWindow').onchange=e=>{
+  gardenWindow=e.target.value;
+  if(gardenShadows)return;
+  // Both light fields are in the same study, including while it's computing.
+  $('part').value=gardenWindow;
+  updateTimelineSummary();legend();paintHeat();renderSpot();updateGardenLight();draw();
+};
 $('gardenDate').onchange=e=>{changeDate(e.target.value);updateGardenLight();};
 $('gardenToday').onclick=()=>{changeDate(today());updateGardenLight();};
 $('gardenDateScrub').oninput=e=>{
@@ -6315,6 +6506,25 @@ function waterIndex(x,y){
   const {w,h,step,x:x0,y:y0}=waterGrid;
   const i=Math.round((x-x0)/step),j=Math.round((y-y0)/step);
   return i>=0&&i<w&&j>=0&&j<h?3*(j*w+i):-1;
+}
+// Match the map's interpolated 4 ft terrain samples. Missing cells have
+// no weight and must never be mistaken for well-drained soil.
+function terrainReading(x,y){
+  const none={valid:false,flow:0,dip:0};
+  const i=waterIndex(x,y);
+  if(i<0||waterBands[i+2]===255)return none;
+  const {w,h,step,x:x0,y:y0}=waterGrid;
+  const u=(x-x0)/step,v=(y-y0)/step;
+  let flow=0,dip=0,sum=0;
+  for(let r=Math.floor(v);r<=Math.floor(v)+1;r++){
+    for(let c=Math.floor(u);c<=Math.floor(u)+1;c++){
+      const n=3*(r*w+c);
+      if(c<0||r<0||c>=w||r>=h||waterBands[n+2]===255)continue;
+      const weight=(1-Math.abs(u-c))*(1-Math.abs(v-r));
+      sum+=weight;flow+=weight*waterBands[n];dip+=weight*waterBands[n+1];
+    }
+  }
+  return sum?{valid:true,flow:flow/(255*sum),dip:dip/(255*sum)}:none;
 }
 function drawWater(k,layer=waterLayer){
   const {w,h,step,x,y}=waterGrid,flow=layer==='flow';
@@ -6347,9 +6557,11 @@ function drawWater(k,layer=waterLayer){
   ctx.restore();
 }
 function waterReading(){
-  const i=waterIndex(...spot),flow=waterLayer==='flow';
-  if(i<0||waterBands[i+2]===255)return ['Sparse terrain data','Check the slope here after rain.'];
-  const t=waterBands[i+(flow?0:1)]/255;
+  const sample=terrainReading(...spot),flow=waterLayer==='flow';
+  $('viewSummary').style.removeProperty('--sample');
+  if(!sample.valid)return ['Sparse terrain data','Check the slope here after rain.'];
+  const t=flow?sample.flow:sample.dip;
+  $('viewSummary').style.setProperty('--sample',100*t+'%');
   return [flow?(t>.75?'More concentrated runoff':t>.42?'Moderate runoff concentration':'Less concentrated runoff'):
     (t>.5?'Local low spot':t>.17?'Slight dip':'Near or above surrounding grade'),
     'Heavy red clay · '+(flow?(t>.75?'Check for washout after storms.':'Check for runoff during heavy rain.'):(t>.5?'Check for ponding after storms.':'Check for cracking during dry spells.'))];
@@ -6390,8 +6602,19 @@ function toggleOptions(open){
   }
 }
 function chooseWorkspace(task){
-  if(mode===task)toggleOptions($('gardenOptions').hidden);
-  else setGardenTask(task);
+  if(mode===task){toggleOptions($('gardenOptions').hidden);return;}
+  // Keep the same soil location available for comparing the three maps.
+  const at=mode==='water'||mode==='study'?spot:spacingView()?rootPoint:null;
+  batchMapDraw(()=>{
+    setGardenTask(task);
+    if(!at||!inside(...at,gardenLot)||buildings.some(b=>inside(...at,b.points)))return;
+    if(task==='water'||task==='study')spot=at;
+    else if(task==='edit'&&spacingView())rootPoint=at;
+    else return;
+    if(task==='study')renderSpot();
+    else updateGardenCard();
+    draw();
+  });
 }
 $('gardenSettings').onclick=()=>toggleOptions($('gardenOptions').hidden);
 $('optionsDone').onclick=()=>toggleOptions(false);
@@ -6568,11 +6791,13 @@ async function startGardenSync(){
 }
 $('gardenZoomIn').onclick=()=>$('zoomIn').click();
 $('gardenZoomOut').onclick=()=>$('zoomOut').click();
-$('gardenFit').onclick=()=>{
+function fitAngle(portrait){
   const [[x,y],[x2,y2]]=gardenLot;
-  const axis=Math.atan2(y-y2,x-x2)*180/Math.PI;
+  return Math.round((portrait?90:0)-Math.atan2(y-y2,x-x2)*180/Math.PI);
+}
+$('gardenFit').onclick=()=>{
   showContext=false;$('fitContext').setAttribute('aria-pressed','false');
-  changeRotation(Math.round((frame.height>frame.width?90:0)-axis));
+  changeRotation(fitAngle(frame.height>frame.width),true);
   closeGardenPanel();
 };
 $('sizeNorth').onclick=()=>{changeRotation(0);closeGardenPanel();};
@@ -6583,10 +6808,11 @@ function updateRotationControls(){
   $('gardenNorthArrow').setAttribute('transform','rotate('+rotation+' 12 12)');
   $('gardenNorth').title=rotation===0?'True north up':'Return to true north';
 }
-function changeRotation(angle){
+function changeRotation(angle,fit=false){
+  autoFit=fit;
   rotation=((angle+180)%360+360)%360-180;
   zoom=1;panX=panY=0;
-  try{localStorage.setItem(rotationStorage,rotation);}catch{}
+  try{localStorage.setItem(rotationStorage,fit?'fit':rotation);}catch{}
   updateRotationControls();draw();
 }
 $('gardenNorth').onclick=()=>changeRotation(0);
@@ -7681,11 +7907,27 @@ function drawPieces(){
     drawPieceIcon(ctx,key,b.w,b.h,Math.min(1.2/k,Math.min(b.w,b.h)*.06));ctx.restore();
   }
 }
+// A previous map selection can leave the viewport centered over a roof or
+// outside the fence. Only reposition a brand new preview, never a saved item.
+function initialPieceBox(piece){
+  const [x,y]=mapPoint(frame.width*.5,frame.height*.4);
+  const box={x,y,w:piece.w,h:piece.h,angle:-frame.angle};
+  const offsets=[[0,0],...areaCorners.map(([u,v])=>areaAxes(box.angle,u*box.w/2,v*box.h/2))];
+  const fits=(cx,cy)=>offsets.every(([dx,dy])=>inside(cx+dx,cy+dy,gardenLot)&&
+    !roofs.some(b=>inside(cx+dx,cy+dy,b.points)));
+  if(fits(x,y))return box;
+  let nearest=Infinity;
+  for(let cy=rect.y;cy<=rect.b;cy+=2)for(let cx=rect.x;cx<=rect.r;cx+=2){
+    const distance=(cx-x)**2+(cy-y)**2;
+    if(distance>=nearest||!fits(cx,cy))continue;
+    box.x=cx;box.y=cy;nearest=distance;
+  }
+  return box;
+}
 function startPiece(piece){
   setGardenTask('edit');chooseGardenView('plants');setTool('measure');
   pieceDraft=piece;areaMode=true;
-  const [x,y]=mapPoint(frame.width*.5,frame.height*.4);
-  areaBox=piece.box?{...piece.box}:{x,y,w:piece.w,h:piece.h,angle:-frame.angle};
+  areaBox=piece.box?{...piece.box}:initialPieceBox(piece);
   const size=Math.max(areaBox.w,areaBox.h);
   const target=clamp(.35*Math.min(frame.width,frame.height),68,205);
   const ratio=clamp(zoom*target/(size*frame.k),.55,128)/zoom;
