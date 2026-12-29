@@ -1,7 +1,7 @@
 // Garden Atlas · static delivery only. Do not intercept requests to GitHub's
 // data API, other sites under this origin, or unrecognized routes.
-const release='75ee92bdc5ce4f00';
-const core=["./", "style.css?v=e8e3fb2a107d", "pages-entry.js?v=e04c74e880e2", "atlas-map.js?v=c7b10afdfe38", "atlas-plants.js?v=09ceb7f0be56", "scrypt.js?v=3f33bf88067b", "garden-start.bin?v=684874d68451"];
+const release='913ae5601406907a';
+const core=["./", "style.css?v=5b25f8e6308d", "pages-entry.js?v=beddae14c713", "atlas-map.js?v=8691f4e7dd1b", "atlas-plants.js?v=09ceb7f0be56", "scrypt.js?v=3f33bf88067b", "garden-start.bin?v=684874d68451"];
 const prefix='garden-atlas:static:',version=prefix+release;
 const media='garden-atlas:media:v1';
 const scope=self.registration.scope;

@@ -631,8 +631,19 @@ const validPlants=(list,limit)=>Array.isArray(list)&&list.length<=limit&&
     p&&typeof p.id==='string'&&typeof p.name==='string'&&['tree','shrub','mass','grass','fern','perennial'].includes(p.kind)&&
     ['existing','proposed'].includes(p.status)&&['x','y','height','width','matureWidth','crownBase','density','clearance'].every(k=>Number.isFinite(p[k]))&&
     (p.trunkDiameter==null||Number.isFinite(p.trunkDiameter)&&p.trunkDiameter>=0&&p.trunkDiameter<=250)&&p.height>=0&&p.height<=250&&p.width>0&&p.width<=250&&p.matureWidth>0&&p.matureWidth<=250&&(p.treeClearance==null||(Number.isFinite(p.treeClearance)&&p.treeClearance>=0&&p.treeClearance<=150))&&p.crownBase>=0&&p.crownBase<=p.height&&p.density>=0&&p.density<=1&&(p.leafOffDensity==null||(Number.isFinite(p.leafOffDensity)&&p.leafOffDensity>=0&&p.leafOffDensity<=1))&&p.clearance>=0&&p.clearance<=150);
+function validObservation(o){
+  return !!o&&Array.isArray(o.point)&&o.point.length===2&&o.point.every(Number.isFinite)&&
+    typeof o.note==='string'&&typeof o.date==='string';
+}
+function validHeights(heights){
+  return !!heights&&typeof heights==='object'&&!Array.isArray(heights)&&
+    Object.values(heights).every(v=>Number.isFinite(v)&&v>=0&&v<=250);
+}
 function validProject(value,limit=plantLimit){
   if(value?.version!==2||!validPlants(value.plants,limit)||!validSiteChanges(value.siteChanges))return false;
+  // Check nested records before any Home, plan or device state is replaced.
+  if(value.observations!==undefined&&(!Array.isArray(value.observations)||!value.observations.every(validObservation)))return false;
+  if(value.structureHeights!==undefined&&!validHeights(value.structureHeights))return false;
   const maples=value.mapleRecords===undefined?[]:value.mapleRecords;
   if(!Array.isArray(maples)||maples.length>limit||!maples.every(r=>
     r&&typeof r.key==='string'&&r.key.startsWith('maple-')&&typeof r.name==='string'&&typeof r.botanical==='string'&&
@@ -1122,7 +1133,7 @@ function toast(message){
   toastTimer=setTimeout(()=>$('toast').textContent='',3200);
 }
 function readObservations(data){
-  return Array.isArray(data.observations)?data.observations.filter(o=>Array.isArray(o.point)&&o.point.length===2&&o.point.every(Number.isFinite)&&typeof o.note==='string'&&typeof o.date==='string'):[];
+  return (data.observations??[]).filter(validObservation);
 }
 function upgradePlants(project){
   const existing=upgradeSitePlants(project);
@@ -2624,8 +2635,9 @@ function renderSpot(){
     };
     const detail=hoursText(beam)+' sun equivalent'+(activeMode()==='day'?'':' per day')+
       (dapple>=.083?' including filtered light':'');
-    $('viewSummary').style.setProperty('--sample',(100*heatIndex(beam,'beam')/(heatPalette.length-1))+'%');
-    gardenReadout={title:partLabel,detail};
+    $('viewSummary').style.setProperty('--sample',(100*heatIndex(v,type)/(heatPalette.length-1))+'%');
+    gardenReadout=type==='beam'?{title:partLabel,detail}:
+      {title:label+' · '+format(v),detail:(split?partLabel+' · ':'')+detail};
   }
   updateMapActions(pct?format(v)+' of open light · '+beam.toFixed(2)+' h':label+' · '+format(v));
   const morning=pct?valuesAt(cache,i,'am','energy'):am,afternoon=pct?valuesAt(cache,i,'pm','energy'):pm;
@@ -2711,6 +2723,8 @@ function syncTimelineControls(){
   $('timeline').classList.toggle('time-locked',!live);
   $('timeline').classList.toggle('date-locked',locked);
   $('heatColorField').hidden=live;
+  // A daylight window filters maps only. The tracker always spans the day.
+  if(gardenView)$('part').closest('label').hidden=live;
   $('traceField').hidden=!live;
   $('dapple').parentElement.hidden=!live;
   if(!live)stopPlayback();
@@ -2721,7 +2735,7 @@ function timeline(keepMinute=true){
   const p=sun(date,720);
   const part=$('part').value;
   // The study window filters the heat field. It must never move the tracker clock.
-  const [a,b]=daylightWindow(date,view==='shadows'?part:'both').map(Math.round);
+  const [a,b]=daylightWindow(date,view==='shadows'&&!gardenView?part:'both').map(Math.round);
   $('time').min=a;$('time').max=b;$('time').step=1;
   minute=clamp(Math.round(keepMinute?minute:p.noon),a,b);
   $('time').value=Math.round(minute);
@@ -4602,9 +4616,14 @@ function changeDayOfYear(value){
 }
 $('dateSlider').oninput=e=>changeDayOfYear(e.target.value);
 $('dateSlider').onchange=$('dateSlider').oninput;
-$('part').onchange=()=>{syncTimelineControls();timeline();legend();paintHeat();renderSpot();draw();};
-$('season').onchange=()=>{updateTimelineSummary();legend();refreshHeat();renderSpot();draw();};
-$('heatColor').onchange=()=>{legend();paintHeat();renderSpot();draw();};
+$('part').onchange=()=>changeStudyWindow($('part').value);
+$('season').onchange=()=>{
+  if(gardenView&&view==='season'){gardenPeriod=$('season').value;updateGardenLight();}
+  updateTimelineSummary();legend();refreshHeat();renderSpot();draw();
+};
+$('heatColor').onchange=()=>{
+  legend();paintHeat();renderSpot();if(gardenView)updateGardenLight();draw();
+};
 for(const id of ['aerial','survey','canopies','treeCanopies','neighbors','setbacks','dapple','proposed','mature']){
   $(id).onchange=()=>{
     if(id==='proposed'||id==='mature'){refreshHeat();renderSpot();}
@@ -4662,16 +4681,20 @@ function downloadGarden(data,filename='garden-atlas.json'){
 }
 $('export').onclick=()=>downloadGarden(project());
 function applyGardenProject(data,sync){
+  // Prepare migrations before leaving the current workspace. A failed
+  // import must never leak part of its contents into the next edit.
+  const incoming=upgradePlants(data),notes=readObservations(data);
+  if(!validPlants(incoming,plantLimit))throw Error('Invalid imported plants');
   historyPin=null;
   workingPlan=homeYard=null;planLayers.clear();layoutRows=[];previousSave='';gardenUndo=[];
   stopTrial();
   const previous=selected;
   const previousGroup=plantHighlight?.key;
-  plants=upgradePlants(data);
+  plants=incoming;
   inventoryEdits=data.inventoryEdits??{};
   mapleRecords=data.mapleRecords??[];
   loadDrafts(data);closeDraftForm();cancelMapAction();
-  removedPlants.length=0;restoreSite(data);observations=readObservations(data);
+  removedPlants.length=0;restoreSite(data);observations=notes;
   selected=sync?null:editablePlants().some(plant=>plant.id===previous)?previous:null;
   plantHighlight=sync?null:selected?plantEntryFor(plants.find(plant=>plant.id===selected)):
     myPlantEntries().find(entry=>entry.key===previousGroup)??null;
@@ -5101,6 +5124,7 @@ const gardenMenu=$('gardenMenu');
 let gardenPanel=null;
 let gardenReadout=null;
 let gardenPeriod='day',gardenWindow='both',gardenShadows=false;
+if(gardenView)$('heatColor').value='beam';
 let scheduleFromPlants=false;
 let recentRemoval=false;
 
@@ -5113,8 +5137,10 @@ for(const form of document.querySelectorAll('form.plantLookup')){
 }
 function closeGardenPanel(){
   if(!gardenPanel)return;
+  const returnTo=gardenPanel.returnTo;
   gardenDialog.close();
   releaseGardenSection();
+  if(returnTo?.getClientRects().length)returnTo.focus({preventScroll:true});
 }
 function releaseGardenSection(){
   const {section,marker,open,hidden}=gardenPanel;
@@ -5132,6 +5158,9 @@ function releaseGardenSection(){
 function showGardenPanel(id,title,position){
   if(id==='editor'&&editorDeferred)renderEditor();
   toggleOptions(false);
+  // A menu item is hidden as soon as the sheet opens. Return keyboard
+  // focus to the visible menu trigger, including after nested panels.
+  const returnTo=gardenPanel?.returnTo??(!gardenMenu.hidden?$('gardenMore'):null);
   // Keep the modal open through panel changes so focus never jumps back to the map.
   if(gardenPanel)releaseGardenSection();
   const section=$(id),marker=document.createComment('Garden panel');
@@ -5144,7 +5173,7 @@ function showGardenPanel(id,title,position){
     $('gardenShowDraft').checked=draftVisible;
     $('gardenDraftName').textContent=activeDraft()?.name??'';
   }
-  gardenPanel={section,marker,open:section.open,hidden:section.hidden};
+  gardenPanel={section,marker,open:section.open,hidden:section.hidden,returnTo};
   section.before(marker);
   $('gardenBody').replaceChildren(section);
   section.hidden=false;
@@ -5981,6 +6010,7 @@ gardenDialog.onclick=e=>{
 $('gardenClose').onclick=closeGardenPanel;
 
 function toggleGardenMenu(open){
+  if(!open&&gardenMenu.contains(document.activeElement))$('gardenMore').focus({preventScroll:true});
   gardenMenu.hidden=!open;
   $('gardenMore').setAttribute('aria-expanded',String(open));
 }
@@ -6528,10 +6558,21 @@ function updateGardenLight(){
   $('gardenTime').max=$('time').max;
   $('gardenTime').value=minute;
   $('gardenSpectrum').style.background='linear-gradient(90deg,'+heatPalette.map(rgb=>'rgb('+rgb+')').join(',')+')';
-  const low=gardenWindow==='both'?'Deep shade':'Less light';
-  const high=gardenWindow==='both'?'Full sun':'More light';
-  $('gardenKey').firstElementChild.firstElementChild.textContent=low;
-  $('gardenKey').firstElementChild.lastElementChild.textContent=high;
+  const type=metric(),band=type==='beam'&&gardenWindow==='both';
+  const key=$('gardenKey').firstElementChild;
+  key.firstElementChild.textContent=band?'Deep shade':type==='beam'?'Less light':metricTitle[type];
+  key.lastElementChild.textContent=band?'Full sun':type==='beam'?'More light':'';
+  const ticks=$('sunTicks'),stops=heatStops[type]||heatStops.hours;
+  const suffix=type==='relative'?'%':type==='energy'?'':type==='weighted'?' pts':' h';
+  ticks.setAttribute('aria-label',metricTitle[type]);
+  ticks.dataset.metric=type;
+  // Match the palette's actual stops. Sky share and energy are not hours.
+  const upper=type==='relative'||type==='weighted'?7:8;
+  ticks.children[3].style.left=(upper/9*100)+'%';
+  [0,3,5,upper,9].forEach((index,i)=>{
+    const n=stops[index];
+    ticks.children[i].textContent=index===9&&type!=='relative'?n+'+':(n===.5?'½':n)+suffix;
+  });
   updateDock();
 }
 function studyInGarden(){
@@ -6541,7 +6582,6 @@ function applyGardenStudy(){
   const isSeason=!gardenShadows&&['winter','spring','summer','fall'].includes(gardenPeriod);
   if(isSeason)$('season').value=gardenPeriod;
   $('part').value=gardenShadows?'both':gardenWindow;
-  $('heatColor').value='beam';
   gardenReadout=null;
   const viewName=gardenShadows?'shadows':isSeason?'season':gardenPeriod;
   document.querySelector('[data-view="'+viewName+'"]').click();
@@ -6550,13 +6590,14 @@ function applyGardenStudy(){
 $('gardenLightMap').onclick=()=>{if(gardenShadows){gardenShadows=false;studyInGarden();}};
 $('gardenShadowTracker').onclick=()=>{if(!gardenShadows){gardenShadows=true;studyInGarden();}};
 $('gardenPeriod').onchange=e=>{gardenPeriod=e.target.value;studyInGarden();};
-$('gardenWindow').onchange=e=>{
-  gardenWindow=e.target.value;
-  if(gardenShadows)return;
-  // Both light fields are in the same study, including while it's computing.
-  $('part').value=gardenWindow;
+function changeStudyWindow(value){
+  // Both panels and the renderer must describe the same stored AM/PM field.
+  if(gardenShadows){$('part').value='both';return;}
+  gardenWindow=value;
+  $('part').value=value;
   updateTimelineSummary();legend();paintHeat();renderSpot();updateGardenLight();draw();
-};
+}
+$('gardenWindow').onchange=e=>changeStudyWindow(e.target.value);
 $('gardenDate').onchange=e=>{changeDate(e.target.value);updateGardenLight();};
 $('gardenToday').onclick=()=>{changeDate(today());updateGardenLight();};
 $('gardenDateScrub').oninput=e=>{
@@ -6654,12 +6695,15 @@ function updateDock(){
     summary.querySelector('i').style.background='linear-gradient(90deg,#c3ede2,#469eb5,#0e5595)';
   }else if(sunMode){
     summary.firstElementChild.textContent=gardenPeriod==='day'?compactDate.format(new Date(date+'T12:00Z')):$('gardenPeriod').selectedOptions[0].text;
-    summary.lastElementChild.textContent=$('gardenWindow').selectedOptions[0].text;
+    const modeLabel={relative:'Open light',energy:'kWh/m²',hours:'Direct',dapple:'Dappled',weighted:'Score'}[metric()];
+    summary.lastElementChild.textContent=$('gardenWindow').selectedOptions[0].text+(modeLabel?' · '+modeLabel:'');
     summary.querySelector('i').style.background=$('gardenSpectrum').style.background;
   }
 }
 function toggleOptions(open){
+  const restore=!open&&$('gardenOptions').contains(document.activeElement);
   $('gardenOptions').hidden=!open;updatePlanUI();
+  if(restore)$('gardenSettings').focus({preventScroll:true});
   $('gardenSettings').setAttribute('aria-expanded',String(open));
   if(open){
     pickingBed=false;updateBotanicalControls();
@@ -6754,6 +6798,7 @@ function openSchedule(fromPlants=false){
 function leaveSchedule(){
   setSchedule(false);
   if(scheduleFromPlants)showGardenPanel('myPlants','Plants in your garden',schedulePosition);
+  else $('gardenMore').focus({preventScroll:true});
   schedulePosition=null;
 }
 $('gardenTaskTools').onclick=()=>mode==='site'
@@ -6905,9 +6950,11 @@ updateRotationControls();
 $('gardenHide').onclick=()=>{
   pickingBed=false;updateBotanicalControls();
   $('gardenUI').classList.add('garden-hidden');$('gardenReveal').hidden=false;
+  $('gardenReveal').focus({preventScroll:true});
 };
 $('gardenReveal').onclick=()=>{
   $('gardenUI').classList.remove('garden-hidden');$('gardenReveal').hidden=true;
+  $('gardenMore').focus({preventScroll:true});
 };
 document.addEventListener('keydown',e=>{
   if(gardenDialog.open||$('scheduleEditor').open||scheduleImportDialog.open||e.key!=='Escape')return;
@@ -6959,10 +7006,14 @@ function validLayouts(list,limit){
   if(list===undefined)return true;
   const seen=new Set();
   const valid=yard=>yard&&validPlants(yard.plants,limit)&&yard.siteChanges&&validSiteChanges(yard.siteChanges)
-    &&yard.structureHeights&&Object.values(yard.structureHeights).every(v=>Number.isFinite(v)&&v>=0&&v<=250);
+    &&validHeights(yard.structureHeights);
   return Array.isArray(list)&&list.every(d=>{
     if(!d||typeof d.id!=='string'||!d.id||seen.has(d.id)||typeof d.name!=='string'||!d.name.trim()||d.name.length>70)return false;
     seen.add(d.id);
+    const h=d.history;
+    if(h!==undefined&&(!h||!Array.isArray(h.steps)||!Number.isInteger(h.at)||h.at<0||h.at>h.steps.length||
+      !h.steps.every(step=>step&&typeof step.label==='string'&&Number.isFinite(step.time)&&
+        Array.isArray(step.rows)&&step.rows.every(validChangeRecord))))return false;
     return valid(d.base)&&valid(d.work);
   });
 }
@@ -7025,15 +7076,16 @@ function recordPlanEdit(before,d){
 
 function validJournal(rows){
   if(rows===undefined)return true;
-  return Array.isArray(rows)&&rows.length<=200&&rows.every(r=>{
-    if(!r||typeof r.id!=='string'||typeof r.name!=='string'||!Number.isFinite(r.time)||
+  return Array.isArray(rows)&&rows.length<=200&&rows.every(r=>validChangeRecord(r)&&Number.isFinite(r.time));
+}
+function validChangeRecord(r){
+    if(!r||typeof r.id!=='string'||typeof r.name!=='string'||
         (r.kind==='move'&&(!r.plant||!r.old||!r.next))||
         typeof r.key!=='string'||!['p:','s:','h:'].includes(r.key.slice(0,2))||
         r.key.slice(2)!==r.id||r.plant!==r.key.startsWith('p:')||
         !['add','change','move','remove','site'].includes(r.kind)||!(r.old!==undefined||r.next!==undefined))return false;
     return [r.old,r.next].every(v=>v===undefined||(r.plant?validPlants([v],1)&&v.id===r.id:
       r.key.startsWith('s:')?validSiteChanges({[r.id]:v}):Number.isFinite(v)&&v>=0&&v<=250));
-  });
 }
 function logHomeEdits(before,now){
   if(undoingHome)return;

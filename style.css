@@ -314,7 +314,7 @@ input[type=range]{accent-color:#54765e}
 #selectedLight{position:absolute;top:50%;width:7px;height:16px;border:2px solid white;border-radius:4px;box-shadow:0 0 0 1px #1f352d,0 1px 4px #1f352d55;transform:translate(-50%,-50%)}
 .spectrum{position:relative;height:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #263a351a}
 .heat-scale{height:1.2em;position:relative;font-variant-numeric:tabular-nums;color:#385345}
-.heat-scale span{position:absolute;transform:translateX(-50%)}
+.heat-scale span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
 .heat-scale span:first-child{transform:none}
 .heat-scale span:last-child{transform:translateX(-100%)}
 .trace-hud{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;max-width:65%;width:max-content;font-size:12px;border-radius:6px;background:#253e33;color:white;box-shadow:0 2px 12px #182f2133}
@@ -786,7 +786,7 @@ body.map-only .site-draw-hud { display: none; }
 #gardenToolList {display:grid;gap:8px}
 #gardenUI #gardenTaskTools {font-size:12px;max-width:80px}
 .garden-view #siteDrawHud {top:calc(var(--safe-top) + 60px);bottom:auto;left:var(--safe-left);max-width:calc(100vw - 80px)}
-#gardenDialog:has(#gardenRotationPanel) {position:fixed;inset:auto var(--safe-right) calc(var(--safe-bottom) + 88px) auto;margin:0;width:min(280px,calc(100vw - 20px));border-radius:19px}
+#gardenDialog:has(#gardenRotationPanel) {position:fixed;inset:auto var(--safe-right) calc(var(--safe-bottom) + 88px) auto;margin:0;width:min(322px,calc(100vw - var(--safe-left) - var(--safe-right)));border-radius:19px}
 #gardenDialog:has(#gardenRotationPanel)::backdrop {background:transparent}
 #gardenRotationPanel output {color:#416b51}
 #gardenUI #gardenAngle {width:100%;accent-color:#275640}
@@ -834,6 +834,37 @@ body.map-only .site-draw-hud { display: none; }
 .plant-filters {display:flex; flex-wrap:wrap; gap:6px 10px}
 .plant-filters .field {min-width:0; flex:1 1 auto}
 .schedule-controls .plant-filters .field {min-width:0}
+
+/* Keep the schedule usable when phone controls wrap or the keyboard reduces the viewport. */
+#schedulePanel {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(min(42dvh,140px),1fr);
+  overflow-y:auto;overscroll-behavior:contain;
+}
+#schedulePanel .schedule-scroll {min-height:0;overscroll-behavior-y:auto}
+@media(max-height:640px) {
+  #schedulePanel .schedule-heading {padding:4px 10px}
+  #schedulePanel .schedule-controls {padding:5px 8px;gap:5px}
+  #schedulePanel .schedule-controls .field {margin:0;gap:2px}
+  #schedulePanel .schedule-neighbors {min-height:38px}
+  #schedulePanel .schedule-heading h2 {font-size:20px}
+  #schedulePanel #scheduleCount {margin:1px 0 0}
+}
+@media(max-height:640px) and (min-width:520px) {
+  #schedulePanel .schedule-heading>div:first-child {display:grid;grid-template-columns:auto 1fr;column-gap:12px}
+  #scheduleBackToPlants {grid-row:span 2}
+  #schedulePanel .schedule-controls .plantLookup .field {display:flex;align-items:center;gap:5px}
+  #schedulePanel #scheduleSearch {width:clamp(130px,28vw,220px)}
+}
+@media(max-width:365px){
+  #schedulePanel .schedule-file-actions {flex:0 1 auto;max-width:48%}
+}
+@media(max-width:500px){
+  #schedulePanel .schedule-controls .plantLookup .field {width:100%}
+  #schedulePanel .plant-filters {display:grid;grid-template-columns:1.05fr .85fr 1fr;width:100%;gap:5px}
+  #schedulePanel .plant-filters select {min-width:0;width:100%;min-height:38px;padding-inline:4px}
+}
+
 .schedule-file-actions {display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end}
 #scheduleImportDialog {width:min(480px,calc(100vw - 32px)); border:1px solid #d8dfd3; border-radius:16px; padding:0; color:var(--ink); background:var(--paper)}
 .schedule-import-content {padding:18px}
@@ -1134,8 +1165,8 @@ body.map-only .site-draw-hud { display: none; }
 #gardenSummary.guideRating strong {font:600 30px/1.1 Georgia,serif;letter-spacing:-1px;white-space:nowrap;color:#214e39}
 #gardenSummary.guideRating small {line-height:1.4;margin:0;font-size:13px}
 #guideDetail {line-height:1.6;white-space:pre-line}
-#gardenUI #mapSize button {padding-inline:8px}
-#gardenUI #mapSize :is(#sizeDown,#sizeUp) {flex:0 0 40px}
+#gardenUI #mapSize {display:grid;grid-template-columns:44px auto auto 44px;gap:4px}
+#gardenUI #mapSize button {min-width:0;min-height:44px;padding:0 4px;white-space:normal;overflow-wrap:normal}
 @media(max-width:570px) {
   #gardenUI #guideTools {flex-direction:column;gap:0;border-radius:22px}
   #gardenUI #guideLayers button {min-height:38px}
@@ -1312,7 +1343,7 @@ body.map-only .site-draw-hud { display: none; }
 #gardenUI.inPlan #yardPicker{background:#f9e7bc;color:#654316}
 #gardenUI #gardenLibrary #gardenPlants{width:39px;font-size:0;gap:0;padding:0;justify-content:center}
 #gardenUI #gardenPlants svg{flex:none}
-#gardenUI #planTools{padding:5px;width:min(430px,calc(100vw - var(--safe-left) - var(--safe-right)));border-radius:20px}
+#gardenUI #planTools{padding:5px;width:min(430px,calc(100vw - var(--safe-left) - var(--safe-right)));max-width:100%;border-radius:20px}
 #planTools>div,#planItemActions,#pieceActions,#cornerTools,.planRow{display:flex;gap:4px;align-items:center}
 #planTools>div+div{margin-top:4px;border-top:1px solid #e1e7dc;padding-top:4px}
 #gardenUI #planTools button,#gardenUI #planItemActions button,#gardenUI #pieceActions button,#gardenUI #trialActions button{flex:auto;padding:0 9px;min-height:43px;font-size:14px;white-space:nowrap}
@@ -1361,7 +1392,16 @@ body.map-only .site-draw-hud { display: none; }
 #siteDrawHud:has(#cornerTools:not([hidden])){flex-wrap:wrap;max-width:min(95vw,490px);width:max-content;justify-content:center}
 @media(max-width:630px){#gardenUI #yardPicker{max-width:calc(100vw - 263px);padding:0 7px;font-size:13px}#gardenUI.inPlan #yardPicker{max-width:calc(100vw - 205px)}#gardenUI.inPlan #gardenLibrary #gardenPlants{display:none}#gardenUI #planTools button{padding:0 6px;font-size:13px}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:35px}}
 @media(max-width:365px){#gardenUI #gardenLibrary #gardenPlants{width:31px}#gardenUI #yardPicker{max-width:calc(100vw - 229px)}#gardenUI #planTools button{padding:0 4px;font-size:12px}#gardenUI #planTools :is(#planUndo,#planRedo,#planViewTools){flex-basis:31px}}
-@media(max-height:530px) and (min-width:600px){#gardenUI #gardenBottom:has(:is(#trialActions,#planTools,#pieceActions,#planItemActions):not([hidden])){left:var(--safe-left);transform:none;bottom:var(--safe-bottom);width:330px}#gardenUI #gardenBottom #gardenCard:has(:is(#pieceActions,#trialActions,#planItemActions):not([hidden])){max-height:calc(100dvh - 80px);overflow:auto;min-width:0}}
+@media(max-height:530px) and (min-width:600px){#gardenUI #gardenBottom:has(:is(#trialActions,#planTools,#pieceActions,#planItemActions):not([hidden])){left:var(--safe-left);transform:none;bottom:var(--safe-bottom);width:330px}
+ #gardenUI #gardenBottom:has(#planTools:not([hidden])){width:430px}
+ #gardenUI #gardenBottom #gardenCard:has(:is(#pieceActions,#trialActions,#planItemActions):not([hidden])){width:100%;max-height:calc(100dvh - 80px);overflow:auto;min-width:0}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #gardenUI #gardenBottom #gardenCard:has(#measureChoices:not([hidden])) {
+   align-self:flex-start;margin-left:var(--safe-left);width:clamp(270px,44vw,350px);
+   max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 125px);
+ }
+}
 
 #gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions button{min-height:44px!important;background:#ecf1e7;color:#24533f;font-size:13px}
 #gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions #gardenAction{background:#dcebdc;color:#164832}
@@ -1599,7 +1639,7 @@ form.plantLookup{display:contents}
 #sunTicks span:nth-child(3){left:55.55%}
 #sunTicks span:nth-child(4){left:88.88%}
 #gardenUI #gardenOptions #gardenKey{container-type:inline-size}
-@container(max-width:268px){#sunTicks span:last-child{visibility:hidden}}
+@container(max-width:268px){#sunTicks span:nth-child(4){visibility:hidden}}
 #gardenUI #viewSummary i{position:relative;height:8px}
 #gardenUI #viewSummary[style*="--sample"] i:after{content:"";position:absolute;top:50%;left:var(--sample);
   width:10px;height:10px;border-radius:50%;border:2px solid #fffef7;background:#19392c;

@@ -274,7 +274,7 @@ async function deviceKeyBytes(password,salt){
 async function openGarden(key,saveKey=false){
   const seed=await loadSeed(key,startUrl,'atlas-start');
   const bridge=await runtime(key,seed);
-  const [map,plants]=await Promise.all([import('./atlas-map.js?v=c7b10afdfe38'),import('./atlas-plants.js?v=09ceb7f0be56')]);
+  const [map,plants]=await Promise.all([import('./atlas-map.js?v=8691f4e7dd1b'),import('./atlas-plants.js?v=09ceb7f0be56')]);
   map.mount(bridge,plants);
   if(saveKey){
     try{await remembered('put',key);}
