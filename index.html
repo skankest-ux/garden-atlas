@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://api.inaturalist.org https://servescape.com https://raw.githubusercontent.com/skankest-ux/garden-atlas/plant-reference/; img-src 'self' blob: data: https://cdn.shopify.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Garden Atlas</title>
 <link rel="stylesheet" href="style.css?v=e8e3fb2a107d">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,17 +15,13 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=a3536f7c687a">
-<link rel="modulepreload" href="plant-care.js?v=1440f7a3ff55">
-<link rel="modulepreload" href="flora.js?v=0c58ca934932">
-<link rel="modulepreload" href="maples.js?v=66f420822833">
-<link rel="modulepreload" href="solar.js?v=1e09b0b02ecc">
-<link rel="modulepreload" href="botanical.js?v=7cd9f529d6e5">
-<link rel="modulepreload" href="plant-recipes.js?v=87a82064b855">
-<link rel="preload" as="fetch" crossorigin href="garden-start.bin?v=684874d68451">
-<script src="scrypt.js" defer></script>
-<meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://api.inaturalist.org https://servescape.com https://raw.githubusercontent.com/skankest-ux/garden-atlas/plant-reference/; img-src 'self' blob: data: https://cdn.shopify.com https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="modulepreload" fetchpriority="high" href="pages-entry.js?v=e04c74e880e2">
+<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="garden-start.bin?v=684874d68451">
+<link rel="modulepreload" href="atlas-map.js?v=c7b10afdfe38">
+<link rel="modulepreload" href="atlas-plants.js?v=09ceb7f0be56">
+<script src="scrypt.js?v=3f33bf88067b" defer></script>
+
+<meta name="atlas-release" content="75ee92bdc5ce4f00">
 </head>
 <body class="garden-view pages-locked">
 <form id="pagesSignin" class="checking">
@@ -427,6 +425,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=eed6593001ce"></script>
+<script type="module" src="pages-entry.js?v=e04c74e880e2"></script>
 </body>
 </html>

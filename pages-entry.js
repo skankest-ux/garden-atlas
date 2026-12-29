@@ -1,4 +1,3 @@
-import {usePagesGarden} from './pages-bridge.js';
 const form=document.querySelector('#pagesSignin'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
 const encoder=new TextEncoder();
 const api='https://api.github.com/repos/skankest-ux/garden-atlas/contents/garden.enc';
@@ -48,8 +47,23 @@ async function runtime(key,{data,files,state}){
     if(!files||!Object.hasOwn(files,path))return new Response(null,{status:404});
     return new Response(decode64(files[path]),{headers:{'Content-Type':'image/jpeg'}});
   }
+  const headers=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})});
+  const readRemote=etag=>fetch(api+'?ref=garden-data',{
+    headers:{...headers(),...(etag?{'If-None-Match':etag}:{})},
+    cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)
+  });
+  // Overlap a first device's read with the remaining module downloads.
+  // The initial edit gate still waits for validation and conflict checks.
+  let opening=stored?null:readRemote().catch(()=>null);
   async function connect({getProject,validate,applyProject,canApply,onStatus}){
     let busy=false,conflict=false,timer,remote=null,confirmed=false;
+    // Reuse a validator on later visits only for a complete, clean device
+    // snapshot originally read from this server. Edits have no validator.
+    if(stored&&local.pending===false&&local.etag&&local.sha&&
+       Number.isSafeInteger(local.revision)&&local.revision>0&&validate(local.project)){
+      const {etag,sha,revision,project}=local;
+      remote={etag,sha,revision,project};
+    }
     const report=label=>onStatus({label:problem||(unsaved?'Saving on this device…':label),conflict,revision:local.revision});
     function fail(message){
       if(problem!==message){
@@ -87,16 +101,21 @@ async function runtime(key,{data,files,state}){
         else commit();
       }).catch(()=>fail('Not saved on this device. Check browser storage and export a garden backup now.'));
     }
-    const headers=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})});
     const error=r=>Object.assign(new Error('GitHub unavailable'),{status:r.status});
     async function download(){
-      const r=await fetch(api+'?ref=garden-data',{headers:headers(),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+      const first=opening;
+      opening=null;
+      // Validators belong to this exact response, never to a local edit or PUT.
+      const previous=remote;
+      const r=await (first||readRemote(previous?.etag));
+      if(!r)throw Error('Shared garden unavailable');
+      if(r.status===304&&previous?.etag)return previous;
       if(!r.ok)throw error(r);
-      const file=await r.json();
-      if(remote?.sha===file.sha)return remote;
+      const file=await r.json(),etag=r.headers.get('ETag');
+      if(previous?.sha===file.sha)return remote={...previous,etag};
       const next=await unpack(key,decode64(file.content),'atlas-project');
       if(!Number.isSafeInteger(next.revision)||next.revision<0||!(next.project===null&&next.revision===0||validate(next.project)))throw new Error('Invalid garden');
-      return remote={...next,sha:file.sha};
+      return remote={...next,sha:file.sha,etag};
     }
     function soon(ms=1200){clearTimeout(timer);timer=setTimeout(pump,ms);}
     async function pump(){
@@ -129,7 +148,7 @@ async function runtime(key,{data,files,state}){
           }
         }else if(latest.revision>local.revision&&latest.project){
           if(!canApply()){report('Update waiting · close open tools to load');soon(5000);return;}
-          applyProject(latest.project);remember({...latest,pending:false});
+          applyProject(structuredClone(latest.project));remember({...latest,pending:false});
         }
         report(local.pending?(token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish'):
           'GitHub garden · revision '+local.revision+(token?(confirmed?' · changes published':' · token saved, next edit will check write access'):' · edits stay on this device'));
@@ -164,7 +183,7 @@ async function runtime(key,{data,files,state}){
     $('gardenRefresh').onclick=()=>{if(!conflict)void pump();};
     return {download,save(project){
       if(!validate(project)){unsaved=true;fail('Not saved. Check garden data and export a backup.');return;}
-      remember({...local,project:structuredClone(project),pending:true});
+      remember({revision:local.revision,project:structuredClone(project),pending:true});
       report(conflict?'Two edits need review':token?'Changes waiting to sync':'Saved on this device · enable shared editing to publish');
       if(token)soon();
     },async resolve(useLocal){
@@ -177,7 +196,7 @@ async function runtime(key,{data,files,state}){
         await writing;
         if(problem||!unchanged())return;
         if(!useLocal&&!latest.project){report('No shared edits yet');return;}
-        if(!useLocal)applyProject(latest.project);
+        if(!useLocal)applyProject(structuredClone(latest.project));
         remember({revision:latest.revision,project:useLocal?structuredClone(getProject()):latest.project,pending:useLocal});
         conflict=false;soon(0);
       }catch{report('Could not retrieve shared copy');}finally{busy=false;}
@@ -188,7 +207,8 @@ async function runtime(key,{data,files,state}){
     const r=await fetch('https://api.github.com/repos/skankest-ux/garden-atlas/dispatches',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({event_type:'plant-reference',client_payload:{slug}})});
     if(!r.ok)throw Error();
   }
-  return {data,request,connect,lookup,project:local.project};
+  // The editable UI may mutate arrays. Keep the server copy immutable for 304s.
+  return {data,request,connect,lookup,project:structuredClone(local.project)};
 }
 // Store a non-extractable browser key only with explicit consent.
 const deviceKey='garden-atlas-device-v1';
@@ -230,7 +250,7 @@ async function deviceKeyBytes(password,salt){
   const input=encoder.encode(password),saltBytes=encoder.encode(salt);
   let worker,url;
   try{
-    const script=new URL('./scrypt.js',import.meta.url).href;
+    const script=new URL('./scrypt.js?v=3f33bf88067b',import.meta.url).href;
     const code='importScripts('+JSON.stringify(script)+');onmessage='+function({data}){
       const bytes=self.scrypt.syncScrypt(data.input,data.salt,16384,8,1,32);
       self.postMessage(bytes,[bytes.buffer]);
@@ -253,8 +273,9 @@ async function deviceKeyBytes(password,salt){
 }
 async function openGarden(key,saveKey=false){
   const seed=await loadSeed(key,startUrl,'atlas-start');
-  usePagesGarden(await runtime(key,seed));
-  await import('./app.js?v=a3536f7c687a');
+  const bridge=await runtime(key,seed);
+  const [map,plants]=await Promise.all([import('./atlas-map.js?v=c7b10afdfe38'),import('./atlas-plants.js?v=09ceb7f0be56')]);
+  map.mount(bridge,plants);
   if(saveKey){
     try{await remembered('put',key);}
     catch{alert('This browser could not remember the device. You can still use the garden.');}
@@ -271,6 +292,11 @@ async function openGarden(key,saveKey=false){
   if(!localStorage.getItem(localKey))await firstCheck;
   document.body.classList.remove('pages-opening');
   form.remove();
+  // The worker caches only public versioned assets and encrypted starter files.
+  // Editing and opening the garden work even without cache storage.
+  if('serviceWorker' in navigator&&new URL('./',import.meta.url).pathname==='/garden-atlas/'){
+    navigator.serviceWorker.register('./garden-worker.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+  }
 }
 async function resume(){
   let key;

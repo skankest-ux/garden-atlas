@@ -3384,14 +3384,28 @@ function plantEntryFor(plant){
   const key=gardenView?mappedPlantKey(plant):plantIdentity(plant);
   return myPlantEntries().find(entry=>entry.key===key)??null;
 }
-function plantListButton(p,caption){
+// Native lazy loading can queue several screens of images inside the sheet.
+const listImages=typeof IntersectionObserver==='function'?new IntersectionObserver((entries,observer)=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting||!target.isConnected||!target.dataset.thumb)continue;
+    observer.unobserve(target);
+    target.loading='eager';
+    target.src=target.dataset.thumb;
+    delete target.dataset.thumb;
+  }
+},{root:$('gardenBody'),rootMargin:'200px 0px'}):null;
+function plantListButton(p,caption,inList=false){
   const button=document.createElement('button');
   button.type='button';button.className='result';
   const text=document.createElement('span'),name=document.createElement('strong'),info=document.createElement('small');
   name.textContent=p.name;info.textContent=caption;
   text.append(name,info);
   const ref=gardenView&&galleryRef(careForGardenPlant(p));
-  button.append(ref?.photo?fieldImage(ref,true):plantIcon(p),text);
+  if(ref?.photo){
+    const image=fieldImage(ref,true,inList);
+    image.onerror=()=>image.replaceWith(plantIcon(p));
+    button.append(image,text);
+  }else button.append(plantIcon(p),text);
   return button;
 }
 function gardenPlantRow(plant,button,returnPanel,place){
@@ -3482,7 +3496,7 @@ function myPlantRow(row){
     ?onPlan?`${onPlan} on the map`:(listed?`${listed} listed`:'In your inventory')+' · no map location'
     :`${onPlan} mapped${listed?' · '+listed+' listed':''}`;
   const light=gardenView?plantCareFor(entry.plant)?.profile.light.join(' / '):null;
-  const button=plantListButton(entry.plant,light?caption+' · '+light:caption);
+  const button=plantListButton(entry.plant,light?caption+' · '+light:caption,true);
   button.setAttribute('aria-pressed',String(entry.key===plantHighlight?.key));
   button.onclick=()=>highlightEntry(entry);
   if(entry.stock.length){
@@ -3543,7 +3557,9 @@ function renderMyPlants(){
   $('myCount').textContent=entries.length+' '+(entries.length===1?'variety':'varieties')+
     (entries.length?' · Select a plant to locate it':'');
   const nodes=sortPlantRows(entries,order).map(myPlantRow);
+  listImages?.disconnect();
   $('myResults').replaceChildren(...nodes);
+  if(listImages)for(const image of $('myResults').querySelectorAll('img[data-thumb]'))listImages.observe(image);
   if(!entries.length){
     const reset=planButton('Clear filters',()=>{
       $('mySearch').value='';$('myPlantType').value='all';
@@ -3559,7 +3575,7 @@ function fieldURL(file,small=false){
     return file+(file.includes('?')?'&':'?')+'width='+(small?144:960);
   return fieldPhotoRoot+file+(small?'-small':'')+'.webp';
 }
-function fieldImage(ref,small=false){
+function fieldImage(ref,small=false,inList=false){
   const img=document.createElement('img');
   img.alt=small?'':ref.botanical+' · '+ref.photo[2];
   img.className=small?'field-thumb':'field-portrait';
@@ -3567,7 +3583,9 @@ function fieldImage(ref,small=false){
   if(small){img.loading='lazy';img.fetchPriority='low';}
   img.onerror=()=>img.remove();
   img.referrerPolicy='no-referrer';
-  img.src=fieldURL(ref.cover||ref.slug,small);
+  const src=fieldURL(ref.cover||ref.slug,small);
+  if(inList&&listImages)img.dataset.thumb=src;
+  else img.src=src;
   return img;
 }
 // Only the fixed catalog is indexed. Mapped counts and editable plants stay live.
@@ -5301,7 +5319,16 @@ function galleryRef(care){
 }
 let photoLayout;
 function fieldPhoto(panel,ref,specific){
-  const slides=ref.gallery;
+  const slides=ref.gallery.slice(),total=ref.photoCount||slides.length;
+  // Only the active photo needs the original. Previews stay available
+  // during a swipe, and the full image is reused for zoom and retries.
+  function loadSlide(index){
+    const image=rail.children[index].querySelector('img');
+    if(!image.hasAttribute('src')){
+      image.fetchPriority='high';
+      image.src=fieldURL(slides[index][6]);
+    }
+  }
   const el=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
   const btn=(cls,label)=>{
     const b=el('button',cls);b.type='button';b.setAttribute('aria-label',label);return b;
@@ -5365,9 +5392,10 @@ function fieldPhoto(panel,ref,specific){
   function select(index,move=true){
     if(!pan.hidden)resetZoom();
     current=(index+slides.length)%slides.length;
+    loadSlide(current);
     if(move)align();
     const [author,license,text,original,id,kind]=slides[current];
-    status.textContent=kind+'  ·  '+(current+1)+' / '+slides.length;
+    status.textContent=kind+'  ·  '+(current+1)+' / '+total;
     const cc=license.startsWith('by');
     const label=cc?'CC '+license.replace('/',' ').toUpperCase():license.startsWith('zero')?'CC0':'Public domain';
     const url='https://creativecommons.org/'+(cc?'licenses/':'publicdomain/')+license+'/';
@@ -5410,9 +5438,9 @@ function fieldPhoto(panel,ref,specific){
     if(rail.contains(document.activeElement))rail.children[current].focus({preventScroll:true});
   }
   figure.onkeydown=overlay.onkeydown=keys;
-  slides.forEach((row,i)=>{
+  function addSlide(row,i,small=null){
     const [, ,text,,,kind,file]=row;
-    const slide=btn('photo-slide',kind+' · '+(i+1)+' of '+slides.length);
+    const slide=btn('photo-slide',kind+' · '+(i+1)+' of '+total);
     const img=el('img','field-portrait');
     img.alt=ref.botanical+' · '+(text||kind);
     img.draggable=false;img.decoding='async';
@@ -5422,33 +5450,73 @@ function fieldPhoto(panel,ref,specific){
     preview.append(thumb);
     preview.onclick=()=>select(i);
     const failed=el('span','photo-error');failed.textContent='Photo unavailable · Tap to retry';
-    // Reuse the list thumbnail while the full-size cover is in flight.
-    if(i===0&&!file.startsWith('https:')&&file===(ref.cover||ref.slug)){
-      slide.style.backgroundImage='url("'+fieldPhotoRoot+file+'-small.webp")';
-      slide.style.backgroundSize='contain';
-      slide.style.backgroundPosition='center';
-      slide.style.backgroundRepeat='no-repeat';
-    }
+    // Keep the stage stable until a full-resolution original is decoded.
+    slide.style.backgroundSize='contain';
+    slide.style.backgroundPosition='center';
+    slide.style.backgroundRepeat='no-repeat';
+    img.style.opacity='0';
     img.onerror=()=>{slide.style.backgroundImage='';img.hidden=true;slide.append(failed);};
-    img.onload=()=>{slide.style.backgroundImage='';img.hidden=false;failed.remove();};
+    img.onload=()=>{slide.style.backgroundImage='';img.style.opacity='';img.hidden=false;failed.remove();};
     slide.onclick=()=>{
       if(img.hidden){img.src=fieldURL(file);return;}
       if(overlay.open)overlay.close();
       else{select(i);full();}
     };
     img.referrerPolicy=thumb.referrerPolicy='no-referrer';
-    img.src=fieldURL(file);
-    thumb.src=img.src;
+    const miniature=small?'data:image/webp;base64,'+small:
+      file.startsWith('https:')||file===(ref.cover||ref.slug)?fieldURL(file,true):fieldURL(file);
+    if(i>0||!file.startsWith('https:')&&file===(ref.cover||ref.slug)){
+      slide.style.backgroundImage='url("'+miniature+'")';
+    }
+    thumb.src=i===0?fieldURL(file):miniature;
     slide.append(img);
     rail.append(slide);
     thumbs.append(preview);
-  });
+  }
+  slides.forEach((row,i)=>addSlide(row,i));
   controls.append(previous,status,next);
-  if(slides.length===1)previous.hidden=next.hidden=thumbs.hidden=true;
+  if(total===1)previous.hidden=next.hidden=thumbs.hidden=true;
+  if(ref.album)previous.disabled=next.disabled=true;
   const anchor=el('div','photo-container');
   figure.append(stage,controls,thumbs,caption);
   anchor.append(figure);panel.append(anchor);
   select(0);
+  if(ref.album){
+    const retry=btn('photo-error','Retry loading more photos');
+    retry.textContent='More photos unavailable · Tap to retry';
+    async function remaining(){
+      retry.remove();
+      try{
+        const response=await fetch(ref.album,{cache:'force-cache',credentials:'omit',priority:'high'});
+        if(!response.ok)throw Error('Photo list unavailable');
+        const {lead,rest,thumbs:previews}=await response.json();
+        if(!figure.isConnected)return;
+        if(!Array.isArray(rest)||rest.length+1!==total||previews?.length!==rest.length)throw Error('Photo list incomplete');
+        if(lead&&!rail.firstChild.querySelector('img').complete){
+          const thumb='data:image/webp;base64,'+lead;
+          rail.firstChild.style.backgroundImage='url("'+thumb+'")';
+          const preview=thumbs.firstChild.firstChild;
+          if(!preview.complete){
+            preview.style.backgroundImage='url("'+thumb+'")';
+            preview.style.backgroundSize='cover';
+            preview.onload=()=>preview.style.backgroundImage='';
+          }
+        }
+        const offset=slides.length;
+        slides.push(...rest);
+        rest.forEach((row,i)=>addSlide(row,offset+i,previews[i]));
+        previous.disabled=next.disabled=false;
+        for(let i=0;i<slides.length;i++){
+          rail.children[i].setAttribute('aria-label',slides[i][5]+' · '+(i+1)+' of '+slides.length);
+          rail.children[i].tabIndex=i===current?0:-1;
+          thumbs.children[i].setAttribute('aria-pressed',String(i===current));
+        }
+        status.textContent=slides[current][5]+'  ·  '+(current+1)+' / '+slides.length;
+      }catch{if(figure.isConnected)figure.append(retry);}
+    }
+    retry.onclick=remaining;
+    void remaining();
+  }
   // Rotation can change slide widths without changing the slide index.
   photoLayout=new ResizeObserver(()=>{align();sizeZoom();});
   photoLayout.observe(rail);
@@ -6311,7 +6379,7 @@ function homePlantCard(plant,dimensions){
   const profile=ecoProfile(plant);
   if(profile?.photo){const img=ecoImage(profile);img.onerror=()=>art.replaceChildren(plantIcon(plant));art.append(img);}
   else if(ref){
-    const image=fieldImage(ref,true);image.loading='eager';
+    const image=fieldImage(ref,true);image.loading='eager';image.fetchPriority='high';
     image.onerror=()=>art.replaceChildren(plantIcon(plant));
     art.append(image);
     if(!care.specific||ref.botanical!==care.profile.botanical){
