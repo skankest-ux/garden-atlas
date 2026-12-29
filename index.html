@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Garden Atlas</title>
-<link rel="stylesheet" href="style.css?v=194add596cd5">
+<link rel="stylesheet" href="style.css?v=5199465e9f66">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="leaf-16.png">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Garden Atlas">
 <meta name="theme-color" content="#104633">
-<link rel="modulepreload" href="app.js?v=fbdfca54d413">
+<link rel="modulepreload" href="app.js?v=d6394729e719">
 <link rel="modulepreload" href="plant-care.js?v=1440f7a3ff55">
 <link rel="modulepreload" href="flora.js?v=0c58ca934932">
 <link rel="modulepreload" href="maples.js?v=66f420822833">
@@ -259,7 +259,11 @@
       <button type="button" class="mobile-only" id="mapSelection" hidden></button>
       <div class="mobile-only" id="mapInstruction" hidden><span id="mapInstructionText" role="status"></span><button type="button" id="cancelMapAction">Cancel</button></div>
       <div class="site-draw-hud floating-panel" id="siteDrawHud" hidden>
-                <div id="cornerTools" hidden><button id="cornerOne">Smooth this corner</button><button id="roundAll">Smooth all</button><button id="sharpAll">Sharp all</button></div>
+        <div id="trailPicker" hidden>
+          <select id="trailSelect" aria-label="Path material"></select>
+          <label>Width <input id="trailWidth" aria-label="Path width in feet" type="number" inputmode="decimal" min="0.25" max="100" step="any" value="3" required> ft</label>
+        </div>
+        <div id="cornerTools" hidden><button id="cornerOne">Smooth this corner</button><button id="roundAll">Smooth all</button><button id="sharpAll">Sharp all</button></div>
 <span aria-live="polite" id="siteDrawHint"></span>
         <div class="actions"><button type="button" id="siteBackPoint">Undo point</button><button type="button" id="siteCancelDraw">Cancel</button><button type="button" class="primary" id="siteFinishDraw">Finish</button></div>
       </div>
@@ -296,7 +300,9 @@
           <p class="muted" id="siteSelectionHelp">Select a feature on the plan or from the list.</p>
           <form id="siteFeatureForm" hidden>
             <label class="field">Name<input name="featureName" maxlength="90" required></label>
-            <label class="field" id="siteMaterialField">Ground cover<select name="featureMaterial"></select></label>
+            <label class="field" id="siteMaterialField">Area material<select name="featureMaterial"></select></label>
+            <label class="field" id="trailEditField" hidden>Path material<select name="trailMaterial"></select></label>
+            <label class="field" id="trailWidthField" hidden>Path width (ft)<input name="trailSize" type="number" inputmode="decimal" min="0.25" max="100" step="any" required disabled></label>
             <label class="field" id="siteHeightField">Height in feet<input name="featureHeight" type="number" min="1" max="80" step="0.1"></label>
             <div class="actions"><button type="submit">Save properties</button><button type="button" id="siteEditPoints" aria-pressed="false">Edit points</button><button type="button" id="siteDelete">Remove</button></div>
           </form>
@@ -421,6 +427,6 @@
   </div>
 </dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="pages-entry.js?v=402c87df46ea"></script>
+<script type="module" src="pages-entry.js?v=0162d852b5f9"></script>
 </body>
 </html>

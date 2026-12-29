@@ -1,4 +1,6 @@
 export const groundPaint = {
+  pavers:{base:'#d7c2ac',light:'#f7e7d2',dark:'#b29a87',mark:'paver'},
+  stones:{base:'#b5b8ac',light:'#dcded1',dark:'#858d7c',mark:'stone'},
   grass:{base:'#aeca7e',light:'#d2df9b',dark:'#739748',edge:'#7d9b57',mark:'grass'},
   chips:{base:'#c69f72',light:'#edcc92',dark:'#94704c',edge:'#947450',mark:'chip'},
   ivy:{base:'#729968',light:'#9cc77e',dark:'#427550',edge:'#507957',mark:'leaf'},
@@ -44,6 +46,18 @@ export function groundTexture(ctx,kind) {
       brush.stroke();
     }else brush.fillRect(0,0,1+random()*3,1+random()*2);
     brush.restore();
+  }
+  if(mark==='paver'){
+    brush.globalAlpha=.95;brush.fillStyle='#907963';
+    for(let y=0;y<192;y+=32){
+      brush.fillRect(0,y,192,3);
+      for(let x=y%64?32:0;x<192;x+=64)brush.fillRect(x,y,3,32);
+    }
+  }else if(mark==='stone'){
+    brush.globalAlpha=1;brush.fillStyle='#e8deca';brush.strokeStyle='#797464';brush.lineWidth=3;
+    for(let y=48;y<192;y+=96)for(let x=48;x<192;x+=96){
+      brush.beginPath();brush.arc(x,y,36,0,Math.PI*2);brush.fill();brush.stroke();
+    }
   }
   if(mark==='board'){
     brush.globalAlpha=.36;

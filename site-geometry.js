@@ -4,7 +4,7 @@ import {lot} from './site.js';
 import {inside} from './solar.js';
 
 export const siteKinds = {
-  trail:'Gravel path', furniture:'Furniture', grass:'Grass', chips:'Wood chips', ivy:'Ivy', soil:'Soil', bed:'Planting bed',
+  trail:'Path', furniture:'Furniture', grass:'Grass', chips:'Wood chips', ivy:'Ivy', soil:'Soil', bed:'Planting bed',
   concrete:'Concrete', gravel:'Gravel', deck:'Wood decking', roof:'Building',
   fence:'Fence', edge:'Plan outline', road:'Road', ground:'Site surface'
 };

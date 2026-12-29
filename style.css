@@ -1341,6 +1341,10 @@ body.map-only .site-draw-hud { display: none; }
 #planningSheet .primary{background:#20513d;color:#fffef7}
 #planningSheet .planLine,#results .planLine{display:grid;align-items:center;text-align:left;gap:3px;background:#f2f5ec;border-radius:15px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
 #planningSheet .planLine strong{font-size:16px}
+.surfaceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#planningSheet .surfaceGrid button{display:flex;justify-content:flex-start;align-items:center;gap:8px;text-align:left;line-height:1.2;padding:6px;font-size:13px}
+#planningSheet .surfaceGrid canvas{width:30px;height:30px;flex:none;border-radius:9px;box-shadow:0 0 0 1px #24483926}
+#planningSheet .surfaceGrid button:hover{background:#dbead6}
 #planningSheet .planLine small,#results .planLine small{font-size:13px;color:#52675a;font-weight:400}
 .planLine:has(img){grid-template-columns:54px minmax(0,1fr)}.planLine img{grid-row:1/3}
 #planningSheet .planRow .planLine{flex:1}
@@ -1377,7 +1381,17 @@ body.garden-view #siteDrawHud:not([hidden]){top:auto;bottom:var(--safe-bottom);m
 body.garden-view #siteDrawHud .actions,body.garden-view #siteDrawHud #cornerTools{display:flex;align-items:stretch;gap:5px;flex-wrap:wrap}
 body.garden-view #siteDrawHud button{font-size:13px;min-height:44px;flex:1 1 auto;padding:5px 8px;line-height:1.25;border-radius:13px}
 body.garden-view #siteDrawHud #cornerTools button{background:#e6efe0;color:#1a503c;border:0}
-body.garden-view #siteDrawHint{font-size:13px;line-height:1.35}
+body.garden-view #siteDrawHint{font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
+body.garden-view #siteDrawHud:has(#trailPicker:not([hidden])){grid-template-columns:minmax(0,1fr) auto;width:min(370px,calc(100vw - var(--safe-left) - var(--safe-right)))}
+@media(max-height:530px) and (min-width:600px){body.garden-view #siteDrawHud:has(#trailPicker:not([hidden])){width:314px}}
+#trailPicker:not([hidden]){grid-column:1/-1;display:flex;gap:10px;align-items:center}
+#trailPicker label{display:flex;align-items:center;gap:5px;font-weight:600;font-size:13px}
+#trailSelect,#trailWidth{height:44px;min-width:0;border:1px solid #a1b8a4;border-radius:12px;color:#184433;background:#fffef7;font-size:16px;font-weight:600;padding:4px}
+#trailSelect{flex:1;width:0;font-size:14px}
+#trailWidth{width:60px;text-align:center}
+#trailPicker:not([hidden])~#siteDrawHint{grid-column:1;grid-row:2;align-self:center;white-space:pre-line}
+#trailPicker:not([hidden])~#cornerTools{grid-column:2;grid-row:2}
+#trailPicker:not([hidden])~.actions{grid-column:1/-1}
 body.garden-view:has(#siteDrawHud:not([hidden])) #gardenBottom{display:none!important}
 @media(max-height:530px) and (min-width:600px){body.garden-view #siteDrawHud:not([hidden]){width:300px}#gardenUI #gardenCard:has(#planItemActions:not([hidden])) #gardenCardActions{display:flex;flex-wrap:wrap}}
 #gardenUI #planTools button:disabled{opacity:.45}

@@ -254,7 +254,7 @@ async function deviceKeyBytes(password,salt){
 async function openGarden(key,saveKey=false){
   const seed=await loadSeed(key,startUrl,'atlas-start');
   usePagesGarden(await runtime(key,seed));
-  await import('./app.js?v=fbdfca54d413');
+  await import('./app.js?v=d6394729e719');
   if(saveKey){
     try{await remembered('put',key);}
     catch{alert('This browser could not remember the device. You can still use the garden.');}
