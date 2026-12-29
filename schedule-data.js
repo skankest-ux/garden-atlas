@@ -1,5 +1,5 @@
 import {plantKey,plantIdentity,plantGroupName,plantSymbolCode,plantStatus,plantKinds} from './plant-tools.js?v=8476f0132229';
-import {plantCareFor,plantWaterLevel} from './plant-care.js?v=8995678d7dc2';
+import {plantCareFor,plantWaterLevel} from './plant-care.js?v=1440f7a3ff55';
 
 const scheduleNameOrder=new Intl.Collator(undefined,{numeric:true}).compare;
 export function scheduleGroups(plants,inventory=[]){

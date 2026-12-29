@@ -7,7 +7,12 @@ function encode64(bytes){
   for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));
   return btoa(s);
 }
-const decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function decode64(s){
+  if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(s);
+  const raw=atob(s),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
 async function unpack(key,bytes,context){
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:encoder.encode(context)},key,bytes.slice(12));
   return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
@@ -31,8 +36,16 @@ async function runtime(key,{data,files,state}){
   window.addEventListener('beforeunload',event=>{
     if(unsaved){event.preventDefault();event.returnValue='';}
   });
-  function request(path){
-    if(!Object.hasOwn(files,path))return new Response(null,{status:404});
+  // Only the optional map layers need the full encrypted reference package.
+  // Share the download between both aerial images. Allow retry on network errors.
+  let loadingFiles;
+  async function request(path){
+    if(!['aerial.jpg','context-aerial.jpg','survey.jpg'].includes(path))return new Response(null,{status:404});
+    if(!files){
+      loadingFiles??=loadSeed(key,'./garden.bin?v=dafdf34ce864','atlas-seed');
+      try{files=(await loadingFiles).files;}finally{loadingFiles=null;}
+    }
+    if(!files||!Object.hasOwn(files,path))return new Response(null,{status:404});
     return new Response(decode64(files[path]),{headers:{'Content-Type':'image/jpeg'}});
   }
   async function connect({getProject,validate,applyProject,canApply,onStatus}){
@@ -205,12 +218,43 @@ function showSignIn(message=''){
   status.textContent=message;
   button.disabled=false;
 }
-async function openGarden(key,saveKey=false){
-  const file=await fetch('./garden.bin?v=dafdf34ce864');
+const startUrl='./garden-start.bin?v=684874d68451';
+async function loadSeed(key,url,context){
+  const file=await fetch(url,{cache:'force-cache'});
   if(!file.ok)throw Error('Missing data');
-  const seed=await unpack(key,new Uint8Array(await file.arrayBuffer()),'atlas-seed');
+  return unpack(key,new Uint8Array(await file.arrayBuffer()),context);
+}
+// The library's sliced main-thread path waits on hundreds of timers on
+// phones. Use the same library and cost parameters off the UI thread.
+async function deviceKeyBytes(password,salt){
+  const input=encoder.encode(password),saltBytes=encoder.encode(salt);
+  let worker,url;
+  try{
+    const script=new URL('./scrypt.js',import.meta.url).href;
+    const code='importScripts('+JSON.stringify(script)+');onmessage='+function({data}){
+      const bytes=self.scrypt.syncScrypt(data.input,data.salt,16384,8,1,32);
+      self.postMessage(bytes,[bytes.buffer]);
+    }.toString();
+    url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    worker=new Worker(url);
+    return await new Promise((resolve,reject)=>{
+      worker.onmessage=({data})=>resolve(data);
+      worker.onerror=event=>{event.preventDefault();reject(Error('Worker unavailable'));};
+      worker.onmessageerror=reject;
+      worker.postMessage({input,salt:saltBytes});
+    });
+  }catch{
+    return await window.scrypt.scrypt(input,saltBytes,16384,8,1,32);
+  }finally{
+    worker?.terminate();
+    if(url)URL.revokeObjectURL(url);
+    input.fill(0);
+  }
+}
+async function openGarden(key,saveKey=false){
+  const seed=await loadSeed(key,startUrl,'atlas-start');
   usePagesGarden(await runtime(key,seed));
-  await import('./app.js?v=274f7b4b712d');
+  await import('./app.js?v=fbdfca54d413');
   if(saveKey){
     try{await remembered('put',key);}
     catch{alert('This browser could not remember the device. You can still use the garden.');}
@@ -222,8 +266,9 @@ async function openGarden(key,saveKey=false){
       location.reload();
     }catch{alert('This browser could not forget the device. Try again before leaving it unattended.');}
   };
-  // Keep the map covered until the initial shared copy check completes.
-  await firstCheck;
+  // Only show a previously saved device copy while the sync check runs.
+  // A first visit must still load the shared project before allowing edits.
+  if(!localStorage.getItem(localKey))await firstCheck;
   document.body.classList.remove('pages-opening');
   form.remove();
 }
@@ -244,7 +289,7 @@ form.addEventListener('submit',async event=>{
   try{
     const config={salt:'046ce27db233d6ad7335ec1ea10a12c7'};
 
-    const raw=await window.scrypt.scrypt(encoder.encode(password),encoder.encode(config.salt),16384,8,1,32);
+    const raw=await deviceKeyBytes(password,config.salt);
     const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);
     raw.fill(0);
     if(!['jake','randi'].includes(username))throw new DOMException('Invalid username','OperationError');

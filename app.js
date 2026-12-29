@@ -6,11 +6,11 @@ import {} from './plant-recipes.js?v=87a82064b855';
 import {native} from './model.js';
 import {inventory} from './inventory.js';
 import {plantKey,plantIdentity,plantGroupName,plantArt,plantIcon,plantSymbolCode,plantKinds,plantKindLabel,plantTypeOptions,matchesPlantType,sortPlantRows} from './plant-tools.js?v=8476f0132229';
-import {indexScheduleStock,scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=ab8985205750';
+import {indexScheduleStock,scheduleSheets,scheduleNeeds,scheduleExportSheets,planScheduleImport} from './schedule-data.js?v=2b90a1ee8dbc';
 import {scheduleWorkbook,readScheduleWorkbook} from './schedule-xlsx.js';
 import {gardenLot,includeFrontage,siteKinds,drawKinds,groundKinds,lineKinds,siteLayers,hasSiteGeometry,validSiteChanges,geometryAt,polygonArea} from './site-geometry.js?v=d56460605870';
 import {groundPaint,groundTexture} from './ground-render.js';
-import {mapleChoices,expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=8995678d7dc2';
+import {mapleChoices,expandPlantCatalog,plantCareChoices,plantWaterLevel,plantCareFor,plantCareSource,plantCareSearch,plantIdentityReferences,treeStockDefaults,rootSource,rootInfluence,rootPressure,rootBand,spacingProfile,plantingSetback,hasTreeClearanceOverride,hasShrubClearanceOverride} from './plant-care.js?v=1440f7a3ff55';
 import {identifyMappedPlants} from './plant-identification.js?v=d8ea990d08a2';
 import {studyCacheVersion,readStudy,writeStudy,enableSharedStudies,readSharedStudy,writeSharedStudy} from './study-cache.js?v=70560b5cca6c';
 import {connectGardenSync,markSharedEditOffline} from './garden-sync.js';
@@ -28,10 +28,11 @@ const siteHistory=[],siteFuture=[];
 const areaCorners=[[-1,-1],[1,-1],[1,1],[-1,1]];
 const gymSize={w:177/12,h:71/12};
 rebuildSite();
-import {sun,shadowProjection,fenceSegments,datesFor,daylightWindow,path,inside,compileShadowScene,pointDepth,rasterDepth,integrateDay,newStudy,sampleWeight,studyWorker,shadeAt,labels,category} from './solar.js';
+import {sun,shadowProjection,fenceSegments,datesFor,daylightWindow,path,inside,compileShadowScene,pointDepth,rasterDepth,integrateDay,newStudy,sampleWeight,studyWorker,shadeAt,labels,category} from './solar.js?v=1e60c194a501';
 const shadeStructures=()=>[...buildings,...shadowFences];
 const $ = id => document.getElementById(id);
-const map=$('map'), ctx=map.getContext('2d');
+const map=$('map');
+let ctx=map.getContext('2d');
 const storage='garden-atlas-project-v2';
 let ecoData={profiles:[],events:[]},ecoPreview=null;
 let ecoSeed={"date": "2026-12-28", "species": {"Acer barbatum": ["ga", "Florida or Southern Sugar Maple"], "Acer floridanum": ["piedmont", ""], "Acer leucoderme": ["piedmont", ""], "Acer negundo": ["piedmont", ""], "Acer rubrum": ["piedmont", "Red Maple"], "Acer saccharum": ["ga", "Sugar Maple"], "Achyranthes japonica": ["watch", "Japanese chaff flower"], "Actaea racemosa": ["piedmont", ""], "Adiantum pedatum": ["piedmont", ""], "Aesculus flava": ["ga", "Yellow Buckeye"], "Aesculus parviflora": ["ga", "Bottlebrush Buckeye"], "Aesculus pavia": ["piedmont", "Red Buckeye"], "Aesculus sylvatica": ["piedmont", "Painted Buckeye"], "Agarista populifolia": ["ga", "Fetterbush or Pipestem"], "Ageratina altissima": ["piedmont", ""], "Ailanthus altissima": ["invasive", "tree-of-heaven"], "Ajuga reptans": ["invasive", "carpet bugle"], "Akebia quinata": ["invasive", "chocolate vine"], "Albizia julibrissin": ["invasive", "mimosa"], "Alliaria petiolata": ["watch", "garlic mustard"], "Allium vineale": ["invasive", "wild garlic"], "Alnus serrulata": ["piedmont", ""], "Alternanthera philoxeroides": ["invasive", "alligatorweed"], "Alternanthera sessilis": ["invasive", "sessile joyweed"], "Alysicarpus vaginalis": ["invasive", "alyceclover"], "Amauropelta noveboracensis": ["piedmont", ""], "Amelanchier arborea": ["piedmont", "Downy Serviceberry"], "Amianthium muscitoxicum": ["piedmont", ""], "Amorpha fruticosa": ["piedmont", ""], "Amsonia tabernaemontana": ["piedmont", ""], "Andropogon gerardii": ["piedmont", ""], "Andropogon ternarius": ["piedmont", ""], "Anemone virginiana": ["piedmont", ""], "Angelica venenosa": ["piedmont", ""], "Antennaria plantaginifolia": ["piedmont", ""], "Anthoxanthum odoratum": ["invasive", "sweet vernalgrass"], "Apios americana": ["piedmont", ""], "Aralia spinosa": ["piedmont", "Devil’s Walkingstick"], "Ardisia crenata": ["invasive", "coral ardisia"], "Arisaema triphyllum": ["piedmont", ""], "Aronia arbutifolia": ["piedmont", ""], "Artemisia vulgaris": ["invasive", "mugwort"], "Arthraxon hispidus": ["watch", "small carpetgrass"], "Arundinaria gigantea": ["piedmont", ""], "Arundo donax": ["invasive", "giant reed"], "Asclepias incarnata": ["piedmont", ""], "Asclepias tuberosa": ["piedmont", ""], "Asclepias variegata": ["piedmont", ""], "Asimina parviflora": ["piedmont", ""], "Asimina triloba": ["piedmont", ""], "Asplenium platyneuron": ["piedmont", ""], "Athyrium asplenioides": ["piedmont", ""], "Baccharis halimifolia": ["ga", "Groundsel Bush"], "Baptisia australis": ["piedmont", ""], "Benthamidia florida": ["piedmont", ""], "Berberis thunbergii": ["invasive", "Japanese barberry"], "Betula nigra": ["piedmont", "River Birch"], "Bidens pilosa": ["invasive", "hairy beggarticks"], "Bignonia capreolata": ["piedmont", "Crossvine"], "Botrypus virginianus": ["piedmont", ""], "Bromus secalinus": ["invasive", "rye brome"], "Bromus tectorum": ["invasive", "cheatgrass, downy brome"], "Broussonetia papyrifera": ["invasive", "paper-mulberry"], "Buddleja davidii": ["invasive", "butterfly bush"], "Callicarpa americana": ["piedmont", "American Beautyberry"], "Calycanthus floridus": ["piedmont", "Sweetshrub"], "Campsis radicans": ["piedmont", "Trumpetcreeper"], "Cardamine concatenata": ["piedmont", ""], "Cardamine diphylla": ["piedmont", ""], "Carduus nutans": ["invasive", "musk thistle, nodding thistle"], "Carpinus caroliniana": ["piedmont", "American Hornbeam, Ironwood or Musclewood"], "Carya alba": ["piedmont", ""], "Carya glabra": ["piedmont", "Pignut"], "Carya ovalis": ["piedmont", ""], "Carya ovata": ["ga", "Shagbark"], "Carya pallida": ["piedmont", ""], "Carya tomentosa": ["ga", "Mockernut"], "Castanea pumila": ["piedmont", ""], "Ceanothus americanus": ["piedmont", ""], "Celastrus orbiculatus": ["watch", "round leaf bittersweet"], "Celtis laevigata": ["piedmont", "Sugarberry"], "Centaurea cyanus": ["invasive", "cornflower"], "Centrosema virginianum": ["piedmont", ""], "Cephalanthus occidentalis": ["piedmont", "Button Bush"], "Cercis canadensis": ["piedmont", "Eastern Redbud"], "Chamaelirium luteum": ["piedmont", ""], "Chasmanthium latifolium": ["piedmont", ""], "Chasmanthium sessiliflorum": ["piedmont", ""], "Chelone glabra": ["piedmont", ""], "Chimaphila maculata": ["piedmont", ""], "Chionanthus virginicus": ["piedmont", "Fringetree or Grancy-Greybeard"], "Chrysogonum repens": ["piedmont", ""], "Chrysopsis mariana": ["piedmont", ""], "Cinnamomum camphora": ["invasive", "camphortree"], "Cirsium vulgare": ["invasive", "bull thistle"], "Citrus trifoliata": ["invasive", "trifoliate orange"], "Cladrastis kentukea": ["ga", "American Yellowwood"], "Clematis terniflora": ["invasive", "sweet autumn virginsbower"], "Clematis viorna": ["piedmont", ""], "Clematis virginiana": ["piedmont", ""], "Clethra alnifolia": ["ga", "Summersweet Clethra, Sweet Pepperbush"], "Cliftonia monophylla": ["ga", "Black Titi, Buckwheat Tree"], "Clinopodium coccinea": ["ga", "Red Basil, Scarlet Calamint"], "Clinopodium georgianum": ["ga", "Georgia Basil"], "Collinsonia canadensis": ["piedmont", ""], "Colocasia esculenta": ["invasive", "coco yam, wild taro"], "Commelina benghalensis": ["invasive", "Benghal dayflower"], "Conoclinium coelestinum": ["piedmont", ""], "Coreopsis auriculata": ["piedmont", ""], "Cornus florida": ["ga", "Flowering Dogwood"], "Corylus americana": ["piedmont", ""], "Crataegus aestivalis": ["ga", "Mayhaw"], "Crataegus marshallii": ["piedmont", "Parsley Hawthorn"], "Crataegus phaenopyrum": ["ga", "Washington Hawthorn"], "Crataegus spathulata": ["piedmont", "Littlehip Hawthorn"], "Crataegus uniflora": ["piedmont", ""], "Crotalaria lanceolata": ["invasive", "lanceleaf crotalaria"], "Crotalaria pallida": ["invasive", "smooth crotalaria"], "Crotalaria spectabilis": ["invasive", "showy rattlebox"], "Cynodon dactylon": ["invasive", "bermudagrass"], "Cyrilla racemiflora": ["ga", "Red Titi, Swamp Cyrilla"], "Cytisus scoparius": ["invasive", "Scotch broom"], "Danthonia spicata": ["piedmont", ""], "Daucus carota": ["invasive", "Queen Anne's lace, wild carrot"], "Decumaria barbara": ["ga", "Climbing Hydrangea"], "Delphinium carolinianum": ["piedmont", ""], "Dioscorea alata": ["invasive", "winged yam"], "Dioscorea bulbifera": ["invasive", "air-potato"], "Dioscorea polystachya": ["invasive", "Chinese yam"], "Dioscorea villosa": ["piedmont", ""], "Diospyros virginiana": ["piedmont", ""], "Dryopteris erythrosora": ["invasive", "autumn fern"], "Echinacea purpurea": ["piedmont", ""], "Egeria densa": ["invasive", "Brazilian waterweed"], "Eichhornia crassipes": ["invasive", "common water hyacinth"], "Elaeagnus pungens": ["invasive", "thorny olive"], "Elaeagnus umbellata": ["invasive", "autumn olive"], "Elymus virginicus": ["piedmont", ""], "Eragrostis curvula": ["invasive", "weeping lovegrass"], "Eragrostis spectabilis": ["piedmont", ""], "Erianthus alopecuroides": ["piedmont", ""], "Erigeron pulchellus": ["piedmont", ""], "Eryngium yuccifolium": ["piedmont", ""], "Euonymus alatus": ["invasive", "winged burning bush"], "Euonymus americanus": ["piedmont", "Strawberry-Bush"], "Euonymus fortunei": ["invasive", "winter creeper"], "Eupatorium perfoliatum": ["piedmont", ""], "Eupatorium serotinum": ["piedmont", ""], "Eurybia divaricata": ["piedmont", ""], "Eutrochium fistulosum": ["piedmont", ""], "Fagus grandifolia": ["piedmont", "American Beech"], "Fatoua villosa": ["invasive", "mulberryweed"], "Festuca arundinacea": ["invasive", "tall fescue"], "Firmiana simplex": ["invasive", "Chinese parasoltree"], "Fothergilla gardenii": ["ga", "Dwarf Fothergilla"], "Fothergilla major": ["piedmont", ""], "Frangula caroliniana": ["ga", "Carolina Buckthorn"], "Fraxinus americana": ["piedmont", "White Ash"], "Fraxinus pennsylvanica": ["piedmont", "Green Ash"], "Galax urceolata": ["piedmont", ""], "Gelsemium sempervirens": ["piedmont", "Carolina Yellow Jessamine"], "Gentiana saponaria": ["piedmont", ""], "Geranium maculatum": ["piedmont", ""], "Gordonia lasianthus": ["ga", "Loblolly Bay"], "Halesia diptera": ["ga", "Two-Winged Silverbell"], "Halesia tetraptera": ["piedmont", "Carolina Silverbell"], "Hamamelis virginiana": ["piedmont", "Common Witchhazel"], "Hedera helix": ["invasive", "English ivy"], "Helenium autumnale": ["piedmont", ""], "Helenium flexuosum": ["piedmont", ""], "Helianthus angustifolius": ["piedmont", ""], "Heliopsis helianthoides": ["piedmont", ""], "Hemerocallis fulva": ["invasive", "tawny daylily"], "Hepatica americana": ["piedmont", ""], "Heuchera americana": ["piedmont", ""], "Hexastylis arifolia": ["piedmont", ""], "Hexastylis shuttleworthii": ["piedmont", ""], "Hibiscus moscheutos": ["piedmont", ""], "Hibiscus syriacus": ["invasive", "rose of Sharon"], "Hydrangea arborescens": ["piedmont", ""], "Hydrangea barbara": ["piedmont", ""], "Hydrangea quercifolia": ["piedmont", "Oakleaf Hydrangea"], "Hydrilla verticillata": ["invasive", "hydrilla"], "Hypericum hypericoides": ["piedmont", ""], "Ilex cornuta": ["invasive", "Chinese holly"], "Ilex crenata": ["invasive", "Japanese holly"], "Ilex decidua": ["piedmont", "Possumhaw"], "Ilex glabra": ["ga", "Gallberry or Inkberry"], "Ilex opaca": ["piedmont", "American Holly"], "Ilex verticillata": ["piedmont", "Winterberry"], "Ilex vomitoria": ["ga", "Yaupon Holly"], "Illicium floridanum": ["ga", "Florida Anise-Tree"], "Illicium parviflorum": ["ga", "Small Anise-Tree or Yellow Anise-Tree"], "Impatiens capensis": ["piedmont", ""], "Imperata cylindrica": ["watch", "cogongrass"], "Indigofera hirsuta": ["invasive", "hairy indigo"], "Ipomoea coccinea": ["invasive", "red morning-glory"], "Ipomoea purpurea": ["invasive", "tall morning-glory"], "Iris cristata": ["piedmont", ""], "Itea virginica": ["piedmont", "Virginia Sweetspire"], "Jacquemontia tamnifolia": ["invasive", "smallflower morningglory"], "Juglans nigra": ["piedmont", "Black Walnut"], "Juncus effusus": ["piedmont", ""], "Juniperus virginiana": ["piedmont", "Eastern Red Cedar"], "Kalmia latifolia": ["piedmont", "Mountain Laurel"], "Kummerowia stipulacea": ["invasive", "Korean lespedeza"], "Kummerowia striata": ["invasive", "Japanese clover"], "Lantana camara": ["invasive", "largeleaf lantana"], "Lespedeza bicolor": ["invasive", "shrubby lespedeza"], "Lespedeza cuneata": ["invasive", "sericea lespedeza"], "Lespedeza thunbergii": ["invasive", "Thunberg lespedeza"], "Leucanthemum vulgare": ["invasive", "oxeye daisy"], "Leucothoe fontanesiana": ["ga", "Drooping Leucothoe"], "Liatris pilosa": ["piedmont", ""], "Liatris spicata": ["piedmont", ""], "Ligustrum japonicum": ["invasive", "Japanese privet"], "Ligustrum lucidum": ["invasive", "glossy privet"], "Ligustrum sinense": ["invasive", "Chinese privet"], "Lilium michauxii": ["piedmont", ""], "Limnophila sessiliflora": ["invasive", "limnophila"], "Lindera benzoin": ["piedmont", "Spice-Bush"], "Liquidambar styraciflua": ["piedmont", "Sweetgum"], "Liriodendron tulipifera": ["piedmont", "Tulip Poplar or Yellow Poplar"], "Liriope muscari": ["invasive", "monkeygrass"], "Liriope spicata": ["invasive", "creeping liriope"], "Lobelia cardinalis": ["piedmont", ""], "Lobelia siphilitica": ["piedmont", ""], "Lonicera fragrantissima": ["invasive", "sweet breath of spring"], "Lonicera japonica": ["invasive", "Japanese honeysuckle"], "Lonicera maackii": ["invasive", "Amur honeysuckle"], "Lonicera sempervirens": ["piedmont", "Trumpet Honeysuckle"], "Lorinseria areolata": ["piedmont", ""], "Lygodium japonicum": ["invasive", "Japanese climbing fern"], "Lygodium microphyllum": ["watch", "old world climbing fern"], "Lyonia lucida": ["ga", "Fetterbush"], "Magnolia acuminata": ["piedmont", ""], "Magnolia grandiflora": ["ga", "Southern Magnolia"], "Magnolia macrophylla": ["piedmont", "Big-Leaf Magnolia"], "Magnolia tripetala": ["piedmont", ""], "Magnolia virginiana": ["piedmont", ""], "Mahonia bealei": ["invasive", "leatherleaf mahonia"], "Maianthemum racemosum": ["piedmont", ""], "Malus angustifolia": ["piedmont", "Narrow-Leaf Crabapple"], "Marsilea minuta": ["invasive", "dwarf waterclover"], "Matelea carolinensis": ["piedmont", ""], "Melia azedarach": ["invasive", "chinaberry"], "Melinis repens": ["invasive", "natalgrass"], "Microstegium vimineum": ["invasive", "Japanese stiltgrass"], "Mimulus ringens": ["piedmont", ""], "Miscanthus sinensis": ["invasive", "Chinese silvergrass"], "Mitchella repens": ["piedmont", ""], "Morella cerifera": ["ga", "Southern Wax Myrtle"], "Morus alba": ["invasive", "white mulberry"], "Morus rubra": ["piedmont", ""], "Mosla dianthera": ["invasive", "miniature beefsteakplant"], "Muhlenbergia capillaris": ["piedmont", ""], "Murdannia keisak": ["invasive", "marsh dayflower"], "Muscadinia rotundifolia": ["piedmont", ""], "Myriophyllum aquaticum": ["invasive", "parrotfeather"], "Myriophyllum spicatum": ["invasive", "Eurasian watermilfoil"], "Najas minor": ["invasive", "brittleleaf naiad"], "Nandina domestica": ["invasive", "Nandina, sacred bamboo"], "Nasturtium officinale": ["invasive", "watercress"], "Nyssa ogeche": ["ga", "Ogeechee Lime, Ogeechee Tupelo"], "Nyssa sylvatica": ["piedmont", "Black Gum or Tupelo"], "Onoclea sensibilis": ["piedmont", ""], "Orobanche minor": ["invasive", "small broomrape"], "Osmanthus americanus": ["ga", "Wild Olive or Devilwood"], "Osmorhiza claytonii": ["piedmont", ""], "Osmunda spectabilis": ["piedmont", ""], "Osmundastrum cinnamomeum": ["piedmont", ""], "Ostrya virginiana": ["piedmont", "Eastern Hophornbeam"], "Oxydendrum arboreum": ["piedmont", "Sourwood"], "Packera aurea": ["piedmont", ""], "Paederia foetida": ["watch", "skunk-vine"], "Panicum repens": ["invasive", "torpedograss"], "Panicum virgatum": ["piedmont", ""], "Parthenocissus quinquefolia": ["piedmont", "Virginia Creeper"], "Paspalum notatum": ["invasive", "bahiagrass"], "Paspalum quadrifarium": ["invasive", "tussock paspalum"], "Paspalum urvillei": ["invasive", "vaseygrass"], "Passiflora incarnata": ["piedmont", ""], "Passiflora lutea": ["piedmont", ""], "Paulownia tomentosa": ["invasive", "princesstree"], "Penstemon australis": ["piedmont", ""], "Penstemon digitalis": ["piedmont", ""], "Perilla frutescens": ["invasive", "perilla mint/beefsteak plant"], "Persea borbonia": ["ga", "Red Bay"], "Persicaria longiseta": ["invasive", "Oriental lady's thumb"], "Persicaria maculosa": ["invasive", "ladysthumb"], "Phegopteris hexagonoptera": ["piedmont", ""], "Phlox divaricata": ["piedmont", ""], "Phragmites australis": ["invasive", "common reed"], "Phyllostachys aurea": ["invasive", "golden bamboo"], "Physocarpus opulifolius": ["piedmont", ""], "Pinckneya bracteata": ["ga", "Pinckneya, Feverbark"], "Pinus echinata": ["piedmont", "Shortleaf Pine"], "Pinus elliottii": ["ga", "Slash Pine"], "Pinus glabra": ["ga", "Spruce Pine"], "Pinus palustris": ["piedmont", "Longleaf Pine"], "Pinus strobus": ["ga", "White Pine"], "Pinus taeda": ["piedmont", "Loblolly Pine"], "Pinus virginiana": ["piedmont", "Virginia Pine"], "Pityopsis graminifolia": ["piedmont", ""], "Platanus occidentalis": ["piedmont", "Sycamore"], "Poa annua": ["invasive", "annual bluegrass"], "Podophyllum peltatum": ["piedmont", ""], "Polygonatum biflorum": ["piedmont", ""], "Polystichum acrostichoides": ["piedmont", ""], "Potamogeton crispus": ["invasive", "curly leaf pondweed"], "Primula meadia": ["piedmont", ""], "Prunus americana": ["piedmont", ""], "Prunus caroliniana": ["ga", "Cherry Laurel"], "Prunus serotina": ["piedmont", ""], "Ptelea trifoliata": ["piedmont", "Hoptree, Wafer-Ash"], "Pycnanthemum incanum": ["piedmont", ""], "Pyracantha coccinea": ["invasive", "scarlet firethorn"], "Pyrus calleryana": ["invasive", "Callery pear (Bradford pear)"], "Quercus acutissima": ["invasive", "sawtooth oak"], "Quercus alba": ["piedmont", "White Oak"], "Quercus coccinea": ["piedmont", "Scarlet Oak"], "Quercus falcata": ["piedmont", "Southern Red Oak"], "Quercus georgiana": ["ga", "Georgia Oak"], "Quercus hemisphaerica": ["ga", "Laurel Oak"], "Quercus laevis": ["ga", "Turkey Oak"], "Quercus marilandica": ["piedmont", ""], "Quercus michauxii": ["piedmont", "Swamp Chestnut Oak or Basket Oak"], "Quercus montana": ["piedmont", ""], "Quercus nigra": ["piedmont", "Water Oak"], "Quercus phellos": ["piedmont", "Willow Oak"], "Quercus prinus": ["ga", "Chestnut Oak"], "Quercus rubra": ["piedmont", "Northern Red Oak"], "Quercus shumardii": ["piedmont", "Shumard Oak"], "Quercus stellata": ["piedmont", "Post Oak"], "Quercus velutina": ["piedmont", ""], "Quercus virginiana": ["ga", "Live Oak"], "Reynoutria japonica": ["watch", "Japanese knotweed"], "Reynoutria sachalinensis": ["invasive", "giant knotweed"], "Rhapidophyllum hystrix": ["ga", "Needle Palm"], "Rhododendron canescens": ["piedmont", ""], "Rhododendron flammeum": ["piedmont", ""], "Rhododendron minus": ["piedmont", ""], "Rhus aromatica": ["piedmont", ""], "Rhus copallina": ["ga", "Winged Sumac"], "Rhus copallinum": ["piedmont", ""], "Rhus glabra": ["piedmont", ""], "Rosa laevigata": ["invasive", "Cherokee rose"], "Rosa multiflora": ["invasive", "multiflora rose"], "Rottboellia cochinchinensis": ["invasive", "itchgrass"], "Rubus armeniacus": ["invasive", "Himalayan blackberry"], "Rubus phoenicolasius": ["invasive", "wine raspberry"], "Rudbeckia fulgida": ["piedmont", ""], "Rudbeckia hirta": ["piedmont", ""], "Rudbeckia laciniata": ["piedmont", ""], "Sabal minor": ["ga", "Dwarf Palmetto (Bluestem Palmetto)"], "Sabal palmetto": ["ga", "Palmetto Palm or Cabbage Palm"], "Salix nigra": ["piedmont", ""], "Salvia lyrata": ["piedmont", ""], "Salvinia minima": ["invasive", "waterfern/common salvinia"], "Salvinia molesta": ["invasive", "giant salvinia"], "Sambucus canadensis": ["piedmont", ""], "Sanguinaria canadensis": ["piedmont", ""], "Sassafras albidum": ["piedmont", "Sassafras"], "Saururus cernuus": ["piedmont", ""], "Schinus terebinthifolia": ["watch", "Brazilian peppertree"], "Schizachyrium scoparium": ["piedmont", ""], "Scutellaria integrifolia": ["piedmont", ""], "Securigera varia": ["invasive", "purple crown-vetch"], "Sedum ternatum": ["piedmont", ""], "Serenoa repens": ["ga", "Saw Palmetto"], "Sesbania punicea": ["invasive", "red sesbania"], "Setaria faberi": ["invasive", "giant foxtail"], "Setaria pumila": ["invasive", "yellow foxtail"], "Sideroxylon lycioides": ["ga", "Buckthorn Bully"], "Silene stellata": ["piedmont", ""], "Silene virginica": ["piedmont", ""], "Silphium asteriscus": ["piedmont", ""], "Silphium compositum": ["piedmont", ""], "Sisyrinchium angustifolium": ["piedmont", ""], "Smilax pumila": ["ga", "Dwarf Smilax (Sarsaparilla Vine)"], "Smilax smallii": ["ga", "Lanceleaf Smilax, Sweet-Scented Smilax"], "Solanum viarum": ["invasive", "tropical soda apple"], "Solidago caesia": ["piedmont", ""], "Sonchus asper": ["invasive", "spiny sowthistle"], "Sonchus oleraceus": ["invasive", "annual sowthistle"], "Sorghastrum nutans": ["piedmont", ""], "Sorghum halepense": ["invasive", "johnsongrass"], "Spigelia marilandica": ["piedmont", ""], "Spiraea japonica": ["invasive", "Japanese spiraea"], "Staphylea trifolia": ["ga", "American Bladdernut"], "Stellaria pubera": ["piedmont", ""], "Stewartia ovata": ["ga", "Mountain Stewartia"], "Styrax americanus": ["piedmont", "American Snowbell"], "Styrax grandifolius": ["piedmont", "Bigleaf Snowbell"], "Swida alternifolia": ["piedmont", ""], "Swida amomum": ["piedmont", ""], "Symphyotrichum dumosum": ["piedmont", ""], "Symphyotrichum georgianum": ["piedmont", ""], "Symphyotrichum lateriflorum": ["piedmont", ""], "Symphyotrichum patens": ["piedmont", ""], "Symphyotrichum racemosum": ["piedmont", ""], "Symplocos tinctoria": ["piedmont", "Horse-Sugar, Sweetleaf"], "Tamarix gallica": ["invasive", "French tamarisk"], "Taxodium distichum": ["ga", "Bald Cypress"], "Thalictrum thalictroides": ["piedmont", ""], "Tiarella cordifolia": ["piedmont", ""], "Tilia americana": ["piedmont", ""], "Torilis arvensis": ["invasive", "spreading hedgeparsley"], "Tradescantia ohiensis": ["piedmont", ""], "Tradescantia virginiana": ["piedmont", ""], "Triadica sebifera": ["invasive", "Chinese tallowtree"], "Trillium catesbaei": ["piedmont", ""], "Trillium cuneatum": ["piedmont", ""], "Trillium rugelii": ["piedmont", ""], "Tsuga canadensis": ["ga", "Eastern Hemlock"], "Ulmus alata": ["piedmont", ""], "Ulmus americana": ["piedmont", ""], "Vaccinium arboreum": ["piedmont", "Sparkleberry"], "Vaccinium corymbosum": ["piedmont", "Southern Highbush Blueberry"], "Vaccinium darrowii": ["ga", "Darrow’s Blueberry or Glaucous Blueberry"], "Vaccinium elliotii": ["piedmont", ""], "Vaccinium elliottii": ["ga", "Mayberry"], "Vaccinium pallidum": ["piedmont", "Hillside Blueberry or Blue Ridge Blueberry"], "Vaccinium stamineum": ["piedmont", "Deerberry"], "Vaccinium virgatum": ["ga", "Rabbiteye Blueberry Cultivars"], "Verbena bonariensis": ["invasive", "tall vervain"], "Verbena incompta": ["invasive", "purpletop/Brazilian vervain"], "Vernicia fordii": ["invasive", "tungoil tree"], "Viburnum acerifolium": ["piedmont", "Mapleleaf Viburnum"], "Viburnum dentatum": ["piedmont", "Arrowwood Viburnum"], "Viburnum nudum": ["piedmont", "Swamp-Haw"], "Viburnum prunifolium": ["piedmont", "Blackhaw Viburnum"], "Viburnum rufidulum": ["piedmont", "Rusty Blackhaw"], "Vinca major": ["invasive", "big periwinkle"], "Vinca minor": ["invasive", "common periwinkle"], "Viola pedata": ["piedmont", ""], "Vitex rotundifolia": ["invasive", "beach vitex"], "Vitis aestivalis": ["piedmont", ""], "Wisteria floribunda": ["invasive", "Japanese wisteria"], "Wisteria frutescens": ["piedmont", "American Wisteria"], "Wisteria sinensis": ["invasive", "Chinese Wisteria"], "Xanthorhiza simplicissima": ["ga", "Yellow-Root"], "Yucca filamentosa": ["piedmont", "Adam’s Needle, Beargrass, Spanish Bayonet, Curly Leaf Yucca"], "Zenobia pulverulenta": ["ga", "Honeycup"], "Zizia aurea": ["piedmont", ""]}};
@@ -592,7 +593,8 @@ function today(){
   const fields=Object.fromEntries(parts.map(p=>[p.type,p.value]));
   return [fields.year,fields.month,fields.day].join('-');
 }
-const timeLabel=m=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'}).format(new Date(Date.UTC(2025,0,1,0,Math.round(m))));
+const clockFormat=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'});
+const timeLabel=m=>clockFormat.format(new Date(Date.UTC(2025,0,1,0,Math.round(m))));
 const clamp=(m,a,b)=>Math.max(a,Math.min(b,m));
 const cloneSeed=()=>identifyMappedPlants(structuredClone(initial),initial);
 const plantLimit=3000;
@@ -728,6 +730,7 @@ const model=()=>[
 ];
 const shadowLayer=document.createElement('canvas');
 const shadowContext=shadowLayer.getContext('2d');
+let shadowBuffers;
 const shadowInk = {
   canopy: [93, 93, 119],
   structure: [79, 82, 105],
@@ -1296,7 +1299,7 @@ function save(sync=true){
   if(sync&&valid)captureEdit();
   refreshPlanRows();
   // Edits, imports and shared updates all come through here.
-  mapBackings.clear();
+  mapBackings.clear();shadowLabels=null;
   plantResultsCache=null;
   libraryResultsKey=null;
   spacingListKind=null;
@@ -1329,9 +1332,17 @@ function save(sync=true){
 function setPressed(group,key,value) {
   document.querySelectorAll(group).forEach(button=>button.setAttribute('aria-pressed',button.dataset[key]===value));
 }
+// Keep hit testing in CSS pixels. Drop only the extra retina pixels while
+// moving, then return to native resolution on the settled frame.
+function renderPixelRatio(){
+  return mobileQuery.matches&&(previewTimer||timer)?1:window.devicePixelRatio||1;
+}
+let observedMapSize;
 function layout(){
-  const {width,height}=map.getBoundingClientRect();
-  const dpr=window.devicePixelRatio||1;
+  // Floating controls don't resize the garden. Use the observed content box
+  // instead of forcing a full layout after every card or timeline update.
+  const {width,height}=(gardenView&&observedMapSize)||map.getBoundingClientRect();
+  const dpr=renderPixelRatio();
   const w=Math.round(width*dpr),h=Math.round(height*dpr);
   if(map.width!==w||map.height!==h){map.width=w;map.height=h;}
   const extent=showContext?contextRect:rect;
@@ -1593,6 +1604,10 @@ function canopyPath(target,p,r){
   }
   target.closePath();
 }
+function outsideFrame(p,radius){
+  const [l,t,r,b]=frame.bounds,pad=radius*1.25+16/frame.k;
+  return p.x<l-pad||p.x>r+pad||p.y<t-pad||p.y>b+pad;
+}
 function plantSymbol(p){
   if(mode==='water'&&p.kind!=='tree')return;
   const selectedPlant=p.id===selected;
@@ -1600,6 +1615,7 @@ function plantSymbol(p){
   const emphasized=!gardenView&&(selectedPlant||highlighted);
   if(p.neighbor&&!showMappedNeighbor(p)&&!emphasized)return;
   const radius=Math.max(p.width/2,2/frame.k);
+  if(outsideFrame(p,radius))return;
   if(winterDot(p)&&plantStyle(p).habit==='dormant')return; // Dots are painted last above surrounding foliage.
   if(p.kind==='tree'&&(spacingView()||!$('treeCanopies').checked||(gardenView&&(mode==='water'||mode==='study')))){
     ctx.save();ctx.translate(p.x,p.y);
@@ -1765,15 +1781,16 @@ let shadowKey='',previewTimer=null;
 function shadowScale(){
   if(!previewTimer&&!timer)return frame.k;
   const [left,top,right,bottom]=frame.bounds;
-  return Math.min(frame.k,Math.sqrt(180000/((right-left)*(bottom-top))));
+  const budget=mobileQuery.matches?52000:180000;
+  return Math.min(frame.k,Math.sqrt(budget/((right-left)*(bottom-top))));
 }
 function previewMotion(){
-  if(mode!=='study'||view!=='shadows')return;
+  if(!mobileQuery.matches&&(mode!=='study'||view!=='shadows'))return;
   clearTimeout(previewTimer);
   previewTimer=setTimeout(()=>{
     previewTimer=null;
-    if(mode==='study'&&view==='shadows')drawGesture();
-  },135);
+    drawGesture();
+  },155);
 }
 function shadowGeometry(objects,structures){
   return [objects.map(p=>[p.x,p.y,p.width,p.height,p.crownBase,p.density,p.leafOffDensity,Boolean(p.evergreen),Boolean(p.groundCrown)]),
@@ -1781,10 +1798,21 @@ function shadowGeometry(objects,structures){
 }
 // Ground shade is occluded by roof drawings. Re-evaluate at each effective
 // roof height so the visible tree shadow falls at the proper offset.
+const movingRoof=document.createElement('canvas'),movingRoofCtx=movingRoof.getContext('2d');
 function roofLight(pos){
   if(pos.up<=0)return;
   const k=shadowScale(),{bounds}=frame;
   const objects=model();
+  // A single small overlay avoids flushing the main canvas for every roof
+  // during playback. The settled frame keeps its precise vector roof clips.
+  const preview=!!(previewTimer||timer);
+  let overlay;
+  if(preview){
+    if(movingRoof.width!==shadowLayer.width||movingRoof.height!==shadowLayer.height){
+      movingRoof.width=shadowLayer.width;movingRoof.height=shadowLayer.height;
+    }
+    overlay=movingRoofCtx.createImageData(movingRoof.width,movingRoof.height);
+  }
   for(const b of buildings){
     const xs=b.points.map(p=>p[0]),ys=b.points.map(p=>p[1]);
     const left=Math.max(bounds[0],Math.min(...xs)),right=Math.min(bounds[2],Math.max(...xs));
@@ -1795,6 +1823,18 @@ function roofLight(pos){
     if(!scene.trees.length)continue;
     const depths=new Float32Array(w*h),hard=new Uint8Array(w*h);
     rasterDepth(scene,{x:left+.5/k,y:top+.5/k,w,h,step:1/k},depths,hard);
+    if(preview){
+      const x0=Math.round((left-bounds[0])*k),y0=Math.round((top-bounds[1])*k);
+      const opacity=gardenView&&b.offsite?116*.56:116;
+      for(let j=0;j<h&&y0+j<overlay.height;j++)for(let i=0;i<w&&x0+i<overlay.width;i++){
+        const depth=depths[j*w+i];
+        if(!depth||!inside(left+(i+.5)/k,top+(j+.5)/k,b.points))continue;
+        const q=4*((y0+j)*overlay.width+x0+i);
+        overlay.data[q]=shadowInk.canopy[0];overlay.data[q+1]=shadowInk.canopy[1];
+        overlay.data[q+2]=shadowInk.canopy[2];overlay.data[q+3]=opacity*Math.sqrt(1-Math.exp(-depth));
+      }
+      continue;
+    }
     if(roofLayer.width<w)roofLayer.width=w;
     if(roofLayer.height<h)roofLayer.height=h;
     const image=roofContext.createImageData(w,h),pixels=image.data;
@@ -1811,6 +1851,11 @@ function roofLight(pos){
     if(gardenView&&b.offsite)ctx.globalAlpha=.56;
     ctx.drawImage(roofLayer,0,0,w,h,left,top,w/k,h/k);ctx.restore();
   }
+  if(overlay){
+    movingRoofCtx.putImageData(overlay,0,0);
+    ctx.save();ctx.globalCompositeOperation='multiply';
+    ctx.drawImage(movingRoof,bounds[0],bounds[1],overlay.width/k,overlay.height/k);ctx.restore();
+  }
 }
 
 
@@ -1819,14 +1864,17 @@ function drawLive(pos){
   const w=Math.ceil((right-left)*k),h=Math.ceil((bottom-top)*k);
   if(!w||!h)return;
   const objects=model(),structures=shadeStructures(),tint=$('dapple').checked;
-  const key=JSON.stringify([date,minute,left,top,k,w,h,tint,gardenLot,native.terrain,...shadowGeometry(objects,structures)]);
-  if(shadowKey!==key){
+  // Motion frames have a different time or camera every tick. Don't serialize
+  // thousands of tree properties for a cache that would miss on every frame.
+  const key=previewTimer||timer?'':JSON.stringify([date,minute,left,top,k,w,h,tint,gardenLot,native.terrain,...shadowGeometry(objects,structures)]);
+  if(!key||shadowKey!==key){
     paintLiveDepth(pos,objects,structures,tint,left,top,k,w,h);
     shadowKey=key;
   }
   ctx.save();
   ctx.globalCompositeOperation='multiply';
-  ctx.filter='blur('+frame.dpr*(pos.altitude<25?1.4:.85)+'px)';
+  // Preview interpolation already softens shadows at reduced resolution.
+  if(k===frame.k)ctx.filter='blur('+frame.dpr*(pos.altitude<25?1.4:.85)+'px)';
   ctx.drawImage(shadowLayer,left,top,w/k,h/k);ctx.restore();
 }
 // Only moving previews use fewer pixels. Point readings and settled views use full precision.
@@ -1834,9 +1882,12 @@ function paintLiveDepth(pos,objects,structures,tint,left,top,k,w,h){
   if(shadowLayer.width!==w||shadowLayer.height!==h){shadowLayer.width=w;shadowLayer.height=h;}
   const scene=compileShadowScene(pos,date,objects,structures,native.terrain,[left,top,left+w/k,top+h/k]);
   const grid={x:left+.5/k,y:top+.5/k,w,h,step:1/k};
-  const depth=new Float32Array(w*h),hard=new Uint8Array(w*h);
+  if(shadowBuffers?.image.width!==w||shadowBuffers.image.height!==h){
+    shadowBuffers={depth:new Float32Array(w*h),hard:new Uint8Array(w*h),image:shadowContext.createImageData(w,h)};
+  }
+  const {depth,hard,image}=shadowBuffers,pixels=image.data;
   rasterDepth(scene,grid,depth,hard);
-  const image=shadowContext.createImageData(w,h),pixels=image.data;
+  pixels.fill(0);
   for(let i=0;i<w*h;i++){
     if(!depth[i]&&!hard[i])continue;
     const s=1-Math.exp(-depth[i]),q=i*4;
@@ -1873,7 +1924,7 @@ function batchMapDraw(change){
     if(!drawDepth&&drawPending){drawPending=false;draw();}
   }
 }
-// Keep one settled whole-yard image per common workspace, capped at 20 MB total.
+// Keep one settled camera image per common workspace, capped at 25.6 MB total.
 // Selections, observations, measurements and the scale are always painted live.
 const mapBackings=new Map();
 let pendingMapCopy=null;
@@ -1889,12 +1940,15 @@ function rememberMapBase(key,saved){
   // draw cancels the copy so a selection cannot leak into a later view.
   const clear=!observations.length&&tool!=='measure'&&!spot&&!selected&&!highlightedPlants.size&&
     (mode==='water'||plantSeason.value!=='winter');
-  if(clear&&window.requestIdleCallback)pendingMapCopy=requestIdleCallback(copy);
+  if(clear&&!paintedOverlays()&&window.requestIdleCallback)pendingMapCopy=requestIdleCallback(copy);
   else copy();
 }
+function paintedOverlays(){
+  return !!(areaMode||ecoPreview||ecoActive||pieceDraft||workingPlan||historyPin||pending||movingPlant||siteItems.some(p=>p.kind==='furniture'));
+}
 function backingKey(){
-  if((!plantMapActive()&&mode!=='water')||spacingView()||move||gesture||zoom!==1||
-    panX||panY||map.width*map.height>2500000||$('aerial').checked||$('survey').checked)return null;
+  if((!plantMapActive()&&mode!=='water')||spacingView()||move||gesture||previewTimer||
+    map.width*map.height>3200000||$('aerial').checked||$('survey').checked)return null;
   if(mode==='edit'&&!$('treeCanopies').checked&&(selected||highlightedPlants.size))return null;
   const {width,height,k,dpr,x,y,angle}=frame;
   return JSON.stringify([width,height,k,dpr,x,y,angle,showContext,plants.length,
@@ -1991,9 +2045,31 @@ function paintMapBase(heatMode,pos){
     ctx.restore();
   }
   roofs.forEach(face=>surface(face,useReference,heatMode));
-  if(shadowVisible&&pos.up>0){
-    roofLight(pos);
+  if(shadowVisible&&pos.up>0)roofLight(pos);
+  // Fence lines, symbols and labels stay still during a timeline scrub.
+  // Build a transparent layer only for a stationary preview camera.
+  if(shadowVisible&&gardenView&&(previewTimer||timer)&&ctx.canvas===map&&!gesture&&!move&&map.width*map.height<=2000000){
+    const key=JSON.stringify([width,height,dpr,x,y,k,angle,showContext,useReference,selected,activeDraftId,
+      draftVisible,$('canopies').checked,$('treeCanopies').checked,$('gardenNearNeighbors').checked,$('mature').checked]);
+    if(shadowLabels?.key!==key){
+      const canvas=shadowLabels?.canvas??document.createElement('canvas');
+      canvas.width=map.width;canvas.height=map.height;
+      const main=ctx;
+      try{
+        ctx=canvas.getContext('2d');
+        ctx.setTransform(main.getTransform());
+        paintMapLabels(heatMode,useReference);
+        shadowLabels={key,canvas};
+      }finally{ctx=main;}
+    }
+    ctx.save();ctx.resetTransform();ctx.drawImage(shadowLabels.canvas,0,0);ctx.restore();
+  }else{
+    shadowLabels=null;paintMapLabels(heatMode,useReference);
   }
+}
+let shadowLabels=null;
+function paintMapLabels(heatMode,useReference){
+  const {k,angle}=frame;
   ctx.save();ctx.strokeStyle='#6f593e';ctx.lineWidth=1.45/k;ctx.lineJoin='round';
   for(const fence of fences)for(const line of fence.paths){
     ctx.beginPath();ctx.moveTo(...line[0]);
@@ -2010,6 +2086,7 @@ function paintMapBase(heatMode,pos){
       for(const plant of [...plants,...visibleDraftPlants()]){
         if(plant.neighbor&&!showMappedNeighbor(plant))continue;
         const p=shown(plant);
+        if(outsideFrame(p,p.width/2))continue;
         ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/k,1/k);
         ctx.lineWidth=1;ctx.strokeStyle='#203c3dc9';
         if(p.status==='proposed')ctx.setLineDash([2,2]);
@@ -2041,14 +2118,54 @@ function paintMapBase(heatMode,pos){
   }
   if(!heatMode)[...visibleDraftPlants()].sort((a,b)=>b.width-a.width).forEach(draftSymbol);
 }
-function draw(){
+// Reuse one overscanned map during continuous touch gestures. Only a camera
+// move can reuse it. Every ordinary draw (edit, new light, photo load etc.)
+// invalidates it, even when the exact same camera position is requested.
+let cameraPreview=null;
+function paintMovingCamera(){
+  const {width,height,x,y,k,angle,cos,sin}=frame;
+  let shot=cameraPreview;
+  let ratio=shot?k/shot.k:1;
+  let left=shot?x-shot.x*ratio:0,top=shot?y-shot.y*ratio:0;
+  if(!shot||shot.angle!==angle||ratio>1.32||left>0||top>0||
+     left+shot.bitmap.width*ratio<width||top+shot.bitmap.height*ratio<height){
+    const margin=Math.round(Math.min(120,Math.max(width,height)*.135));
+    const bitmap=shot?.bitmap??document.createElement('canvas');
+    bitmap.width=Math.ceil(width)+2*margin;bitmap.height=Math.ceil(height)+2*margin;
+    const pad=margin*(Math.abs(cos)+Math.abs(sin))/k;
+    const [l,t,r,b]=frame.bounds,visible=frame,output=ctx;
+    try{
+      frame={...frame,width:bitmap.width,height:bitmap.height,x:x+margin,y:y+margin,
+        centerX:frame.centerX+margin,centerY:frame.centerY+margin,bounds:[l-pad,t-pad,r+pad,b+pad]};
+      ctx=bitmap.getContext('2d');
+      paintFrame();
+      cameraPreview=shot={bitmap,k,angle,x:frame.x,y:frame.y};
+    }finally{frame=visible;ctx=output;}
+    left=top=-margin;ratio=1;
+  }
+  ctx.setTransform(ratio,0,0,ratio,left,top);ctx.drawImage(shot.bitmap,0,0);
+}
+function draw(cameraOnly=false){
   if(drawDepth){drawPending=true;return;}
   if(pendingMapCopy!==null){cancelIdleCallback(pendingMapCopy);pendingMapCopy=null;}
   if(!$('schedulePanel').hidden)return;
   layout();
   updateBotanicalControls();
+  if(!frame.k)return;
+  if(cameraOnly===true&&previewTimer&&mobileQuery.matches&&gardenView&&!timer&&!traceId){
+    paintMovingCamera();
+  }else{
+    if(cameraPreview){cameraPreview.bitmap.width=0;cameraPreview=null;}
+    paintFrame();
+  }
+  const k=frame.k;
+  const scaleFeet=[50,25,10,5,2,1,.5,.25,.1].find(ft=>ft*k<=112)??.1;
+  const scale=$('mapScale');
+  if(scale.textContent!==scaleFeet+' ft')scale.textContent=scaleFeet+' ft';
+  scale.parentElement.style.setProperty('--scale-width',scaleFeet*k+'px');
+}
+function paintFrame(){
   const {dpr,k,x,y,cos,sin}=frame;
-  if(!k)return;
   const heatMode=mode==='water'||rootView()||(mode==='study'&&view!=='shadows')||
     (inGuide()&&guideOverlays.some(layerOn));
   const pos=mode==='study'?sun(date,minute):null;
@@ -2110,12 +2227,10 @@ function draw(){
     ctx.strokeStyle='#fff';ctx.lineWidth=3/k;circle(...spot,5/k);ctx.stroke();
     ctx.strokeStyle='#304c37';ctx.lineWidth=1.5/k;ctx.stroke();
   }
-  const scaleFeet=[50,25,10,5,2,1,.5,.25,.1].find(ft=>ft*k<=112)??.1;
-  const scale=$('mapScale');
-  scale.textContent=scaleFeet+' ft';
-  scale.parentElement.style.setProperty('--scale-width',scaleFeet*k+'px');
 }
+// Limit resident heat fields on phones. Older studies remain in IndexedDB.
 const studyCache=new Map();
+let skyScene='',skySamples=[];
 let calculation=null,launchTimer,pendingStudyKey='',paintedStudy=null;
 function metric(){return view==='shadows'?'beam':$('heatColor').value;}
 function lightSum(data,i,part,field){
@@ -2170,6 +2285,55 @@ function cancelStudy(){
   calculation?.terminate();
   calculation=null;pendingStudyKey='';
 }
+// Divide independent rows among a small number of background workers.
+// Each cell still integrates every date in order. Splitting by day instead
+// would change accumulation precision. Leave capacity for touch and painting.
+function startStudyJobs(input,progress,complete,fail){
+  const {grid,samples,sky}=input;
+  const cores=navigator.hardwareConcurrency||2;
+  const limit=navigator.deviceMemory<4?1:cores>=8?3:cores>=4?2:1;
+  const count=samples.length===1?1:Math.min(grid.h,limit);
+  const jobs=[],done=new Uint16Array(count),skyBands=new Map();
+  const fields=count>1?newStudy(grid.w*grid.h):null;
+  let active=true,remaining=count;
+  function terminate(){
+    active=false;
+    for(const worker of jobs)worker.terminate();
+  }
+  function error(){
+    if(!active)return;
+    terminate();fail();
+  }
+  try{
+    for(let j=0;j<count;j++){
+      const top=Math.floor(j*grid.h/count),bottom=Math.floor((j+1)*grid.h/count);
+      const start=top*grid.w,end=bottom*grid.w;
+      const worker=studyWorker();
+      jobs.push(worker);
+      worker.onerror=worker.onmessageerror=error;
+      worker.onmessage=({data})=>{
+        if(!active)return;
+        done[j]=data.done??samples.length;
+        if(!data.result){progress(Math.min(...done));return;}
+        if(count===1){complete(data.result,data.sky);return;}
+        for(const [name,field] of Object.entries(data.result)){
+          if(name.endsWith('Clear'))fields[name][0]=field[0];
+          else fields[name].set(field,start);
+        }
+        for(const [phase,part] of data.sky){
+          if(!skyBands.has(phase))skyBands.set(phase,new Float32Array(grid.w*grid.h));
+          skyBands.get(phase).set(part,start);
+        }
+        if(!--remaining)complete(fields,[...skyBands]);
+      };
+      worker.postMessage({...input,
+        grid:{...grid,h:bottom-top,y:grid.y+top*grid.step,valid:grid.valid.slice(start,end)},
+        sky:sky.map(([phase,field])=>[phase,field.slice(start,end)])
+      });
+    }
+  }catch(e){terminate();throw e;}
+  return {terminate};
+}
 async function refreshHeat(){
   const guide=inGuide()||Boolean(gardenView&&mode==='edit'&&(pending||movingPlant));
   if(gardenView&&mode!=='study'&&!guide)return;
@@ -2195,13 +2359,13 @@ async function refreshHeat(){
     pendingStudyKey='';
     cache=result;cache.key=key;
     studyCache.set(key,cache);
-    if(studyCache.size>12)studyCache.delete(studyCache.keys().next().value);
+    if(studyCache.size>(mobileQuery.matches?5:12))studyCache.delete(studyCache.keys().next().value);
     busy.textContent='';
     if(guide){prepareGuide(cache);updateGardenCard();}
     else{paintHeat();renderSpot();}
     draw();
   }
-  if(cache){finish(cache);return;}
+  if(cache){studyCache.delete(key);finish(cache);return;}
   pendingStudyKey=key;
   busy.textContent='Loading sunlight…';
   const persisted=await readStudy(key);
@@ -2210,6 +2374,10 @@ async function refreshHeat(){
   const shared=await readSharedStudy(key,()=>newStudy(total));
   if(id!==request)return;
   if(shared){void writeStudy(key,shared);finish(shared);return;}
+  // Grid and site dimensions are fixed for this document. Compare actual
+  // obstacle geometry so edits and draft simulations can never share old sky.
+  const scene=JSON.stringify([terrain,...shadowGeometry(objects,structures)]);
+  if(skyScene!==scene){skyScene=scene;skySamples=[];}
   busy.textContent='Calculating '+(samples.length===1?date:'sunlight')+'…';
   const progress=n=>{busy.textContent='Calculating sunlight · '+Math.round(n/samples.length*100)+'%';};
   function complete(result){
@@ -2221,7 +2389,7 @@ async function refreshHeat(){
   async function fallback(){
     if(id!==request)return;
     calculation?.terminate();calculation=null;
-    const result=newStudy(total),skyCache=new Map(),days=samples.reduce((s,d)=>s+sampleWeight(d),0);
+    const result=newStudy(total),skyCache=new Map(skySamples),days=samples.reduce((s,d)=>s+sampleWeight(d),0);
     for(const day of samples){
       await new Promise(r=>setTimeout(r,0));
       if(id!==request)return;
@@ -2231,13 +2399,12 @@ async function refreshHeat(){
   }
   launchTimer=setTimeout(()=>{
     try{
-      calculation=studyWorker();
-      calculation.onmessage=({data})=>{
-        if(id!==request)return;
-        if(data.result)complete(data.result);else progress(data.done);
-      };
-      calculation.onerror=fallback;
-      calculation.postMessage({grid:studyGrid,samples,objects,structures,terrain});
+      calculation=startStudyJobs({grid:studyGrid,samples,objects,structures,terrain,sky:skySamples},
+        progress,(result,sky)=>{
+          if(id!==request)return;
+          skySamples=sky;
+          complete(result);
+        },fallback);
     }catch{fallback();}
   },view==='day'?65:0);
 }
@@ -2411,7 +2578,9 @@ function createField(label,key,type='text',step='1',min='0',max='250'){
   return `<label class="field">${label}<input name="${key}" type="${type}" ${type==='number'?`min="${min}" max="${max}" step="${step}" required`:''}></label>`;
 }
 function selectField(label,key,values){return `<label class="field">${label}<select name="${key}">${values.map(v=>`<option value="${v}">${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label>`;}
+let editorDeferred=false;
 function renderEditor(){
+  editorDeferred=false;
   const p=editablePlants().find(p=>p.id===selected);
   const f=$('details');
   const isDraft=mode==='plan';
@@ -2568,11 +2737,15 @@ function choose(id){
   selected=id;
   if(id)rootPoint=null;
   if(mode==='edit'){
-    plantHighlight=plantEntryFor(plants.find(plant=>plant.id===id));
+    const plant=plants.find(p=>p.id===id);
+    const cached=plant&&gardenView&&!plant.neighbor&&plantResultsCache?.byKey.get(mappedPlantKey(plant));
+    plantHighlight=cached?.entry??plantEntryFor(plant);
     if(gardenView)recentRemoval=false;
   }
   renderList();
-  renderEditor();
+  // The compact plant card doesn't use the full hidden editing form.
+  if(gardenView&&mode==='edit'&&!gardenDialog.open)editorDeferred=true;
+  else renderEditor();
   renderMyPlants();
   updateMapActions();
   draw();
@@ -2676,6 +2849,7 @@ function movingForSpacing(){
 }
 function clearanceCandidate(){
   const target=pending||movingForSpacing();
+  if(!target&&!spacingChoices.size)populateClearanceChoices();
   return actualStock(target?spacingFor(target):spacingChoices.get($('clearanceTree').value));
 }
 function chooseGardenView(view){
@@ -2748,24 +2922,56 @@ function rootReport([x,y],exclude,baseline=false){
     .map(({tree})=>tree.name+' ('+spacingFeet(Math.hypot(tree.x-x,tree.y-y))+')').join(', ');
   return rootBand(score)+' competition'+change+(top?' · '+top:'');
 }
-function drawRootMap(k){
-  const sources=setbackPlants(movingForSpacing()).map(rootSource);
+// The root texture is clipped to the lot. Include a border for filtering
+// down to a phone-sized overview, and keep every source even if off site.
+const rootSpan=Array.from({length:gridH},(_,row)=>{
+  let start=gridW,end=0;
+  for(let y=Math.max(0,row-4);y<=Math.min(gridH-1,row+4);y++){
+    for(let x=0;x<gridW;x++)if(onLot[y*gridW+x]){
+      start=Math.min(start,x);end=Math.max(end,x+1);
+    }
+  }
+  return [Math.max(0,start-4),Math.min(gridW,end+4)];
+});
+let rootJob=null;
+function rootWork(sources=setbackPlants(movingForSpacing()).map(rootSource)){
   const key=JSON.stringify(sources.map(p=>[p.x,p.y,p.scale2,p.weight]));
-  if(key!==rootCacheKey){
-    rootTexture.width=gridW;rootTexture.height=gridH;
+  if(key===rootCacheKey){rootJob=null;return null;}
+  if(rootJob?.key!==key)rootJob={key,steps:rootSteps(sources,key)};
+  return rootJob;
+}
+// Start small batches when the user opens the chooser. The texture is
+// published atomically, and only for the exact set of contributing plants.
+function warmRoots(){
+  const job=rootWork();
+  if(!job)return;
+  function advance(deadline){
+    if(job!==rootJob||document.hidden||$('gardenOptions').hidden)return;
+    const start=performance.now();
+    while(deadline.timeRemaining()>2&&performance.now()-start<4){
+      if(job.steps.next().done){rootJob=null;return;}
+    }
+    whenIdle(advance);
+  }
+  whenIdle(advance);
+}
+function* rootSteps(sources,key){
     const painter=rootTexture.getContext('2d'),image=painter.createImageData(gridW,gridH);
     const stops=[[0,130,201,188,125],[.06,247,220,139,145],[.25,239,144,68,155],[.5,191,70,64,165],[1,102,37,65,175]];
     // Same root influence at every cell. Reuse each column and row distance.
     const pressure=new Float64Array(total),columns=new Float64Array(gridW);
+    let batch=0;
     for(const source of sources){
+      if(++batch%16===0)yield;
       const {scale2,weight=1}=source;
       for(let col=0;col<gridW;col++){
         const dx=rect.x+(col+.5)*cell-source.x;
         columns[col]=scale2+dx*dx;
       }
-      for(let row=0,i=0;row<gridH;row++){
+      for(let row=0;row<gridH;row++){
         const dy=rect.y+(row+.5)*cell-source.y,dy2=dy*dy;
-        for(let col=0;col<gridW;col++,i++){
+        const start=rootSpan[row][0],end=rootSpan[row][1];
+        for(let col=start,i=row*gridW+start;col<end;col++,i++){
           const w=scale2/(columns[col]+dy2);
           pressure[i]+=weight*w*w;
         }
@@ -2778,7 +2984,15 @@ function drawRootMap(k){
       const a=stops[j-1],b=stops[j],t=(v-a[0])/(b[0]-a[0]);
       for(let c=0;c<4;c++)image.data[i*4+c]=a[c+1]+(b[c+1]-a[c+1])*t;
     }
+    rootTexture.width=gridW;rootTexture.height=gridH;
     painter.putImageData(image,0,0);rootCacheKey=key;
+}
+function drawRootMap(k){
+  const sources=setbackPlants(movingForSpacing()).map(rootSource);
+  const job=rootWork(sources);
+  if(job){
+    while(!job.steps.next().done){ /* finish any remaining sources */ }
+    rootJob=null;
   }
   ctx.save();path(ctx,gardenLot);ctx.clip();
   ctx.save();
@@ -2952,6 +3166,8 @@ function add(point,entry=pending){
   if(!$('setbacks').checked)toast(mode==='plan'?'Added to '+activeDraft().name:'Plant added');
 }
 function matchingPlants(entry){
+  const row=plantResultsCache?.byKey.get(entry.key);
+  if(row?.entry===entry)return row.mapped;
   return plants.filter(p=>!p.neighbor&&mappedPlantKey(p)===entry.key);
 }
 function mappedPlantKey(plant){
@@ -3067,7 +3283,8 @@ function gardenResultRows(){
     return {entry,mapped,listed,name,amount:mapped.length?plantedCount(mapped):listed,
       words:plantKey(name+' '+(botanical??'')),node:null};
   });
-  return plantResultsCache={rows,key:null,highlight:plantHighlight?.key};
+  const byKey=new Map(rows.map(row=>[row.entry.key,row]));
+  return plantResultsCache={rows,byKey,key:null,highlight:plantHighlight?.key};
 }
 function myPlantRow(row){
   if(row.node)return row.node;
@@ -3090,8 +3307,16 @@ function myPlantRow(row){
   return row.node=gardenPlantRow(entry.plant,button,'myPlants');
 }
 // Prepare disconnected rows in short idle slices. Images remain lazy until visible.
+// Also slice preparation on browsers without requestIdleCallback.
+function whenIdle(task){
+  if(window.requestIdleCallback)return requestIdleCallback(task);
+  return setTimeout(()=>{
+    const end=performance.now()+5;
+    task({timeRemaining:()=>Math.max(0,end-performance.now())});
+  },32);
+}
 function preparePlantList(){
-  if(!window.requestIdleCallback||plants.length>650)return;
+  if(plants.length>650)return;
   let next=0,cache;
   function prepare(deadline){
     if(document.hidden||move||gesture||gardenDialog.open||!$('schedulePanel').hidden)return;
@@ -3102,9 +3327,9 @@ function preparePlantList(){
     while(next<cache.rows.length&&deadline.timeRemaining()>2&&performance.now()-start<4){
       myPlantRow(cache.rows[next++]);
     }
-    if(next<cache.rows.length)requestIdleCallback(prepare);
+    if(next<cache.rows.length)whenIdle(prepare);
   }
-  requestIdleCallback(prepare);
+  whenIdle(prepare);
 }
 function renderMyPlants(){
   highlightedPlants=new Set(plantHighlight?matchingPlants(plantHighlight).map(p=>p.id):[]);
@@ -3419,12 +3644,17 @@ function openPlantOnPlan(p){
 let scheduleSnapshot=null;
 // A shared column grid lets the browser skip layout for offscreen rows without
 // dropping any records from the table, keyboard navigation or page search.
+let scheduleMeasureCache;
 function scheduleTracks(results,range,hidden){
   if(!CSS.supports('content-visibility','auto'))return '';
   const font=getComputedStyle($('scheduleTable'));
   const measure=document.createElement('canvas').getContext('2d');
   const px=parseFloat(font.fontSize),widths=range===2?['5.5rem']:['5.5rem','5rem'];
-  const known=new Map();
+  // Sheets share most column values. Reuse exact glyph widths for this font.
+  const signature=px+' '+font.fontFamily;
+  if(scheduleMeasureCache?.font!==signature||scheduleMeasureCache.widths.size>4096)
+    scheduleMeasureCache={font:signature,widths:new Map()};
+  const known=scheduleMeasureCache.widths;
   for(const [index,title] of results.headers.entries()){
     if(hidden.has(index))continue;
     measure.font='700 '+px+'px '+font.fontFamily;
@@ -3517,8 +3747,11 @@ function scheduleForDisplay(){
 // A save or a new navigation cancels this work before more rows are created.
 let scheduleIdle=0;
 function prepareSchedule(range){
-  if(!window.requestIdleCallback||plants.length>650)return;
-  if(scheduleIdle)cancelIdleCallback(scheduleIdle);
+  if(plants.length>650)return;
+  if(scheduleIdle){
+    if(window.requestIdleCallback)cancelIdleCallback(scheduleIdle);
+    else clearTimeout(scheduleIdle);
+  }
   const fromList=$('schedulePanel').hidden;
   let snapshot=scheduleSnapshot,index=0;
   function prepare(deadline){
@@ -3536,9 +3769,9 @@ function prepareSchedule(range){
       }
       if(index===rows.length)return;
     }
-    scheduleIdle=requestIdleCallback(prepare);
+    scheduleIdle=whenIdle(prepare);
   }
-  scheduleIdle=requestIdleCallback(prepare);
+  scheduleIdle=whenIdle(prepare);
 }
 function renderSchedule(){
   const range=scheduleMode==='groups'?0:scheduleMode==='plants'?1:2;
@@ -3550,9 +3783,10 @@ function renderSchedule(){
   const {head,body,headings,hidden,rows,tracks}=view,table=$('scheduleTable');
   const query=plantKey($('scheduleSearch').value),type=$('scheduleType').value,mapFilter=$('scheduleMap').value,order=$('scheduleSort').value;
   const key=JSON.stringify([query,type,mapFilter,order]);
-  const entries=rows.filter(row=>(!query||row.search.includes(query))&&passesPlantMap(mapFilter,row.onMap)&&
-    row.types.some(plant=>matchesPlantType(plant,type)));
+  let entries=view.entries;
   if(view.key!==key){
+    entries=view.entries=rows.filter(row=>(!query||row.search.includes(query))&&passesPlantMap(mapFilter,row.onMap)&&
+      row.types.some(plant=>matchesPlantType(plant,type)));
     const nodes=sortPlantRows(entries,order).map(entry=>scheduleRow(entry,range,hidden));
     body.replaceChildren(...nodes);
     view.key=key;
@@ -3727,10 +3961,11 @@ function plantAt([x,y],hitRadius=7){
 }
 const touchPoints=new Map();
 let gesture=null;
-let gestureFrame=0;
-function drawGesture(){
+let gestureFrame=0,movingCamera=false;
+function drawGesture(cameraOnly=false){
+  movingCamera=cameraOnly===true&&(!gestureFrame||movingCamera);
   if(gestureFrame)return;
-  gestureFrame=requestAnimationFrame(()=>{gestureFrame=0;draw();});
+  gestureFrame=requestAnimationFrame(()=>{gestureFrame=0;draw(movingCamera);});
 }
 function touchCenter(){
   const [a,b]=touchPoints.values();
@@ -3938,7 +4173,7 @@ function dragTouch(e){
     panX=gesture.panX+dx;
     panY=gesture.panY+dy;
   }
-  previewMotion();drawGesture();
+  previewMotion();drawGesture(true);
 }
 function finishTouch(e){
   touchPoints.delete(e.pointerId);
@@ -3990,7 +4225,7 @@ map.addEventListener('pointermove',e=>{
     move.target.x=move.origin[0]+wx-move.point[0];
     move.target.y=move.origin[1]+wy-move.point[1];
   }else{panX=move.panX+dx;panY=move.panY+dy;}
-  previewMotion();drawGesture();
+  previewMotion();drawGesture(!move.target||move.forcePan);
 });
 map.addEventListener('lostpointercapture',e=>{
   if(armedMove?.pointerId===e.pointerId){armedMove=null;return;}
@@ -4094,7 +4329,7 @@ map.addEventListener('wheel',e=>{
   const box=map.getBoundingClientRect();
   panX+=(e.clientX-box.left-frame.centerX-panX)*(1-next/zoom);
   panY+=(e.clientY-box.top-frame.centerY-panY)*(1-next/zoom);
-  zoom=next;previewMotion();drawGesture();
+  zoom=next;previewMotion();drawGesture(true);
 },{passive:false});
 function stepZoom(factor){
   const next=clamp(zoom*factor,.55,128),ratio=next/zoom;
@@ -4297,7 +4532,7 @@ for(const option of $('clearanceKind').options){
 }
 $('clearanceKind').onchange=()=>{populateClearanceChoices();updateClearanceControls();updateMapActions();draw();};
 $('clearanceTree').onchange=()=>{updateClearanceControls();updateMapActions();draw();};
-populateClearanceChoices();
+if(!gardenView)populateClearanceChoices();
 updateClearanceControls();
 function renderStructures(){
   const list=$('structureList'),choice=list.value;
@@ -4549,7 +4784,8 @@ renderSiteEditor();
 renderStructures();
 new ResizeObserver(([entry])=>{
   const {width,height}=entry.contentRect;
-  if(width&&height&&(width!==frame.width||height!==frame.height||frame.dpr!==(window.devicePixelRatio||1)))draw();
+  observedMapSize=width&&height?{width,height}:null;
+  if(width&&height&&(width!==frame.width||height!==frame.height||frame.dpr!==renderPixelRatio()))draw();
 }).observe(map);
 renderDraftPanel();traceOptions();syncTimelineControls();timeline(false);legend();renderList();
 
@@ -4588,12 +4824,14 @@ function releaseGardenSection(){
   if(section.id==='layersPanel')$('gardenLayers').setAttribute('aria-expanded','false');
 }
 function showGardenPanel(id,title,position){
+  if(id==='editor'&&editorDeferred)renderEditor();
   toggleOptions(false);
   // Keep the modal open through panel changes so focus never jumps back to the map.
   if(gardenPanel)releaseGardenSection();
   const section=$(id),marker=document.createComment('Garden panel');
   if(id==='layersPanel'){
-    populateClearanceChoices();updateClearanceControls();
+    if($('setbacks').checked)populateClearanceChoices();
+    updateClearanceControls();
     if(spacingView())draw();
     $('gardenLayers').setAttribute('aria-expanded','true');
     $('gardenDraftField').hidden=!!workingPlan||!activeDraft();
@@ -5682,6 +5920,9 @@ function placementReport(box,plant,top,ground,height,need,preferred){
   factor('Soil & water',!valid?'Unknown':clay.penalty?'Check moisture':'Lower risk',clay.notes.join('. ')+'.');
   box.append(planText('Estimates use mapped plants and terrain. Unknown needs do not subtract points.'+(care?.specific===false?' Includes guidance from a related plant.':'')));
 }
+// Cache numbers only. Geometry keys include the exact receiver and all
+// occluders, so moving even one tree immediately changes the next report.
+const plantLightCache=new Map();
 async function sampleSummer(plant,replacing,live,includeGround=true){
   const point=[plant.x,plant.y],terrain=native.terrain;
   const dates=datesFor('summer',reportDate),days=dates.reduce((sum,date)=>sum+sampleWeight(date),0);
@@ -5689,9 +5930,16 @@ async function sampleSummer(plant,replacing,live,includeGround=true){
   const height=!replacing&&plant.height>=2.5?base+(plant.height-base)*.65:0;
   const readings=[lightAtPlant(plant,height)];
   if(height&&includeGround)readings.push(lightAtPlant(plant,0));
+  const key=JSON.stringify([point,terrain,dates,readings.map(r=>[r.height,...shadowGeometry(r.objects,r.structures)])]);
+  if(!live())return;
+  if(plantLightCache.has(key))return plantLightCache.get(key);
+  let deadline=0;
   for(const day of dates){
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    if(!live())return;
+    if(performance.now()>=deadline){
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(!live())return;
+      deadline=performance.now()+6;
+    }
     for(const part of ['am','pm']){
       const [start,end]=daylightWindow(day,part);
       for(let t=start;t<end;t+=10){
@@ -5703,7 +5951,10 @@ async function sampleSummer(plant,replacing,live,includeGround=true){
       }
     }
   }
-  return {readings,height};
+  const result={readings:readings.map(({objects,structures,...values})=>values),height};
+  plantLightCache.set(key,result);
+  if(plantLightCache.size>6)plantLightCache.delete(plantLightCache.keys().next().value);
+  return result;
 }
 async function analyzePlantSun(plant,replacing=false){
   if(!plant)return;
@@ -6020,6 +6271,7 @@ function toggleOptions(open){
     toggleGardenMenu(false);
     $('gardenOptions').scrollTop=0;
     updateClearanceControls();updateDock();
+    if(mode==='edit'&&plants.length<=650)warmRoots();
   }
 }
 function chooseWorkspace(task){
@@ -6184,7 +6436,7 @@ async function startGardenSync(){
     gardenSync=await (pagesGarden?.connect??connectGardenSync)({
       getProject:project,hasLocalProject:()=>hasLocalSave,validate:validProject,
       applyProject:data=>applyGardenProject(data,false),
-      canApply:()=>!workingPlan&&!pieceDraft&&!gardenDialog.open&&!$('scheduleEditor').open&&!scheduleImportDialog.open&&!pending&&!movingPlant&&!move&&!siteEditing&&!siteDrawing&&
+      canApply:()=>!workingPlan&&!pieceDraft&&!gardenDialog.open&&!$('scheduleEditor').open&&!scheduleImportDialog.open&&!pending&&!movingPlant&&!move&&!gesture&&!touchMeasure&&!areaDrag&&!trialDrag&&!siteEditing&&!siteDrawing&&
         !$('draftForm').matches(':focus-within')&&!$('details').matches(':focus-within'),
       onStatus:({label,conflict})=>{
         if(!pagesGarden?.connect)enableSharedStudies();
@@ -6611,8 +6863,11 @@ function enterLayout(d){
   removedPlants.length=0;
   guideStudy=null;mapBackings.clear();
   plantResultsCache=null;libraryResultsKey=null;spacingListKind=null;scheduleSnapshot=null;
-  lastPlantView='plants';setGardenTask('edit');chooseGardenView('plants');
-  renderStructures();traceOptions();updatePlantPanels();refreshPlanRows();draw();
+  lastPlantView='plants';shadowLabels=null;
+  batchMapDraw(()=>{
+    setGardenTask('edit');chooseGardenView('plants');
+    renderStructures();traceOptions();updatePlantPanels();refreshPlanRows();draw();
+  });
 }
 function planButton(label,fn,cls=''){
   const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;return b;

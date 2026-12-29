@@ -269,6 +269,12 @@ plantCareProfiles.push({
 });
 // Cultivar dimensions are a nursery projection, never a mature crown for the map.
 const originalProfiles = [...plantCareProfiles];
+// Preserve first-match precedence when two profiles share a botanical name.
+const originalByBotanical=new Map();
+for(const profile of originalProfiles){
+  const key=plantKey(profile.botanical);
+  if(!originalByBotanical.has(key))originalByBotanical.set(key,profile);
+}
 const indexedMaples=new Map(mapleLibrary.map(r=>[plantKey(r.botanical),r]));
 for(const prior of regionalPlants){
   const ref=indexedMaples.get(plantKey(prior.botanical));
@@ -280,7 +286,7 @@ for(const prior of regionalPlants){
   }
 }
 for (const ref of [...regionalPlants.filter(r=>!indexedMaples.has(plantKey(r.botanical))),...mapleLibrary]) {
-  const existing=originalProfiles.find(p=>plantKey(p.botanical)===plantKey(ref.botanical));
+  const existing=originalByBotanical.get(plantKey(ref.botanical));
   if(existing){
     existing.regional=ref;
     existing.zones ||= ref.zones;
@@ -331,7 +337,12 @@ for(const profile of plantCareProfiles){
 }
 for(const [key,profile] of careByProfileKey)careByName.set(key,{profile,specific:!profile.general});
 careByName.set(plantKey("Thuja standishii x plicata 'Green Giant'"),careByName.get(plantKey("Thuja 'Green Giant'")));
-const parentProfiles=[...plantCareProfiles].sort((a,b)=>b.botanical.length-a.botanical.length);
+const parentsByGenus=new Map();
+for(const profile of [...plantCareProfiles].sort((a,b)=>b.botanical.length-a.botanical.length)){
+  const prefix=plantKey(profile.botanical)+' ',genus=prefix.slice(0,prefix.indexOf(' '));
+  if(!parentsByGenus.has(genus))parentsByGenus.set(genus,[]);
+  parentsByGenus.get(genus).push({prefix,profile});
+}
 
 export function plantCareFor(plant){
   const linked=careByProfileKey.get(plant.careProfileKey);
@@ -340,7 +351,8 @@ export function plantCareFor(plant){
   const direct=careByName.get(botanical);
   if(direct)return direct;
   if(botanical){
-    const parent=parentProfiles.find(profile=>botanical.startsWith(plantKey(profile.botanical)+' '));
+    const genus=botanical.split(' ',1)[0];
+    const parent=parentsByGenus.get(genus)?.find(row=>botanical.startsWith(row.prefix))?.profile;
     if(parent)return {profile:parent,specific:false};
     // A supplied scientific name takes precedence over an ambiguous common name.
     return null;

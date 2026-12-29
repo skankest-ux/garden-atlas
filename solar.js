@@ -123,7 +123,22 @@ export function compileShadowScene(position,date,objects,buildings,terrain=[0,0]
       cut:Math.max(-1,(receiver-top+half)/half),ratio:r/a,invA:1/(a*a),invB:1/(r*r),k:low?depth:depth*r/a,
       ellipse:[x,y,a,r,Math.atan2(uy,ux)]});
   }
-  return {night:false,trees,structures:buildings.map(building=>({building,shapes:structureShadow(building,dx,dy)}))};
+  const structures=[];
+  for(const building of buildings){
+    if(bounds){
+      // Points and roof samples often miss even the swept bounding box.
+      // Skip allocating and testing every projected wall in those cases.
+      let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+      for(const p of building.points){
+        l=Math.min(l,p[0]);r=Math.max(r,p[0]);t=Math.min(t,p[1]);b=Math.max(b,p[1]);
+      }
+      const tx=dx*building.height,ty=dy*building.height;
+      if(l+Math.min(0,tx)>bounds[2]||t+Math.min(0,ty)>bounds[3]||
+        r+Math.max(0,tx)<bounds[0]||b+Math.max(0,ty)<bounds[1])continue;
+    }
+    structures.push({building,shapes:structureShadow(building,dx,dy)});
+  }
+  return {night:false,trees,structures};
 }
 function opticalDepth(c,u,v){
   if(!c.low){
@@ -162,11 +177,33 @@ export function rasterDepth(scene,grid,depth,hard){
     const r=Math.min(w-1,Math.floor((c.x+c.extX-x)*inv));
     const t=Math.max(0,Math.ceil((c.y-c.extY-y)*inv));
     const b=Math.min(h-1,Math.floor((c.y+c.extY-y)*inv));
+    if(l>r||t>b)continue;
     const du=step*c.ux,dv=-step*c.uy,dx=x+l*step-c.x;
+    const {invA,invB,k}=c,full=!c.low&&c.cut<=-1;
+    // An oblique shadow can be hundreds of feet long. Both crown models
+    // are inside the strip |v| <= radius, even when cut by a roof plane.
+    const half=c.r/Math.abs(dv),clip=2*half+6<r-l;
     for(let row=t;row<=b;row++){
       const dy=y+row*step-c.y;
       let u=dx*c.ux+dy*c.uy,v=dy*c.ux-dx*c.uy;
-      for(let i=row*w+l,last=row*w+r;i<=last;i++,u+=du,v+=dv)depth[i]+=opticalDepth(c,u,v);
+      let first=row*w+l,last=row*w+r;
+      if(clip){
+        const mid=-v/dv;
+        if(mid+half<-1||mid-half>r-l+1)continue;
+        last=Math.min(last,first+Math.ceil(mid+half)+1);
+        const skip=Math.max(0,Math.floor(mid-half)-1);
+        // Keep the same floating point increments as point-by-point sampling.
+        for(let n=0;n<skip;n++){u+=du;v+=dv;}
+        first+=skip;
+      }
+      if(full){
+        for(let i=first;i<=last;i++,u+=du,v+=dv){
+          const chord=1-u*u*invA-v*v*invB;
+          if(chord>0)depth[i]+=k*Math.sqrt(chord);
+        }
+      }else{
+        for(let i=first;i<=last;i++,u+=du,v+=dv)depth[i]+=opticalDepth(c,u,v);
+      }
     }
   }
   const crossings=[];
@@ -217,7 +254,7 @@ export function skyAccess(grid,day,objects,structures,terrain,count=384){
     const scene=compileShadowScene(ray,day,objects,structures,terrain,bounds);
     if(scene.night)continue;
     rasterDepth(scene,grid,depth,hard);
-    for(let j=0;j<size;j++)if(grid.valid[j]&&!hard[j])sky[j]+=Math.exp(-depth[j]);
+    for(let j=0;j<size;j++)if(grid.valid[j]&&!hard[j])sky[j]+=depth[j]===0?1:Math.exp(-depth[j]);
   }
   for(let j=0;j<size;j++)sky[j]/=count;
   return sky;
@@ -227,7 +264,7 @@ export function integrateDay(grid,day,objects,structures,terrain,data,weight=1,i
   const bounds=[grid.x,grid.y,grid.x+(grid.w-1)*grid.step,grid.y+(grid.h-1)*grid.step];
   const month=+day.slice(5,7);
   const phase=leafFactor(day),[A,B,C]=skyCoefficients(day);
-  // Cache only within a single study with identical grid and obstacles.
+  // Reuse sky samples only with an identical grid, terrain, obstacles and leaf phase.
   if(!skyCache.has(phase))skyCache.set(phase,skyAccess(grid,day,objects,structures,terrain));
   const sky=skyCache.get(phase);
   for(const part of ['am','pm']){
@@ -248,7 +285,7 @@ export function integrateDay(grid,day,objects,structures,terrain,data,weight=1,i
       const hot=month>=5&&month<=9&&t>=840&&t<1080;
       for(let i=0;i<size;i++){
         if(hard[i]||!grid.valid[i])continue;
-        const beam=Math.exp(-depth[i]),hours=dt*beam;
+        const beam=depth[i]===0?1:Math.exp(-depth[i]),hours=dt*beam;
         effective[i]+=hours;
         direct[i]+=beam*incident;
         if(depth[i]===0)open[i]+=dt;
@@ -271,15 +308,18 @@ export function studyWorker(){
     solarClock,'const siteClock=solarClock();',
     sun,refraction,daylightWindow,leafFactor,structureShadow,shadowProjection,compileShadowScene,opticalDepth,
     rasterDepth,skyAccess,skyCoefficients,integrateDay,newStudy,sampleWeight,
-    "onmessage="+function({data:{grid,samples,objects,structures,terrain}}){
-      const result=newStudy(grid.w*grid.h),skyCache=new Map();
+    "onmessage="+function({data:{grid,samples,objects,structures,terrain,sky}}){
+      const result=newStudy(grid.w*grid.h),skyCache=new Map(sky);
       const days=samples.reduce((a,d)=>a+sampleWeight(d),0);
       for(let i=0;i<samples.length;i++){
         const date=samples[i];
         integrateDay(grid,date,objects,structures,terrain,result,sampleWeight(date)/days,5,skyCache);
         if(i+1<samples.length)postMessage({done:i+1});
       }
-      postMessage({result});
+      // Two stable phases cover most dates. Discard transitional phases.
+      const reusable=[...skyCache].filter(([phase])=>phase===0||phase===1);
+      const buffers=[...Object.values(result),...reusable.map(row=>row[1])].map(a=>a.buffer);
+      postMessage({result,sky:reusable},buffers);
     }
   ].join('\n');
   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
